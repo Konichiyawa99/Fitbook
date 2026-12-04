@@ -554,8 +554,18 @@
   var toastTimer = null;
 
   function load(store) {
-    try { return JSON.parse(localStorage.getItem('gtg-profile-' + store)) || {}; }
-    catch (e) { return {}; }
+    var data;
+    try { data = JSON.parse(localStorage.getItem('gtg-profile-' + store)) || {}; }
+    catch (e) { data = {}; }
+    if (store === 'member-account' && !data.name) {
+      try {
+        var user = JSON.parse(localStorage.getItem('currentUser') || 'null');
+        if (user && (user.firstName || user.lastName)) {
+          data.name = { first: user.firstName || '', last: user.lastName || '' };
+        }
+      } catch (e) { /* use the page defaults if the saved account is unavailable */ }
+    }
+    return data;
   }
   function save(store, data) {
     try { localStorage.setItem('gtg-profile-' + store, JSON.stringify(data)); }

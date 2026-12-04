@@ -120,6 +120,32 @@
     ldel('currentUser');
   }
 
+  function syncProfileNames() {
+    var user = jparse(lget('currentUser'), null);
+    if (!user) return;
+
+    var first = String(user.firstName || '').trim();
+    var last = String(user.lastName || '').trim();
+    if (user.role === 'member') {
+      var account = jparse(lget('gtg-profile-member-account'), null);
+      if (account && account.name) {
+        first = String(account.name.first || first).trim();
+        last = String(account.name.last || last).trim();
+      }
+    }
+    if (!first && !last) return;
+
+    var displayName = [last, first].filter(Boolean).join(', ');
+    document.querySelectorAll('.settings-panel__profile-name, .profile-card__name')
+      .forEach(function (el) { el.textContent = displayName; });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncProfileNames);
+  } else {
+    syncProfileNames();
+  }
+
   /* ---------------- turning a stored value into rows and back ---------------- */
   // value string -> { shape, items: [[id, data, order]] }
   function explode(str) {
