@@ -193,8 +193,10 @@
       });
       empty.hidden = shown !== 0;
     }
-    filter.addEventListener('change', applyFilter);
-    applyFilter();
+    if (filter && empty) {          // the check-in log card was removed from the dashboard
+      filter.addEventListener('change', applyFilter);
+      applyFilter();
+    }
 
     renderAssignedTags();
     initCalendar({ calendar: $('dash-big-calendar'), select: $('dash-month-select'), year: $('dash-calendar-year'), attended: true });

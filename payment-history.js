@@ -20,13 +20,12 @@
   var label      = document.getElementById('payment-class');
   var summary    = document.getElementById('payment-summary');
   var statusCard = document.getElementById('status-card');   // Payment page only
-  if (!select || !list || !P) return;
+  if (!select || !list || !P) return;   // (label is optional: the class name is shown in the dropdown)
 
-  // Payment page: Payment History lists verified payments only (the others sit in Payment Status).
-  // Dashboard (no Payment Status card): the Payment History panel lists every payment of the class,
-  // with its payment channel and status, so it always reflects the Payment page.
-  var historyOnlyVerified = !!statusCard;
-  function inHistory(p) { return historyOnlyVerified ? p.status === 'verified' : true; }
+  // "Classes you Enrolled" and Payment History only show SUCCESSFUL (verified) payments, on both the
+  // dashboard and the Payment page. Pending / rejected ones stay in Payment Status (Payment page).
+  var historyOnlyVerified = true;
+  function inHistory(p) { return p.status === 'verified'; }
 
   // Month / Year / Category filters (each one is optional on a page)
   function has(id) { return document.getElementById(id); }
@@ -66,7 +65,7 @@
     });
     select.textContent = '';
     if (!names.length) {
-      var none = el('option', '', historyOnlyVerified ? 'No verified payments yet' : 'No payments yet');
+      var none = el('option', '', 'No verified payments yet');
       none.value = '';
       select.appendChild(none);
       select.disabled = true;
@@ -261,7 +260,7 @@
     var items = historyFilter ? verified.filter(historyFilter.match) : verified;
 
     list.textContent = '';
-    label.textContent = cls;
+    if (label) label.textContent = cls;
     count.textContent = items.length;
     renderStatus();
 
@@ -269,8 +268,7 @@
       summary.textContent = '';
       list.appendChild(el('li', 'payment-empty', verified.length
         ? 'No payments for this month or year.'
-        : historyOnlyVerified ? 'No verified payments yet. A payment shows here after the owner verifies it.'
-        : 'No payments yet.'));
+        : 'No verified payments yet. A payment shows here after the owner verifies it.'));
       return;
     }
 

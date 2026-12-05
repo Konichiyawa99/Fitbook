@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Log In · GTG Fitness</title>
@@ -134,20 +132,6 @@
   if (!emailInput)                  { return showError('Please enter your email first.', [emailEl]); }
   if (!emailEl.checkValidity())     { return showError('That email doesn\u2019t look right. Please check it.', [emailEl]); }
   if (!passwordInput)               { return showError('Please enter your password.', [passEl]); }
-
-  // Supabase login (see gtg-db.js). Falls back to the old test accounts only
-  // when supabase-config.js has not been filled in.
-  if (window.GTGDB && GTGDB.enabled) {
-    var btn = event.submitter || document.querySelector('#loginForm [type="submit"]');
-    if (btn) { btn.disabled = true; }
-    GTGDB.login(emailInput, passwordInput)
-      .then(function (r) { window.location.href = r.dashboard; })
-      .catch(function (e) {
-        if (btn) { btn.disabled = false; }
-        showError(e.message || 'Login failed. Please try again.', [emailEl, passEl]);
-      });
-    return;
-  }
 
   const validUsers = [
     { email: 'member1@gmail.com', password: 'member', dashboard: 'memberdashboard.html' },

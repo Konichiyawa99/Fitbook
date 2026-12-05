@@ -1136,3 +1136,37 @@ a.contact-info-card__icon:hover {
 
 /* Contact header: gray eyebrow to match the design */
 .page-hero--contact .page-hero__eyebrow { color: var(--text-muted); }
+
+/* Landing page: in-page links (About Us / Membership) scroll smoothly below the sticky nav */
+html { scroll-behavior: smooth; }
+#about, #membership { scroll-margin-top: 5rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+
+/* Landing page: Membership Price List as plan cards */
+.plans-section { max-width: 1080px; margin: 0 auto; padding: 0 clamp(1.25rem, 4vw, 3rem) clamp(2.5rem, 5vw, 4rem); text-align: center; }
+.plans-heading { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.6rem, 3.4vw, 2.3rem); margin: 0 0 1.75rem; letter-spacing: 0.01em; }
+.plans-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; text-align: left; }
+.plan { position: relative; display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--border-soft); border-radius: var(--radius-card); padding: 1.6rem 1.4rem 1.3rem; box-shadow: 0 2px 10px rgba(0,0,0,.05); transition: box-shadow .2s ease, transform .2s ease; }
+.plan:hover { box-shadow: 0 12px 28px rgba(0,0,0,.1); transform: translateY(-2px); }
+.plan--featured { background: var(--navy-header); border-color: var(--navy-header); color: var(--white); box-shadow: 0 14px 34px rgba(20,48,74,.3); }
+.plan__badge { position: absolute; top: -12px; left: 1.4rem; background: var(--white); color: var(--navy-header); border: 1.5px solid var(--navy-header); font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .25rem .8rem; border-radius: var(--radius-pill); }
+.plan__name { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; letter-spacing: .01em; margin: 0 0 .35rem; }
+.plan__desc { margin: 0 0 1.1rem; color: var(--text-muted); font-size: .88rem; min-height: 2.6em; }
+.plan--featured .plan__desc { color: rgba(255,255,255,.75); }
+.plan__price { display: flex; align-items: baseline; gap: .4rem; margin: 0 0 1.1rem; font-family: var(--font-display); font-size: 2.3rem; line-height: 1; color: var(--navy-header); }
+.plan--featured .plan__price { color: var(--white); }
+.plan__from, .plan__unit { font-family: var(--font-body); font-weight: 600; font-size: .8rem; color: var(--text-muted); }
+.plan--featured .plan__from, .plan--featured .plan__unit { color: rgba(255,255,255,.7); }
+.plan__tiers { list-style: none; margin: auto 0 0; padding: .6rem 0 0; border-top: 1px solid var(--border-soft); }
+.plan--featured .plan__tiers { border-top-color: rgba(255,255,255,.2); }
+.plan__tiers li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; font-size: .9rem; }
+.plan__tiers li + li { border-top: 1px dashed var(--border-soft); }
+.plan--featured .plan__tiers li + li { border-top-color: rgba(255,255,255,.2); }
+.plan__tiers strong { font-weight: 700; color: var(--navy-header); }
+.plan--featured .plan__tiers strong { color: var(--white); }
+.plans-section .price-list-note { text-align: left; }
+@media (max-width: 900px) { .plans-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .plans-grid { grid-template-columns: 1fr; } }
+
+.plans-section--page { padding-top: clamp(2rem, 5vw, 3.5rem); }

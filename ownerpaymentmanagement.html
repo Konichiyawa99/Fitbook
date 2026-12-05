@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Payment Management · GTG Fitness</title>
@@ -15,7 +13,7 @@
 
 <!-- app.css first, page CSS second so the page rules win -->
 <link rel="stylesheet" href="app.css?v=30" />
-<link rel="stylesheet" href="payment-history.css?v=5" />
+<link rel="stylesheet" href="payment-history.css?v=7" />
 </head>
 <body>
 
@@ -35,7 +33,7 @@
           <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
           <div>
             <p class="settings-panel__profile-name">Santos, Rue</p>
-            <p class="settings-panel__profile-sub">Admin</p>
+            <p class="settings-panel__profile-sub">Owner</p>
           </div>
         </div>
         <a href="edit-profile-owner.html">
@@ -62,6 +60,7 @@
     <ul class="app-nav">
       <li><a href="ownerdashboard.html">Dashboard</a></li>
       <li><a href="ownercalendar.html">Calendar</a></li>
+      <li><a href="ownerattendance.html">Attendance Management</a></li>
       <li><a href="ownermembermanagement.html">Members Management</a></li>
       <li><a href="ownerclassmanagement.html">Class Management</a></li>
       <li><a href="ownertrainermanagement.html">Trainer Management</a></li>
@@ -77,31 +76,28 @@
     <h1 class="page-title">Payment Verification</h1>
     <p class="page-subtitle">Check each payment (amount and reference number), then mark it verified. Members see the new status right away.</p>
 
-    <div class="owner-stats">
-      <div class="owner-stat">
-        <p class="owner-stat__label">Pending</p>
-        <p class="owner-stat__value" id="count-pending">0</p>
-      </div>
-      <div class="owner-stat">
-        <p class="owner-stat__label">Verified</p>
-        <p class="owner-stat__value" id="count-verified">0</p>
-      </div>
-      <div class="owner-stat">
-        <p class="owner-stat__label">Rejected</p>
-        <p class="owner-stat__value" id="count-rejected">0</p>
-      </div>
+    <div class="owner-stats" role="tablist" aria-label="Payment status">
+      <button type="button" class="owner-stat owner-stat--pending is-active" data-tab="pending" role="tab" aria-selected="true">
+        <span class="owner-stat__label">Pending</span>
+        <span class="owner-stat__value" id="count-pending">0</span>
+      </button>
+      <button type="button" class="owner-stat owner-stat--verified" data-tab="verified" role="tab" aria-selected="false">
+        <span class="owner-stat__label">Verified</span>
+        <span class="owner-stat__value" id="count-verified">0</span>
+      </button>
+      <button type="button" class="owner-stat owner-stat--rejected" data-tab="rejected" role="tab" aria-selected="false">
+        <span class="owner-stat__label">Rejected</span>
+        <span class="owner-stat__value" id="count-rejected">0</span>
+      </button>
+      <button type="button" class="owner-stat owner-stat--all" data-tab="all" role="tab" aria-selected="false">
+        <span class="owner-stat__label">All payments</span>
+        <span class="owner-stat__value" id="count-all">0</span>
+      </button>
     </div>
 
-    <div class="table-section-header">
-      <h2>Member Payments</h2>
+    <div class="owner-bar">
+      <h2 class="owner-bar__title" id="list-title">Pending verification</h2>
       <div class="table-filters">
-        <label for="status-filter" class="visually-hidden">Filter by status</label>
-        <select id="status-filter" class="select-native">
-          <option value="pending">Pending verification</option>
-          <option value="verified">Verified</option>
-          <option value="rejected">Rejected</option>
-          <option value="all">All payments</option>
-        </select>
         <label for="month-filter" class="visually-hidden">Filter by month</label>
         <select id="month-filter" class="select-native"></select>
         <label for="year-filter" class="visually-hidden">Filter by year</label>
@@ -111,30 +107,15 @@
       </div>
     </div>
 
-    <div class="table-scroll">
-      <table class="data-table" id="owner-table">
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Member</th>
-            <th scope="col">Class / Order</th>
-            <th scope="col">Amount</th>
-            <th scope="col">Paid via</th>
-            <th scope="col">Reference no.</th>
-            <th scope="col">Status</th>
-            <th scope="col">Action</th>
-          </tr>
-        </thead>
-        <tbody id="owner-body"></tbody>
-      </table>
-      <p class="data-table__empty" id="owner-empty" hidden>No payments in this list.</p>
-    </div>
+    <div class="pay-list" id="owner-body" aria-live="polite"></div>
+    <p class="pay-empty" id="owner-empty" hidden>No payments in this list.</p>
   </main>
 
 </div>
 
 <script src="auth.js"></script>
 <script src="payment-store.js?v=3"></script>
-<script src="ownerpayments.js?v=2"></script>
+<script src="ownerpayments.js?v=4"></script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

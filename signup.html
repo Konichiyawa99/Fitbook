@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sign Up · GTG Fitness</title>
@@ -171,25 +169,7 @@
       if (bad[0]) bad[0].focus();
       return;
     }
-    if (!(window.GTGDB && GTGDB.enabled)) { window.location.href = 'login.html'; return; }
-
-    var btn = e.submitter || document.querySelector('#signupForm [type="submit"]');
-    if (btn) btn.disabled = true;
-    GTGDB.signup(email.value.trim(), pw.value, first.value.trim(), last.value.trim())
-      .then(function (r) {
-        err.style.color = '#1f7a3f';
-        err.textContent = r.needsConfirm
-          ? 'Account created! Check your email to confirm it, then log in.'
-          : 'Account created! Taking you to the login page…';
-        err.classList.add('is-visible');
-        setTimeout(function () { window.location.href = 'login.html'; }, r.needsConfirm ? 4000 : 1500);
-      })
-      .catch(function (ex) {
-        if (btn) btn.disabled = false;
-        err.style.color = '';
-        err.textContent = ex.message || 'Sign up failed. Please try again.';
-        err.classList.add('is-visible');
-      });
+    window.location.href = 'login.html';
   });
 </script>
 

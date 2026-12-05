@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Feedback · GTG Fitness</title>
@@ -13,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=35" />
 
 <style>
   /* Two-column layout: feedback form + contact details */
@@ -138,17 +136,18 @@
       <li><a href="memberdashboard.html">Dashboard</a></li>
       <li><a href="calendar.html">Calendar</a></li>
       <li><a href="classes.html">Classes</a></li>
+      <li><a href="attendance.html">Attendance</a></li>
       <li><a href="trainers.html">Trainers</a></li>
       <li><a href="equipment.html">Equipment</a></li>
-      <li><a href="payment.html">Payment</a></li>
+      <li><a href="payments.html">Payment</a></li>
       <li class="is-active"><a href="feedback.html" aria-current="page">Feedback</a></li>
     </ul>
   </nav>
 
   <main class="app-main">
+   <h1 class="page-title">Help us grow!</h1>
    <div class="feedback-layout">
     <section class="card feedback-card">
-      <h1 class="page-title">Help us grow!</h1>
 
       <form id="feedbackForm" novalidate>
 
@@ -315,21 +314,7 @@
     if (!rated) { s.classList.add('is-error'); s.textContent = 'Please give a star rating.'; return; }
     if (!msg) { s.classList.add('is-error'); s.textContent = 'Please type your message.'; return; }
 
-    // Save it where the Admin / Owner Feedback pages read it (gtg_feedback -> Supabase)
-    try {
-      var u = JSON.parse(localStorage.getItem('currentUser') || 'null') || {};
-      var who = u.lastName ? (u.lastName + ', ' + (u.firstName || '')) : (u.email || 'Member');
-      var d = new Date();
-      var list = JSON.parse(localStorage.getItem('gtg_feedback') || '[]');
-      if (!Array.isArray(list)) list = [];
-      list.unshift({
-        id: 'f' + Date.now(), member: who, category: category,
-        target: category === 'Trainer' ? trainer : category, rating: Number(rated.value),
-        comment: msg, reviewed: false,
-        date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)
-      });
-      localStorage.setItem('gtg_feedback', JSON.stringify(list));
-    } catch (err) { /* storage blocked */ }
+    // TODO: send to your backend / email service here
     s.classList.add('is-ok');
     s.textContent = 'Thank you! Your feedback has been submitted.';
     this.reset();
@@ -351,5 +336,6 @@
     });
   });
 </script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

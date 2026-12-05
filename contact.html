@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Contact Us · GTG Fitness</title>
@@ -163,25 +161,9 @@
     if (!email.value.trim()) { s.classList.add('is-error'); s.textContent = 'Please enter your email first.'; return; }
     if (!email.checkValidity()) { s.classList.add('is-error'); s.textContent = 'That email doesn\u2019t look right. Please check it.'; return; }
     if (!msg) { s.classList.add('is-error'); s.textContent = 'Please type your message.'; return; }
-    var form = this;
-    function done() {
-      s.className = 'contact-form-status is-visible is-ok';
-      s.textContent = 'Thanks! Your message has been sent. We will reply within 24 hours.';
-      form.reset();
-    }
-    if (!(window.GTGDB && GTGDB.enabled)) { done(); return; }
-    var topicEl = document.getElementById('cf-topic');
-    var btn = e.submitter || form.querySelector('[type="submit"]');
-    if (btn) btn.disabled = true;
-    s.textContent = 'Sending\u2026';
-    GTGDB.contact({
-      firstName: first, lastName: document.getElementById('cf-last').value.trim(),
-      email: email.value.trim(), phone: document.getElementById('cf-phone').value.trim(),
-      topic: topicEl ? topicEl.value : '', message: msg
-    }).then(done).catch(function (err) {
-      s.className = 'contact-form-status is-visible is-error';
-      s.textContent = err.message;
-    }).then(function () { if (btn) btn.disabled = false; });
+    // TODO: send to your backend / email service here
+    s.classList.add('is-ok'); s.textContent = 'Thanks! Your message has been sent. We will reply within 24 hours.';
+    this.reset();
   });
 </script>
 

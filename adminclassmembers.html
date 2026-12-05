@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Class Members Management · GTG Fitness</title>
@@ -15,11 +13,11 @@
 
 <!-- app.css first, page CSS second so the page rules win -->
 <link rel="stylesheet" href="app.css?v=30" />
-<link rel="stylesheet" href="adminclassmembers.css?v=2" />
+<link rel="stylesheet" href="adminclassmembers.css?v=3" />
 </head>
 <body>
 
-<div class="app-shell app-shell--with-aside">
+<div class="app-shell">
 
   <header class="app-topbar">
     <a href="admindashboard.html" class="app-topbar__logo">GTG FITNESS</a>
@@ -62,6 +60,7 @@
     <ul class="app-nav">
       <li><a href="admindashboard.html">Dashboard</a></li>
       <li><a href="admincalendar.html">Calendar</a></li>
+      <li><a href="adminattendance.html">Attendance</a></li>
       <li class="is-active"><a href="adminmembermanagement.html" aria-current="page">Members Management</a></li>
       <li><a href="adminclassmanagement.html">Class Management</a></li>
       <li><a href="admintrainermanagement.html">Trainer Management</a></li>
@@ -69,18 +68,18 @@
   </nav>
 
   <main class="app-main">
-    <div class="mc">
+    <div class="mc" data-profile-page="adminmemberprofile.html">
 
       <a href="adminmembermanagement.html" class="mc-back">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
-        Back to Classes
+        Back
       </a>
 
       <section class="mc-card" aria-labelledby="mc-title">
 
         <div class="mc-card__head">
           <h1 class="mc-title">
-            <span id="mc-title">Subscribed for YOGA CLASS</span>
+            <span id="mc-title">Subscribed members</span>
             <span class="mc-count" id="mc-count" aria-live="polite"></span>
           </h1>
 
@@ -90,14 +89,11 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
               <input type="search" id="mc-search" class="mc-search" placeholder="Search members" autocomplete="off" />
             </div>
-            <button type="button" class="mc-btn mc-btn--primary" id="add-member-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
-              Add Member
-            </button>
+            
           </div>
         </div>
 
-        <!-- Rows are built by adminclassmembers.js -->
+        <!-- Rows are built by adminclassmembers.js; each opens that member's full profile -->
         <ul class="mc-list" id="mc-list"></ul>
         <p class="mc-empty" id="mc-empty" hidden></p>
 
@@ -105,129 +101,7 @@
     </div>
   </main>
 
-  <!-- Selected member's profile (filled by adminclassmembers.js) -->
-  <aside class="app-aside mc-profile" id="mc-profile" aria-label="Member profile" aria-live="polite"></aside>
-
 </div>
-
-<!-- Add / edit member -->
-<dialog class="mc-modal" id="member-modal" aria-labelledby="member-modal-title">
-  <form class="mc-form" id="member-form" novalidate>
-
-    <div class="mc-form__header">
-      <h2 id="member-modal-title">Add Member</h2>
-      <button type="button" class="mc-icon-btn" id="member-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
-      </button>
-    </div>
-
-    <div class="mc-form__body">
-
-      <div class="mc-field">
-        <span class="mc-label" id="member-photo-label">Photo <span class="mc-optional">(optional)</span></span>
-        <div class="mc-photo">
-          <div class="mc-photo__preview" id="member-photo-preview">
-            <img alt="" hidden />
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="8" r="4"></circle>
-              <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"></path>
-            </svg>
-          </div>
-          <div class="mc-photo__actions">
-            <button type="button" class="mc-btn mc-btn--ghost" id="member-photo-pick" aria-describedby="member-photo-label">Choose photo</button>
-            <button type="button" class="mc-btn mc-btn--link" id="member-photo-clear" hidden>Remove</button>
-            <p class="mc-hint">PNG or JPG, up to 5 MB.</p>
-          </div>
-          <input type="file" id="member-photo-file" accept="image/*" class="visually-hidden" tabindex="-1" />
-        </div>
-      </div>
-
-      <div class="mc-grid2">
-        <div class="mc-field">
-          <label class="mc-label" for="member-last">Last name</label>
-          <input type="text" id="member-last" class="mc-input" maxlength="40" autocomplete="off" required />
-        </div>
-        <div class="mc-field">
-          <label class="mc-label" for="member-first">First name</label>
-          <input type="text" id="member-first" class="mc-input" maxlength="40" autocomplete="off" required />
-        </div>
-
-        <div class="mc-field">
-          <label class="mc-label" for="member-age">Age</label>
-          <input type="number" id="member-age" class="mc-input" min="1" max="120" inputmode="numeric" />
-        </div>
-        <div class="mc-field">
-          <label class="mc-label" for="member-gender">Gender</label>
-          <select id="member-gender" class="mc-input">
-            <option value="">Select</option>
-            <option>Female</option>
-            <option>Male</option>
-            <option>Other</option>
-          </select>
-        </div>
-
-        <div class="mc-field">
-          <label class="mc-label" for="member-height">Height</label>
-          <input type="text" id="member-height" class="mc-input" maxlength="12" placeholder="e.g. 5'7&quot;" autocomplete="off" />
-        </div>
-        <div class="mc-field">
-          <label class="mc-label" for="member-weight">Weight (kg)</label>
-          <input type="number" id="member-weight" class="mc-input" min="1" max="400" step="0.1" inputmode="decimal" />
-        </div>
-
-        <div class="mc-field">
-          <label class="mc-label" for="member-start">Membership start</label>
-          <input type="date" id="member-start" class="mc-input" />
-        </div>
-        <div class="mc-field">
-          <label class="mc-label" for="member-end">Membership end</label>
-          <input type="date" id="member-end" class="mc-input" />
-        </div>
-      </div>
-
-      <p class="mc-form__error" id="member-error" role="alert" hidden></p>
-    </div>
-
-    <div class="mc-form__actions">
-      <button type="button" class="mc-btn mc-btn--ghost" id="member-cancel">Cancel</button>
-      <button type="submit" class="mc-btn mc-btn--primary" id="member-save">Save member</button>
-    </div>
-
-  </form>
-</dialog>
-
-<!-- Log attendance -->
-<dialog class="mc-modal mc-modal--sm" id="log-modal" aria-labelledby="log-modal-title">
-  <form class="mc-form" id="log-form" novalidate>
-    <div class="mc-form__header">
-      <h2 id="log-modal-title">Log attendance</h2>
-      <button type="button" class="mc-icon-btn" id="log-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
-      </button>
-    </div>
-    <div class="mc-form__body">
-      <div class="mc-field">
-        <label class="mc-label" for="log-date">Date</label>
-        <input type="date" id="log-date" class="mc-input" required />
-      </div>
-      <div class="mc-grid2">
-        <div class="mc-field">
-          <label class="mc-label" for="log-from">From</label>
-          <input type="time" id="log-from" class="mc-input" required />
-        </div>
-        <div class="mc-field">
-          <label class="mc-label" for="log-to">To</label>
-          <input type="time" id="log-to" class="mc-input" required />
-        </div>
-      </div>
-      <p class="mc-form__error" id="log-error" role="alert" hidden></p>
-    </div>
-    <div class="mc-form__actions">
-      <button type="button" class="mc-btn mc-btn--ghost" id="log-cancel">Cancel</button>
-      <button type="submit" class="mc-btn mc-btn--primary">Save entry</button>
-    </div>
-  </form>
-</dialog>
 
 <!-- Confirm -->
 <dialog class="mc-modal mc-modal--sm" id="confirm-modal" aria-labelledby="confirm-title">
@@ -243,7 +117,9 @@
 
 <div class="mc-toast" id="mc-toast" role="status" aria-live="polite" hidden></div>
 
-<script src="adminclassmembers.js"></script>
+<script src="memberdata.js?v=1"></script>
+<script src="adminclassmembers.js?v=3"></script>
 <script src="auth.js"></script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

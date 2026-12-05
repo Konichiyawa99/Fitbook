@@ -24,6 +24,22 @@
 .ann__field--text { resize: none; line-height: 1.45; }
 .ann__field:focus-visible { outline: 2px solid #14304a; outline-offset: 1px; }
 
+/* audience + expiry */
+.ann__opt { display: flex; flex-direction: column; gap: 5px; }
+.ann__label { font-size: 12px; font-weight: 700; color: #5b6472; }
+.ann__seg {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  padding: 3px; border-radius: 10px; background: #eef1f6;
+}
+.ann__seg-btn {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  padding: 7px 6px; border: 0; border-radius: 8px; background: transparent; color: #4b5563;
+}
+.ann__seg-btn:hover { background: #e2e7ef; }
+.ann__seg-btn[aria-checked="true"] { background: #14304a; color: #fff; }
+.ann__seg-btn:focus-visible { outline: 2px solid #14304a; outline-offset: 2px; }
+.ann__field--date { font-weight: 600; min-height: 40px; }
+
 .ann__rule {
   display: flex; align-items: flex-start; gap: 6px; margin: 0;
   font-size: 12px; line-height: 1.4; color: #6b7280;
@@ -44,9 +60,11 @@
 .ann__list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
 .ann__item {
   display: flex; flex-direction: column; gap: 8px;
+  position: relative;
   padding: 12px 14px; border-radius: 14px;
   background: #f4f6fa; border-left: 5px solid #14304a;
 }
+.ann__header { padding-right: 26px; }   /* keeps the title clear of the X */
 .ann__item--locked { border-left-color: #b6bdc9; }
 
 .ann__header { display: flex; flex-direction: column; gap: 2px; }
@@ -61,13 +79,22 @@
 .ann__status { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #5b6472; }
 .ann__status--soon { color: #b45309; }
 
-.ann__remove {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 8px; border: 1px solid #e3b9b6; background: #fff;
-  color: #b3261e; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+.ann__x {
+  position: absolute; top: 8px; right: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #6b7280; cursor: pointer;
 }
-.ann__remove svg { width: 14px; height: 14px; }
-.ann__remove:hover { background: #fdf0ef; }
-.ann__remove:focus-visible { outline: 2px solid #b3261e; outline-offset: 2px; }
+.ann__x svg { width: 14px; height: 14px; }
+.ann__x:hover { background: #e4e8ef; color: #b3261e; }
+.ann__x:focus-visible { outline: 2px solid #b3261e; outline-offset: 1px; }
+
+/* audience badge */
+.ann__badge {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; background: #e4e8ef; color: #14304a; white-space: nowrap;
+}
+.ann__badge--trainer { background: #e3f1e8; color: #1d6b3a; }
+.ann__badge--member { background: #e6eefb; color: #1f4e9c; }
 
 .ann__empty { margin: 0; font-size: 14px; opacity: .65; }

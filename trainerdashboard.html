@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Dashboard · GTG Fitness Trainer</title>
@@ -23,8 +21,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
-<link rel="stylesheet" href="announcements.css?v=2" />
+<link rel="stylesheet" href="app.css?v=34" />
+<link rel="stylesheet" href="announcements.css?v=3" />
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="trainer.css?v=1" />
 </head>
@@ -73,6 +71,7 @@
     <ul class="app-nav">
       <li class="is-active"><a href="trainerdashboard.html" aria-current="page">Dashboard</a></li>
       <li><a href="trainercalendar.html">Calendar</a></li>
+      <li><a href="trainerattendance.html">Attendance</a></li>
       <li><a href="trainerprogress.html">Member Progress</a></li>
       <li><a href="traineravailability.html">Trainer Availability</a></li>
     </ul>
@@ -89,7 +88,7 @@
 
   <main class="app-main">
     <h1 class="page-title" id="greeting">Good morning, Irene!</h1>
-    <p class="page-subtitle">Every rep brings you closer, ready for your journey?</p>
+    <p class="page-subtitle page-subtitle--keep">Every rep brings you closer, ready for your journey?</p>
 
     <div class="dashboard-grid">
 
@@ -114,41 +113,6 @@
 
     </div>
 
-    <section class="card log-card" aria-labelledby="log-heading">
-      <div class="table-section-header">
-        <h2 id="log-heading" class="card-heading">Today's Check in and out Log</h2>
-        <label for="role-filter" class="visually-hidden">Filter by role</label>
-        <select id="role-filter" class="select-native">
-          <option value="all">All Role</option>
-          <option value="member">Member</option>
-          <option value="nonmember">NonMember</option>
-        </select>
-      </div>
-
-      <div class="table-scroll">
-        <table class="data-table" id="checkin-table">
-          <thead>
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">First name</th>
-              <th scope="col">Last name</th>
-              <th scope="col">Time-in</th>
-              <th scope="col">Time-out</th>
-              <th scope="col">Type</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr data-role="nonmember"><td>21</td><td>Jasmine</td><td>Mosura</td><td>12:42 PM</td><td>8:05 AM</td><td>NonMember</td></tr>
-            <tr data-role="member"><td>20</td><td>Francis</td><td>Madriaga</td><td>11:18 AM</td><td>10:20 AM</td><td>Member</td></tr>
-            <tr data-role="nonmember"><td>19</td><td>Eugene</td><td>Balando</td><td>11:10 AM</td><td>12:00 PM</td><td>NonMember</td></tr>
-            <tr data-role="member"><td>18</td><td>Christoph</td><td>Estenilo</td><td>9:30 AM</td><td>2:35 PM</td><td>Member</td></tr>
-            <tr data-role="nonmember"><td>17</td><td>Avril</td><td>Felix</td><td>9:27 AM</td><td>4:15 PM</td><td>NonMember</td></tr>
-            <tr data-role="member"><td>16</td><td>RJ</td><td>Nalda</td><td>8:12 AM</td><td>7:00 PM</td><td>Member</td></tr>
-          </tbody>
-        </table>
-        <p class="data-table__empty" id="checkin-empty" hidden>No check-ins match this filter.</p>
-      </div>
-    </section>
   </main>
 
   <aside class="app-aside" aria-label="Profile summary">
@@ -168,7 +132,7 @@
 
     <div class="announcements">
       <h2 class="card-heading">Today's Announcements</h2>
-      <div id="announcements-root" data-mode="view"></div>
+      <div id="announcements-root" data-mode="view" data-role="trainer"></div>
     </div>
 
     <div class="aside-heading">
@@ -200,6 +164,7 @@
 <script src="trainer-availability.js?v=2"></script>
 <script src="pwa.js"></script>
 <script src="trainer.js?v=1"></script>
-<script src="announcements.js?v=2"></script>
+<script src="announcements.js?v=3"></script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

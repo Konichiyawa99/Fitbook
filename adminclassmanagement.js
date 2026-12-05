@@ -51,6 +51,24 @@ document.addEventListener('DOMContentLoaded', function () {
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
+  /* ---------- class list shared with the Class Schedule ----------
+     The schedule editor (schedule.js) offers exactly the classes listed on this page, so adding,
+     renaming or deleting a class here updates the schedule's Class dropdown. "Gym use" is open
+     access, not a timed class, so it is left out. */
+  var CATALOG_KEY = 'gtg_class_catalog';
+  function syncCatalog() {
+    var names = [], seen = {};
+    Array.prototype.forEach.call(grid.querySelectorAll('.class-card:not(.class-card--add)'), function (card) {
+      var t = card.querySelector('.class-card__title');
+      var name = t ? t.textContent.trim() : '';
+      var key = slug(name);
+      if (!name || key === 'gym' || key === 'gymuse' || seen[key]) return;
+      seen[key] = true;
+      names.push(name);
+    });
+    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(names)); } catch (e) { /* storage blocked */ }
+  }
+
   /* ---------- option rows ---------- */
   function unit(n) {
     return kind + (Number(n) === 1 ? '' : 's');
@@ -215,6 +233,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   Array.prototype.forEach.call(grid.querySelectorAll('.class-card'), addArrow);
+  syncCatalog();
   grid.addEventListener('click', function (e) {
     var a = e.target.closest('.cm-arrow');
     if (a) toggleCard(a.closest('.class-card'));
@@ -305,6 +324,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var ar = card.querySelector('.cm-arrow');
     if (ar) ar.setAttribute('aria-label', 'Show prices for ' + name);
     fillPanel(card);
+    syncCatalog();
     modal.close();
   });
 
@@ -317,6 +337,7 @@ document.addEventListener('DOMContentLoaded', function () {
     writeAll(all);
     current.remove();
     current = null;
+    syncCatalog();
     modal.close();
   });
 });

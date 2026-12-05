@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Payment · GTG Fitness</title>
@@ -13,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
-<link rel="stylesheet" href="payment-history.css?v=6" />
+<link rel="stylesheet" href="app.css?v=33" />
+<link rel="stylesheet" href="payment-history.css?v=10" />
 </head>
 <body>
 
@@ -62,9 +60,10 @@
       <li><a href="memberdashboard.html">Dashboard</a></li>
       <li><a href="calendar.html">Calendar</a></li>
       <li><a href="classes.html">Classes</a></li>
+      <li><a href="attendance.html">Attendance</a></li>
       <li><a href="trainers.html">Trainers</a></li>
       <li><a href="equipment.html">Equipment</a></li>
-      <li class="is-active"><a href="payment.html" aria-current="page">Payment</a></li>
+      <li class="is-active"><a href="payments.html" aria-current="page">Payment</a></li>
       <li><a href="feedback.html">Feedback</a></li>
     </ul>
   </nav>
@@ -73,27 +72,21 @@
     <h1 class="page-title">Payment</h1>
     <p class="page-subtitle">Your payment history and the status of each payment.</p>
 
-    <div class="dashboard-grid">
+    <div class="dashboard-grid dashboard-grid--page">
 
       <div class="stack">
-        <section class="card" aria-labelledby="enrolled-heading">
+        <section class="card payment-history" aria-labelledby="enrolled-heading">
           <h2 id="enrolled-heading" class="card-heading">Classes you Enrolled</h2>
           <label for="subscribed-classes" class="visually-hidden">Subscribed classes</label>
-          <select id="subscribed-classes" class="select-native">
-            <option>Muay Thai</option>
-            <option>Taekwondo</option>
-          </select>
-        </section>
+          <select id="subscribed-classes" class="select-native"></select>
 
-        <section class="card payment-history" aria-labelledby="payments-heading">
-          <h2 id="payments-heading" class="card-heading">Payment History <span class="badge-count" id="payment-count">0</span></h2>
+          <h3 id="payments-heading" class="subheading">Payment History <span class="badge-count" id="payment-count">0</span></h3>
           <div class="pay-filters" aria-label="Filter payment history">
             <label class="visually-hidden" for="history-month">Month</label>
             <select id="history-month" class="select-native"></select>
             <label class="visually-hidden" for="history-year">Year</label>
             <select id="history-year" class="select-native"></select>
           </div>
-          <p class="payment-history__class" id="payment-class"></p>
           <p class="payment-summary" id="payment-summary"></p>
           <ul class="payment-list" id="payment-list" aria-live="polite"></ul>
         </section>
@@ -129,6 +122,7 @@
 <script src="shell.js"></script>
 <script src="payment-store.js?v=3"></script>
 <script src="paymentstatus.js?v=1"></script>
-<script src="payment-history.js?v=7"></script>
+<script src="payment-history.js?v=9"></script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

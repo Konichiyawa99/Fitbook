@@ -4,12 +4,12 @@
  * - Styles / scripts / images / fonts: cached copy first, refreshed in the background.
  * Bump CACHE_VERSION whenever you change a file in PRECACHE.
  */
-const CACHE_VERSION = 'gtg-trainer-v5';
+const CACHE_VERSION = 'gtg-trainer-v7';
 const PRECACHE = [
   'trainerdashboard.html', 'trainercalendar.html', 'trainermyschedule.html',
-  'trainerprogress.html', 'traineravailability.html', 'edit-profile-trainer.html', 'offline.html',
+  'trainerprogress.html', 'trainerattendance.html', 'traineravailability.html', 'edit-profile-trainer.html', 'offline.html',
   'app.css', 'responsive.css', 'edit-profile.css', 'trainer.css',
-  'trainer-availability.js', 'measurement.js', 'trainer.js', 'pwa.js', 'shell.js',
+  'trainer-availability.js', 'measurement.js', 'trainer.js', 'pwa.js', 'shell.js', 'logout.js', 'attendance-channel.js', 'attendance-channel.css',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
 
@@ -38,10 +38,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (!/^https?:$/.test(url.protocol)) return;
-  // Never cache the database (Supabase) or any other site: always ask the network
-  if (url.origin !== self.location.origin) return;
-  // Always fetch the database settings and connector fresh
-  if (/\/(supabase-config|gtg-db)\.js$/.test(url.pathname)) return;
 
   // Page loads
   if (req.mode === 'navigate') {

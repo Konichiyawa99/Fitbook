@@ -20,18 +20,8 @@
   'use strict';
 
   var KEY = 'gtg_member_measurements';
-  // The logged-in member's id: "lastname-firstname" (the same ids the trainer's member list uses).
-  // Falls back to the demo member when nobody is logged in.
-  var MEMBER_ID = (function () {
-    try {
-      var u = JSON.parse(localStorage.getItem('currentUser') || 'null');
-      if (u && u.role === 'member' && u.lastName) {
-        return (u.lastName + '-' + (u.firstName || '')).toLowerCase().trim()
-          .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-      }
-    } catch (e) { /* ignore */ }
-    return 'madriaga-rafaela';
-  })();
+  // Demo member. When the backend is ready, use the logged-in member's real id here (one place for every page).
+  var MEMBER_ID = 'madriaga-rafaela';
   var GOALS = ['Bulking', 'Cutting', 'Maintain'];
 
   function readAll() {

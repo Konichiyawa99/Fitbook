@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Achievements · GTG Fitness</title>
-<meta name="description" content="Track your achievements at GTG Fitness." />
+<title>Attendance · GTG Fitness</title>
+<meta name="description" content="GTG Fitness attendance — your own check-ins and check-outs at the gym." />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=34" />
+<link rel="stylesheet" href="responsive.css" />
+<link rel="stylesheet" href="attendance-channel.css?v=3" />
 </head>
 <body>
 
@@ -61,48 +61,24 @@
       <li><a href="memberdashboard.html">Dashboard</a></li>
       <li><a href="calendar.html">Calendar</a></li>
       <li><a href="classes.html">Classes</a></li>
+      <li class="is-active"><a href="attendance.html" aria-current="page">Attendance</a></li>
       <li><a href="trainers.html">Trainers</a></li>
-      <li class="is-active"><a href="achievements.html" aria-current="page">Achievements</a></li>
+      <li><a href="equipment.html">Equipment</a></li>
+      <li><a href="payments.html">Payment</a></li>
       <li><a href="feedback.html">Feedback</a></li>
     </ul>
   </nav>
 
   <main class="app-main">
-    <h1 class="page-title">Achievements! 🏆</h1>
-
-    <section class="card achievements-card" aria-label="Your achievements">
-      <div class="achievement-row">
-        <span class="achievement-row__icon" aria-hidden="true">👥</span>
-        Attend any 5 classes
-      </div>
-      <div class="achievement-row">
-        <span class="achievement-row__icon" aria-hidden="true">🥊</span>
-        Pacman: Attend 67 classes of Boxing
-      </div>
-      <div class="achievement-row">
-        <span class="achievement-row__icon" aria-hidden="true">🥇</span>
-        Youngster: Attend your Muay Thai class
-      </div>
-      <div class="achievement-row">
-        <span class="achievement-row__icon" aria-hidden="true">🔥</span>
-        Consistency Streak
-      </div>
-      <div class="achievement-row">
-        <span class="achievement-row__icon" aria-hidden="true">🔍</span>
-        Dora: Class Explorer
-      </div>
-    </section>
+    <h1 class="page-title ac-page-title">Attendance</h1>
+    <div data-attendance-channel data-actor="member"></div>
   </main>
 
 </div>
 
-
-<script>
-  document.addEventListener('click', function (e) {
-    document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
-      if (!d.contains(e.target)) d.removeAttribute('open');
-    });
-  });
-</script>
+<script src="attendance-log.js?v=3"></script>
+<script src="attendance-channel.js?v=4"></script>
+<script src="attendance-qr.js?v=1"></script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

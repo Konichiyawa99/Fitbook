@@ -101,7 +101,7 @@
 
 .sessions-bar {
   height: 6px;
-  border-radius: 999px;--sidebar-width: clamp(150px, 14vw, 240px);
+  border-radius: 999px;
   background: #dcdcd8;
   overflow: hidden;
 }
@@ -236,3 +236,179 @@
 .payment-item__channel { flex-wrap: wrap; display: flex; align-items: center; gap: 6px; margin: 3px 0 0; font-size: 0.78rem; color: #6b6b6b; }
 .payment-item__channel strong { color: #163050; background: #e6edf5; padding: 1px 8px; border-radius: 999px; font-weight: 700; }
 .payment-item__channel span { white-space: nowrap; }
+
+/* sub-heading inside the combined Classes / Payment card (Payment page) */
+.payment-history .subheading {
+  display: flex; align-items: center;
+  font-size: 1.15rem; font-weight: 700;
+  margin: 1.4rem 0 0.9rem; padding-top: 1.1rem;
+  border-top: 1px solid var(--border-soft, #e2e2e0);
+}
+
+/* Dashboard: Payment History list scrolls instead of growing taller */
+.payment-list--scroll {
+  max-height: 26rem;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+}
+
+/* =========================================================
+   Equal-height panels (Dashboard + Payment page)
+   - both columns end at the same line (same bottom edge)
+   - nothing is cut off: a panel is tall enough for its content
+   - when a list is longer than the panel, ONLY that list scrolls
+     (inside the panel), the page itself does not grow
+   ========================================================= */
+
+/* tidier spacing under the page title, and room at the bottom of the page */
+.app-main:has(.dashboard-grid) .page-subtitle { margin-bottom: 1rem; }
+.app-main:has(.dashboard-grid) { padding-bottom: 1.5rem; }
+
+/* every list that can grow scrolls inside its own panel */
+.payment-list--scroll,
+#status-card.status-scroll,
+.payment-list--panel {
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+}
+
+/* ---------- Dashboard: On-going Class + Classes you Enrolled  |  Payment History ---------- */
+.dashboard-grid--sync { container-type: inline-size; align-items: stretch; }
+.dashboard-grid--sync > .stack { min-height: 0; }
+
+@container (min-width: 660px) {
+  /* tall enough to show one whole payment (incl. the Payment channel line) without scrolling */
+  .dashboard-grid--sync > .stack--fill { position: relative; min-height: 36rem; }
+  .dashboard-grid--sync .payment-history--scroll {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    min-height: 0; box-sizing: border-box;
+  }
+  .dashboard-grid--sync .payment-history--scroll > * { flex: 0 0 auto; }
+  .dashboard-grid--sync .payment-history--scroll .payment-list--scroll {
+    flex: 1 1 auto; min-height: 0; max-height: none;
+  }
+}
+
+/* ---------- Payment page: ONE card (Classes you Enrolled + Payment History)  |  Payment Status ---------- */
+.dashboard-grid--page {
+  align-items: stretch;
+  /* panels fill the window height (minus top bar, title and bottom margin) */
+  --pay-panel-h: clamp(32rem, calc(100vh - var(--topbar-height, 43px) - 6.1rem), 64rem);
+}
+.dashboard-grid--page > .stack { height: var(--pay-panel-h); min-height: 0; }
+.dashboard-grid--page > .stack > .card {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+  box-sizing: border-box;
+}
+.dashboard-grid--page > .stack > .card > * { flex: 0 0 auto; }
+.dashboard-grid--page #payment-list,
+.dashboard-grid--page #status-card {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; padding-right: 6px; scrollbar-width: thin;
+}
+.dashboard-grid--page .payment-history .subheading { margin-top: 1.1rem; padding-top: 1rem; }
+
+/* one column (small windows): panels size to their content, long lists still scroll inside */
+@media (max-width: 980px) {
+  .dashboard-grid--page > .stack { height: auto; }
+  .dashboard-grid--page #payment-list,
+  .dashboard-grid--page #status-card { flex: 0 1 auto; max-height: 26rem; }
+}
+
+
+/* =========================================================
+   Owner: Payment Management (payment cards)
+   ========================================================= */
+.owner-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 20px; }
+.owner-stat {
+  position: relative; text-align: left; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 14px 18px 14px 22px;
+  background: #fff; border: 2px solid transparent; border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  overflow: hidden; transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.owner-stat:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.09); }
+.owner-stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: #163050; }
+.owner-stat--pending::before  { background: #e0a100; }
+.owner-stat--verified::before { background: #2e9e4f; }
+.owner-stat--rejected::before { background: #d1453b; }
+.owner-stat__label { font-size: 0.85rem; font-weight: 600; color: #6b6b6b; }
+.owner-stat__value { font-size: 1.8rem; font-weight: 700; line-height: 1.15; color: #163050; }
+.owner-stat--pending  .owner-stat__value { color: #9a6a00; }
+.owner-stat--verified .owner-stat__value { color: #1d7a3a; }
+.owner-stat--rejected .owner-stat__value { color: #b3261e; }
+.owner-stat.is-active { border-color: #163050; }
+.owner-stat--pending.is-active  { border-color: #e0a100; }
+.owner-stat--verified.is-active { border-color: #2e9e4f; }
+.owner-stat--rejected.is-active { border-color: #d1453b; }
+.owner-stat:focus-visible { outline: 2px solid #2b6296; outline-offset: 2px; }
+
+.owner-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 14px; }
+.owner-bar__title { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.owner-bar .table-filters { margin: 0; }
+.owner-bar .select-native { min-width: 8.5rem; }
+
+.pay-list { display: flex; flex-direction: column; gap: 12px; }
+
+.pay-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 0.8fr) auto;
+  align-items: center;
+  gap: 14px 22px;
+  padding: 16px 20px 16px 24px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+.pay-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #e0a100; }
+.pay-card--verified::before { background: #2e9e4f; }
+.pay-card--rejected::before { background: #d1453b; }
+
+.pay-card__who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pay-card__avatar {
+  flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #163050; color: #fff; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.03em;
+}
+.pay-card__who-text { min-width: 0; }
+.pay-card__name { margin: 0; font-weight: 700; font-size: 0.98rem; color: #111; overflow-wrap: anywhere; }
+.pay-card__date { margin: 2px 0 0; font-size: 0.8rem; color: #6b6b6b; }
+
+.pay-card__order { margin: 0; font-weight: 600; font-size: 0.95rem; color: #1a1a1a; }
+.pay-card__meta { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.8rem; color: #6b6b6b; }
+.pay-card__via { padding: 2px 10px; border-radius: 999px; background: #e6edf5; color: #163050; font-weight: 700; white-space: nowrap; }
+.pay-card__ref code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.82rem; color: #222; background: #f3f3f1; padding: 1px 7px; border-radius: 6px; overflow-wrap: anywhere; }
+
+.pay-card__money { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pay-card__amount { margin: 0; font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: #163050; white-space: nowrap; }
+.pay-card .status-pill { white-space: nowrap; padding: 3px 12px; font-size: 0.74rem; }
+
+.pay-card .owner-actions { justify-content: flex-end; flex-wrap: nowrap; }
+.pay-card .owner-btn { padding: 8px 18px; border-radius: 999px; font-size: 0.82rem; }
+.pay-card .owner-btn--ghost { color: #b3261e; border: 1px solid #e3b5b1; }
+.pay-card .owner-btn--ghost:hover { background: #fbdcdc; }
+.pay-card .owner-btn--undo { background: #fff; color: #163050; border: 1px solid #c3cfdc; }
+.pay-card .owner-btn--undo:hover { background: #e6edf5; filter: none; }
+
+.pay-empty {
+  margin: 0; padding: 40px 20px; text-align: center;
+  background: #fff; border-radius: 14px; color: #6b6b6b; font-size: 0.92rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+.pay-empty[hidden] { display: none; }
+
+@media (max-width: 1100px) {
+  .pay-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pay-card .owner-actions { justify-content: flex-start; }
+}
+@media (max-width: 700px) {
+  .owner-stats { grid-template-columns: repeat(2, 1fr); }
+  .pay-card { grid-template-columns: 1fr; }
+}

@@ -18,13 +18,7 @@
 
   var KEY = 'gtg_payments';
   // Demo member. When the backend is ready, use the logged-in member here.
-  var MEMBER = (function () {
-    try {
-      var u = JSON.parse(localStorage.getItem('currentUser') || 'null');
-      if (u && u.lastName) return u.lastName + ', ' + (u.firstName || '');
-    } catch (e) { /* ignore */ }
-    return 'Madriaga, Rafaela';
-  })();
+  var MEMBER = 'Madriaga, Rafaela';
   var LABEL = { pending: 'Pending verification', verified: 'Verified', rejected: 'Rejected' };
 
   // First run only: a few sample records so the Payment page and the owner page are not empty.

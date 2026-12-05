@@ -45,7 +45,7 @@
     }[p.status] || ['', ''];
     banner.className = 'pay-banner pay-banner--' + p.status;
     banner.innerHTML = '<strong>' + text[0] + '</strong><span>' + text[1] + '</span> ' +
-      '<a class="pay-banner__btn" href="payment.html">View payment status</a>';
+      '<a class="pay-banner__btn" href="payments.html">View payment status</a>';
   }
 
   var selectedDate = null;
@@ -177,7 +177,7 @@
     var booked = bookedOf(enr);
 
     if (payRejected()) {
-      aside.innerHTML = '<p class="sched-empty">Payment not verified</p><a class="sched-link" href="payment.html">View payment status</a>';
+      aside.innerHTML = '<p class="sched-empty">Payment not verified</p><a class="sched-link" href="payments.html">View payment status</a>';
       return;
     }
 

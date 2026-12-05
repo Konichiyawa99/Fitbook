@@ -16,7 +16,7 @@
 
 /* ---------- header ---------- */
 /* Title + category filter use the member page's .trainers-header, so the filter stays small beside the title */
-.tm-header { margin-bottom: 0; }
+.tm-header { margin-bottom: 1.25rem; }   /* room under the title + filter so the dropdown never touches the cards */
 
 /* ---------- buttons ---------- */
 .tm-btn {

@@ -507,38 +507,6 @@ summary:focus-visible {
   width: 100%;
 }
 
-.mini-achievements {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.mini-achievement {
-  border-radius: var(--radius-card);
-  padding: 1.5rem 1rem;
-  text-align: center;
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.05rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.mini-achievement__icon {
-  font-size: 2.1rem;
-  line-height: 1;
-}
-
-.mini-achievement--green {
-  background: linear-gradient(160deg, var(--green-card), var(--green-card-dark));
-}
-
-.mini-achievement--blue {
-  background: linear-gradient(160deg, var(--blue-card), var(--blue-card-dark));
-}
-
 .profile-card {
   display: flex;
   align-items: center;
@@ -753,12 +721,15 @@ summary:focus-visible {
 
 .big-calendar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));   /* 7 equal columns */
   border-top: 1.5px solid #a8a8a4;
   border-left: 1.5px solid #a8a8a4;
 }
 
 .big-calendar__head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 700;
   font-size: 0.8rem;
   text-align: left;
@@ -781,7 +752,7 @@ summary:focus-visible {
   justify-content: flex-end;
   width: 100%;
   aspect-ratio: 1 / 1;
-  padding: 0.45rem 0.6rem;
+  padding: 0.3rem 0.6rem;
   border-right: 1.5px solid #a8a8a4;
   border-bottom: 1.5px solid #a8a8a4;
   font-weight: 700;
@@ -814,6 +785,7 @@ summary:focus-visible {
 .classes-grid {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;   /* a card never stretches to match a taller neighbour */
   gap: 0.7rem;
   --extra-panel-width: 190px;
 }
@@ -830,7 +802,7 @@ summary:focus-visible {
   flex: 0 0 255px;
   width: 255px;
   height: auto;            /* card hugs its content: no empty space at the bottom */
-  min-height: 0;
+  min-height: 340px;       /* ...but every class card is at least the same height */
   max-width: 255px;
   margin: 0;
   padding: 0.6rem 0.6rem 0.8rem;   /* card ends up the same height as a Trainer card */
@@ -1168,29 +1140,6 @@ summary:focus-visible {
 .tag--boxing {
   background-color: var(--tag-boxing-bg);
   color: var(--tag-boxing-text);
-}
-
-.achievements-card {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.achievement-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.4rem;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.achievement-row__icon {
-  font-size: 1.4rem;
-  flex-shrink: 0;
 }
 
 .feedback-card {
@@ -1815,10 +1764,6 @@ dialog.payment-modal::backdrop {
     display: none !important;
   }
 
-  .mini-achievements {
-    grid-template-columns: 1fr;
-  }
-
   .input-row {
     grid-template-columns: 1fr;
   }
@@ -2247,7 +2192,7 @@ dialog.payment-modal::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.45rem 0.6rem 0.45rem 0.85rem;
+  padding: 0.3rem 0.6rem 0.3rem 0.85rem;
   border-radius: 10px;
   background-color: #f6f7f8;
 }
@@ -2429,7 +2374,7 @@ dialog.payment-modal::backdrop {
    Equipment page, Payment page, "add more sessions" hint
    ========================================================= */
 .qty-hint {
-  margin: 0.45rem 0 0;
+  margin: 0.3rem 0 0;
   font-size: 0.82rem;
   color: var(--text-muted);
 }
@@ -2453,7 +2398,7 @@ dialog.payment-modal::backdrop {
 }
 
 .chip {
-  padding: 0.45rem 0.95rem;
+  padding: 0.3rem 0.95rem;
   border: 1.5px solid transparent;
   border-radius: 999px;
   background-color: #eef0f2;
@@ -2732,6 +2677,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     width: auto;
     max-width: none;
     height: auto;
+    min-height: 0;
     flex: none;
     padding: 0.7rem 0.6rem 0.8rem;
   }
@@ -2917,7 +2863,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 .sched-left {
   margin: -0.1rem 0 0.2rem;
-  padding-bottom: 0.45rem;
+  padding-bottom: 0.3rem;
   border-bottom: 1px solid #dcdcda;
   font-size: 0.82rem;
   font-style: italic;
@@ -3070,7 +3016,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .pay-status__chip--verified { background: #cdeed2; color: #226a2c; }
 .pay-status__chip--rejected { background: #f8d4d1; color: #a3261c; }
 .pay-status__msg { margin: 0 0 1rem; font-size: 0.95rem; line-height: 1.5; }
-.pay-status__list { list-style: none; margin: 0 0 1rem; padding: 0.9rem 1rem; background: #f4f4f2; border-radius: 10px; display: grid; gap: 0.45rem; font-size: 0.9rem; }
+.pay-status__list { list-style: none; margin: 0 0 1rem; padding: 0.9rem 1rem; background: #f4f4f2; border-radius: 10px; display: grid; gap: 0.3rem; font-size: 0.9rem; }
 .pay-status__list li { display: flex; justify-content: space-between; gap: 1rem; }
 .pay-status__list li span:first-child { color: var(--text-muted); }
 .pay-status__list li span:last-child { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
@@ -3145,17 +3091,19 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 .class-card--add{
     display:flex;
-    align-items:center;
+    align-items:stretch;
+    align-self:stretch;      /* same height as the cards beside it */
     justify-content:center;
-    min-height:420px;
+    padding:0;
 }
 
-#add-class-btn{
+.class-card--add #add-class-btn{
     width:100%;
     height:100%;
-    border:2px dashed #163554;
-    border-radius:16px;
-    background:white;
+    min-height:0;
+    border:0;
+    border-radius:var(--radius-card);
+    background:transparent;
     cursor:pointer;
 }
 
@@ -3236,3 +3184,55 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     font-weight:700;
 }
 
+/* Member Classes page: same size as the Trainer cards (no caption under the name);
+   height just follows the content, which now includes the Book button */
+.classes-grid--member .class-card { min-height: 0; }
+.classes-grid--member .class-card__title:has(+ .class-card__info) { margin-bottom: 0.6rem; }
+.classes-grid--member .class-card__img { margin-bottom: 0.9rem; }
+.classes-grid--member .class-card .btn { margin-top: 0; }
+
+/* Class cards: the Book button keeps its normal size (one line, never wraps);
+   the picture is only a touch narrower than it. */
+.classes-grid--member .class-card { --cc-btn-w: 10.25rem; }
+.classes-grid--member .class-card .btn { min-width: var(--cc-btn-w); white-space: nowrap; box-sizing: border-box; }
+.classes-grid--member .class-card .class-card__img { width: calc(var(--cc-btn-w) - 0.3rem); }
+@media (max-width: 980px) {
+  .classes-grid--member .class-card { --cc-btn-w: 100%; }
+  .classes-grid--member .class-card .btn { min-width: 0; white-space: normal; }
+  .classes-grid--member .class-card:not(.gym-card-size) .class-card__img { width: calc(100% - 0.3rem); }
+  .classes-grid--member .gym-card-size .class-card__img { width: 55%; max-width: 200px; }
+}
+
+/* Small caption under the page title: only the dashboards keep it
+   (add class "page-subtitle--keep" to the caption to show it on a page). */
+.page-subtitle:not(.page-subtitle--keep) { display: none; }
+.page-title:has(+ .page-subtitle:not(.page-subtitle--keep)) { margin-bottom: 1rem; }
+
+
+/* =========================================================
+   Same page spacing on every page (desktop):
+     top margin   = space between the top bar and the page title   (1.25rem)
+     title gap    = space between the page title and the content   (1rem)
+     bottom margin= space under the last panel                     (1.5rem)
+   ========================================================= */
+@media (min-width: 721px) {
+  .app-main,
+  .app-main:has(.big-calendar-card) {
+    padding-top: 1.25rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .app-main .page-title,
+  .app-main:has(.big-calendar-card) .page-title {
+    margin-top: 0;
+    margin-bottom: 1rem;
+  }
+
+  /* dashboards keep their caption: title + caption count as one block */
+  .app-main .page-title:has(+ .page-subtitle--keep) { margin-bottom: 0.4rem; }
+  .app-main .page-subtitle--keep { margin-bottom: 1rem; }
+
+  /* Trainers: title + category dropdown sit in one row, then the same gap */
+  .trainers-header { margin-bottom: 1rem; }
+  .app-main .trainers-header .page-title { margin-bottom: 0; }
+}

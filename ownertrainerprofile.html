@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script src="supabase-config.js"></script>
-  <script src="gtg-db.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Trainer Profile · GTG Fitness</title>
@@ -117,7 +115,7 @@
   font-size: 14px;
   color: #111;
 }
-textarea.tm-input { resize: vertical; }
+textarea.tm-input { resize: none; overflow-y: auto; height: 110px; }   /* fixed box that scrolls */
 .tm-input:focus-visible { outline: 2px solid var(--tm-navy); outline-offset: 1px; }
 
 .tm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -289,7 +287,7 @@ button.ab-cell:hover { filter: brightness(.97); }
           <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
           <div>
             <p class="settings-panel__profile-name">Santos, Rue</p>
-            <p class="settings-panel__profile-sub">Admin</p>
+            <p class="settings-panel__profile-sub">Owner</p>
           </div>
         </div>
         <a href="edit-profile-owner.html">
@@ -316,6 +314,7 @@ button.ab-cell:hover { filter: brightness(.97); }
     <ul class="app-nav">
       <li><a href="ownerdashboard.html">Dashboard</a></li>
       <li><a href="ownercalendar.html">Calendar</a></li>
+      <li><a href="ownerattendance.html">Attendance Management</a></li>
       <li><a href="ownermembermanagement.html">Members Management</a></li>
       <li><a href="ownerclassmanagement.html">Class Management</a></li>
       <li class="is-active"><a href="ownertrainermanagement.html" aria-current="page">Trainer Management</a></li>
@@ -792,5 +791,6 @@ button.ab-cell:hover { filter: brightness(.97); }
 })();
 </script>
 <script src="auth.js"></script>
+<script src="logout.js?v=1"></script>
 </body>
 </html>

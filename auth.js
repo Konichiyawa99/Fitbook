@@ -20,8 +20,7 @@
 
   // While you build the site, open any page with ?role=owner or ?role=admin to switch roles
   // (only used when nobody is logged in). Set this to false before launch.
-  // Off once the site is connected to Supabase: roles then come from real logins.
-  var ALLOW_DEMO_SWITCH = !(window.GTGDB && window.GTGDB.enabled);
+  var ALLOW_DEMO_SWITCH = true;
 
   var LEVELS = { guest: 0, member: 1, trainer: 2, admin: 3, owner: 4 };
   var LABELS = { guest: 'Guest', member: 'Member', trainer: 'Trainer', admin: 'Admin', owner: 'Owner' };
@@ -42,8 +41,6 @@
   function needOf(file) {
     file = String(file || '').toLowerCase();
     if (file.indexOf('owner') === 0) return 'owner';
-    // With real logins (Supabase), admin pages need an admin or the owner
-    if (window.GTGDB && window.GTGDB.enabled && file.indexOf('admin') === 0) return 'admin';
     return RESTRICTED[file];
   }
 
@@ -64,10 +61,6 @@
       // 1) who logged in (login.html saves { email } in "currentUser")
       var user = JSON.parse(localStorage.getItem('currentUser') || 'null');
       var email = user && user.email ? String(user.email).toLowerCase() : '';
-      // Supabase login saves the role from the profiles table
-      if (user && user.role && Object.prototype.hasOwnProperty.call(LEVELS, user.role)) {
-        return user.role;
-      }
       if (email && Object.prototype.hasOwnProperty.call(EMAIL_ROLES, email)) {
         return EMAIL_ROLES[email];
       }
@@ -75,16 +68,29 @@
       var r = (localStorage.getItem(ROLE_KEY) || '').toLowerCase();
       if (Object.prototype.hasOwnProperty.call(LEVELS, r)) return r;
     } catch (e) { /* fall through */ }
-    // nobody logged in: a guest once the database is connected, admin in the old demo mode
-    return (window.GTGDB && window.GTGDB.enabled) ? 'guest' : 'admin';
+    return 'admin';
   }
 
   var role = getRole();
 
   function can(min) { return LEVELS[role] >= LEVELS[min]; }
 
+  // The role an admin / owner / trainer page belongs to. The menu on that page must never show a
+  // lower role (for example "Member" left over from an earlier login on this browser).
+  function pageFloor() {
+    var file = window.location.pathname.split('/').pop().toLowerCase();
+    if (/^owner|^edit-profile-owner/.test(file)) return 'owner';
+    if (/^admin|^edit-profile-admin/.test(file)) return 'admin';
+    if (/^trainer|^edit-profile-trainer/.test(file)) return 'trainer';
+    return null;
+  }
+  function shownRole() {
+    return pageFloor() || role;     // the page decides the label, not a leftover login from another role
+  }
+
   function showRoleLabel() {
-    document.querySelectorAll('.settings-panel__profile-sub').forEach(function (p) { p.textContent = LABELS[role]; });
+    var label = LABELS[shownRole()];
+    document.querySelectorAll('.settings-panel__profile-sub').forEach(function (p) { p.textContent = label; });
   }
 
   /* ---------- locked page: show a blank screen (no warning message) ---------- */
@@ -136,5 +142,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyAccess);
   else applyAccess();
 
-  window.GTGAuth = { role: role, label: LABELS[role], can: can, guard: guard, apply: applyAccess };
+  window.GTGAuth = { role: role, label: LABELS[shownRole()], can: can, guard: guard, apply: applyAccess };
 })();
