@@ -1,0 +1,408 @@
+/* =========================================================
+   profile-view.js — inline editing for the Edit Profile pages.
+   Works with every `.info-list[data-store]` on the page and keeps the
+   values in localStorage so they survive a reload.
+   Also handles the profile photo upload / remove.
+   ========================================================= */
+(function () {
+  'use strict';
+
+  var toast = document.getElementById('info-toast');
+  var toastTimer = null;
+
+  function load(store) {
+    try { return JSON.parse(localStorage.getItem('gtg-profile-' + store)) || {}; }
+    catch (e) { return {}; }
+  }
+  function save(store, data) {
+    try { localStorage.setItem('gtg-profile-' + store, JSON.stringify(data)); }
+    catch (e) { /* storage unavailable: values live for this visit only */ }
+  }
+
+  function showToast(msg) {
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('is-visible'); }, 3000);
+  }
+
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function formatDate(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d)) return iso;
+    return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  /* ---------- Value helpers ---------- */
+  function getValue(row, data) {
+    var key = row.dataset.key;
+    if (row.dataset.type === 'name') {
+      var n = data.name || {};
+      return {
+        first: n.first != null ? n.first : row.dataset.first || '',
+        last: n.last != null ? n.last : row.dataset.last || ''
+      };
+    }
+    if (row.dataset.type === 'password') return data.password || null;
+    return data[key] != null ? data[key] : (row.dataset.default || '');
+  }
+
+  function render(row, data) {
+    var out = row.querySelector('.info-row__value');
+    var v = getValue(row, data);
+    var type = row.dataset.type;
+    var text;
+
+    if (type === 'name') text = (v.first + ' ' + v.last).trim();
+    else if (type === 'password') text = '••••••••';
+    else if (type === 'date' && v) text = formatDate(v);
+    else text = v;
+
+    var empty = !text;
+    out.textContent = empty ? 'Not set' : text;
+    out.classList.toggle('is-empty', empty);
+  }
+
+
+  /* ---------- Height / weight with unit toggle ---------- */
+  function parseMeasure(type, str) {
+    str = String(str || '').trim();
+    var m;
+    if (type === 'height') {
+      if ((m = str.match(/^(\d+)\s*(?:'|’|ft|feet)\s*(\d+(?:\.\d+)?)?/i))) return { unit: 'ft', a: m[1], b: m[2] || '0' };
+      if ((m = str.match(/^(\d+(?:\.\d+)?)/))) return { unit: 'cm', a: m[1], b: '' };
+      return { unit: 'ft', a: '', b: '' };
+    }
+    m = str.match(/^(\d+(?:\.\d+)?)\s*(lb|lbs|pound|pounds)?/i);
+    if (m) return { unit: m[2] ? 'lb' : 'kg', a: m[1], b: '' };
+    return { unit: 'kg', a: '', b: '' };
+  }
+
+  function trim1(n) { return String(Math.round(n * 10) / 10); }
+
+  function convertMeasure(type, st, toUnit) {
+    var a = parseFloat(st.a), b = parseFloat(st.b) || 0;
+    if (isNaN(a)) return { unit: toUnit, a: '', b: '' };
+    if (type === 'height') {
+      if (toUnit === 'cm') return { unit: 'cm', a: String(Math.round((a * 12 + b) * 2.54)), b: '' };
+      var totalIn = a / 2.54, ft = Math.floor(totalIn / 12), inch = Math.round(totalIn - ft * 12);
+      if (inch === 12) { ft += 1; inch = 0; }
+      return { unit: 'ft', a: String(ft), b: String(inch) };
+    }
+    return { unit: toUnit, a: toUnit === 'lb' ? trim1(a * 2.20462) : trim1(a / 2.20462), b: '' };
+  }
+
+  function buildMeasure(type, uid, value) {
+    var units = type === 'height' ? ['ft', 'cm'] : ['kg', 'lb'];
+    var st = parseMeasure(type, value);
+    var api = { inputs: [] };
+    var wrap = el('div', { 'class': 'info-form__field info-measure' });
+    var toggle = el('div', { 'class': 'unit-toggle', role: 'group', 'aria-label': 'Unit' });
+    var body = el('div', { 'class': 'info-measure__inputs' });
+
+    function numberInput(id, label, suffix, step, max) {
+      var box = el('div', { 'class': 'info-measure__input' });
+      var i = el('input', { id: id, type: 'number', inputmode: 'decimal', step: step, min: '0', max: max, 'aria-label': label });
+      box.appendChild(i);
+      box.appendChild(el('span', {}, suffix));
+      body.appendChild(box);
+      return i;
+    }
+
+    function paint() {
+      body.textContent = '';
+      toggle.querySelectorAll('button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.dataset.unit === st.unit));
+      });
+      var a, b2 = null;
+      if (type === 'height' && st.unit === 'ft') {
+        a = numberInput(uid + '-a', 'Feet', 'ft', '1', '8');
+        b2 = numberInput(uid + '-b', 'Inches', 'in', '1', '11');
+      } else if (type === 'height') {
+        a = numberInput(uid + '-a', 'Centimeters', 'cm', '1', '272');
+      } else {
+        a = numberInput(uid + '-a', st.unit === 'kg' ? 'Kilograms' : 'Pounds', st.unit, '0.1', '900');
+      }
+      a.value = st.a;
+      if (b2) b2.value = st.b;
+      api.inputs = b2 ? [a, b2] : [a];
+    }
+
+    function snapshot() {
+      st.a = api.inputs[0].value;
+      st.b = api.inputs[1] ? api.inputs[1].value : '';
+    }
+
+    units.forEach(function (u) {
+      var btn = el('button', { type: 'button', 'data-unit': u, 'aria-pressed': 'false' }, u);
+      btn.addEventListener('click', function () {
+        if (u === st.unit) return;
+        snapshot();
+        st = convertMeasure(type, st, u);
+        paint();
+        api.inputs[0].focus();
+      });
+      toggle.appendChild(btn);
+    });
+
+    wrap.appendChild(toggle);
+    wrap.appendChild(body);
+    paint();
+    api.node = wrap;
+
+    api.read = function () {
+      snapshot();
+      var a = parseFloat(st.a), b = parseFloat(st.b);
+      var ins = api.inputs;
+      if (type === 'height' && st.unit === 'ft') {
+        if (isNaN(a) || a < 1 || a > 8 || a % 1) return { error: 'Enter whole feet between 1 and 8.', input: ins[0] };
+        if (isNaN(b)) b = 0;
+        if (b < 0 || b >= 12) return { error: 'Inches must be between 0 and 11.', input: ins[1] };
+        return { text: a + "'" + Math.round(b) + '"' };
+      }
+      if (type === 'height') {
+        if (isNaN(a) || a < 50 || a > 272) return { error: 'Enter a height between 50 and 272 cm.', input: ins[0] };
+        return { text: Math.round(a) + ' cm' };
+      }
+      var lo = st.unit === 'kg' ? 10 : 22, hi = st.unit === 'kg' ? 400 : 880;
+      if (isNaN(a) || a < lo || a > hi) return { error: 'Enter a weight between ' + lo + ' and ' + hi + ' ' + st.unit + '.', input: ins[0] };
+      return { text: trim1(a) + ' ' + st.unit };
+    };
+    return api;
+  }
+
+  /* ---------- Editor ---------- */
+  function field(id, label, input) {
+    var wrap = el('div', { 'class': 'info-form__field' });
+    wrap.appendChild(el('label', { 'for': id }, label));
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function makeInput(id, type, value, placeholder) {
+    var i = el('input', { id: id, type: type });
+    if (value != null) i.value = value;
+    if (placeholder) i.placeholder = placeholder;
+    return i;
+  }
+
+  function closeEditor(row) {
+    var form = row.querySelector('.info-form');
+    if (form) form.remove();
+    row.classList.remove('is-editing', 'is-editing--single');
+    row.querySelector('.info-row__value').hidden = false;
+    var btn = row.querySelector('.info-row__edit');
+    btn.hidden = false;
+    btn.setAttribute('aria-expanded', 'false');
+    btn.focus();
+  }
+
+  function openEditor(row, data, store) {
+    // Only one editor open at a time
+    document.querySelectorAll('.info-row.is-editing').forEach(function (r) {
+      if (r !== row) closeEditor(r);
+    });
+
+    var type = row.dataset.type;
+    var key = row.dataset.key;
+    var label = row.dataset.label;
+    var uid = 'edit-' + store + '-' + key;
+    var v = getValue(row, data);
+    var inputs = [];
+    var measure = null;
+    var fields = el('div', { 'class': 'info-form__fields' });
+
+    if (type === 'name') {
+      var f = makeInput(uid + '-first', 'text', v.first); f.autocomplete = 'given-name';
+      var l = makeInput(uid + '-last', 'text', v.last); l.autocomplete = 'family-name';
+      inputs = [f, l];
+      fields.appendChild(field(uid + '-first', 'First name', f));
+      fields.appendChild(field(uid + '-last', 'Last name', l));
+    } else if (type === 'password') {
+      var p1 = makeInput(uid + '-new', 'password', '', 'At least 8 characters'); p1.autocomplete = 'new-password';
+      var p2 = makeInput(uid + '-confirm', 'password', '', 'Re-enter password'); p2.autocomplete = 'new-password';
+      inputs = [p1, p2];
+      fields.appendChild(field(uid + '-new', 'New password', p1));
+      fields.appendChild(field(uid + '-confirm', 'Confirm password', p2));
+    } else if (type === 'height' || type === 'weight') {
+      measure = buildMeasure(type, uid, v);
+      inputs = measure.inputs;
+      var mf = el('div', { 'class': 'info-form__fields info-form__fields--single' });
+      var mlabel = el('label', {}, label);
+      measure.node.insertBefore(mlabel, measure.node.firstChild);
+      mf.appendChild(measure.node);
+      fields = mf;
+    } else if (type === 'select') {
+      var s = el('select', { id: uid });
+      row.dataset.options.split('|').forEach(function (o) {
+        var opt = el('option', { value: o }, o);
+        if (o === v) opt.selected = true;
+        s.appendChild(opt);
+      });
+      inputs = [s];
+      fields.appendChild(field(uid, label, s));
+    } else {
+      var inp = makeInput(uid, type, v, row.dataset.placeholder);
+      if (type === 'number') { inp.min = '1'; inp.max = '120'; inp.inputMode = 'numeric'; }
+      if (type === 'date') inp.max = new Date().toISOString().slice(0, 10);
+      if (type === 'tel') inp.autocomplete = 'tel';
+      if (type === 'email') inp.autocomplete = 'email';
+      inputs = [inp];
+      fields.appendChild(field(uid, label, inp));
+    }
+
+    var error = el('p', { 'class': 'info-form__error', role: 'alert' });
+    var actions = el('div', { 'class': 'info-form__actions' });
+    var saveBtn = el('button', { type: 'submit', 'class': 'btn btn-navy' }, 'Save');
+    var cancelBtn = el('button', { type: 'button', 'class': 'btn btn-outline-plain' }, 'Cancel');
+    actions.appendChild(saveBtn);
+    actions.appendChild(cancelBtn);
+
+    var form = el('form', { 'class': 'info-form', novalidate: '' });
+    form.appendChild(fields);
+    form.appendChild(error);
+    form.appendChild(actions);
+
+    function fail(msg, input) {
+      error.textContent = msg;
+      form.querySelectorAll('.has-error').forEach(function (n) { n.classList.remove('has-error'); });
+      if (input) { (input.closest('.info-form__field') || input.parentNode).classList.add('has-error'); input.focus(); }
+      return false;
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var val;
+
+      if (type === 'name') {
+        var first = inputs[0].value.trim(), last = inputs[1].value.trim();
+        if (!first) return fail('Please enter your first name.', inputs[0]);
+        if (!last) return fail('Please enter your last name.', inputs[1]);
+        data.name = { first: first, last: last };
+        syncHeaderName(first, last);
+      } else if (measure) {
+        var r = measure.read();
+        if (r.error) return fail(r.error, r.input);
+        data[key] = r.text;
+      } else if (type === 'password') {
+        if (inputs[0].value.length < 8) return fail('Password must be at least 8 characters.', inputs[0]);
+        if (inputs[0].value !== inputs[1].value) return fail('Passwords do not match.', inputs[1]);
+        data.password = true; // never store the password itself in the browser
+      } else {
+        val = inputs[0].value.trim();
+        if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return fail('Enter a valid email address.', inputs[0]);
+        if (type === 'tel' && !/^[0-9+()\-\s]{7,20}$/.test(val)) return fail('Enter a valid phone number.', inputs[0]);
+        if (type === 'number') {
+          var n = Number(val);
+          if (!val || !isFinite(n) || n < 1 || n > 120) return fail('Enter a valid age (1–120).', inputs[0]);
+        }
+        if (type === 'date' && val && new Date(val) > new Date()) return fail('Birthdate cannot be in the future.', inputs[0]);
+        if (type === 'text' && key !== 'address' && !val) return fail('This field can’t be empty.', inputs[0]);
+        data[key] = val;
+      }
+
+      save(store, data);
+      render(row, data);
+      closeEditor(row);
+      showToast(label + ' updated.');
+    });
+
+    cancelBtn.addEventListener('click', function () { closeEditor(row); });
+    form.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeEditor(row); }
+    });
+
+    row.classList.add('is-editing');
+    if (type !== 'name' && type !== 'password') row.classList.add('is-editing--single');
+    row.querySelector('.info-row__value').hidden = true;
+    var btn = row.querySelector('.info-row__edit');
+    btn.hidden = true;
+    btn.setAttribute('aria-expanded', 'true');
+    row.appendChild(form);
+    (measure ? measure.inputs[0] : inputs[0]).focus();
+  }
+
+  /* Keep the "Last, First" name in the top-bar settings menu in sync */
+  function syncHeaderName(first, last) {
+    var n = document.querySelector('.settings-panel__profile-name');
+    if (n && /-account$/.test(currentAccountStore || '')) n.textContent = last + ', ' + first;
+  }
+  var currentAccountStore = '';
+
+  /* ---------- Wire up every list ---------- */
+  document.querySelectorAll('.info-list[data-store]').forEach(function (list) {
+    var store = list.dataset.store;
+    var data = load(store);
+    if (/-account$/.test(store)) {
+      currentAccountStore = store;
+      if (data.name) syncHeaderName(data.name.first, data.name.last);
+    }
+    list.querySelectorAll('.info-row').forEach(function (row) {
+      render(row, data);
+      row.querySelector('.info-row__edit').setAttribute('aria-label', 'Edit ' + row.dataset.label);
+      row.querySelector('.info-row__edit').addEventListener('click', function () {
+        openEditor(row, data, store);
+      });
+    });
+  });
+
+  /* ---------- Profile photo ---------- */
+  var preview = document.getElementById('avatar-preview');
+  var upload = document.getElementById('avatar-upload');
+  var hint = document.querySelector('.edit-profile-photo__hint');
+  var removeBtn = document.querySelector('.edit-profile-photo__actions .btn-outline-plain');
+  if (!preview || !upload) return;
+
+  var hintText = hint ? hint.textContent : '';
+  var placeholder = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#dcdcd8"/>' +
+    '<circle cx="100" cy="78" r="36" fill="#a9a9a4"/><path d="M28 200c4-44 36-68 72-68s68 24 72 68z" fill="#a9a9a4"/></svg>');
+
+  function setHint(msg, isError) {
+    if (!hint) return;
+    hint.textContent = msg || hintText;
+    hint.classList.toggle('is-error', !!isError);
+  }
+
+  preview.addEventListener('error', function () {
+    if (preview.getAttribute('src') !== placeholder) preview.src = placeholder;
+  });
+
+  upload.addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|png)$/.test(file.type)) {
+      setHint('Please choose a JPG or PNG image.', true);
+      upload.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setHint('That file is over 5MB. Please choose a smaller one.', true);
+      upload.value = '';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      preview.src = ev.target.result;
+      setHint('', false);
+      showToast('Profile photo updated.');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  if (removeBtn) {
+    removeBtn.addEventListener('click', function () {
+      preview.src = placeholder;
+      upload.value = '';
+      setHint('', false);
+      showToast('Profile photo removed.');
+    });
+  }
+})();
