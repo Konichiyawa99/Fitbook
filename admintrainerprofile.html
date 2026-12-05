@@ -346,6 +346,9 @@ button.ab-cell:hover { filter: brightness(.97); }
    Left: the profile form.  Right: calendar of the days the trainer is NOT available,
    with the reason and proof they gave when they requested the absence.
 
+   The star rating is NOT editable here: it is shown on the trainer cards only, and saving this form
+   never changes it (an existing trainer keeps their rating; a new trainer starts at 0).
+
    Absence requests are read from localStorage "gtg_trainer_absences" (see readAbsences below)
    and the older plain days-off list "gtg_trainer_daysoff". */
 (function () {
@@ -433,7 +436,7 @@ button.ab-cell:hover { filter: brightness(.97); }
 
   // Work on a copy so nothing changes until "Save changes" is pressed
   var draft = isNew ? {
-    id: 't' + Date.now(), name: '', photo: '', bio: '', rating: 5, categories: [],
+    id: 't' + Date.now(), name: '', photo: '', bio: '', rating: 0, categories: [],
     email: '', phone: '', weekly: [1, 2, 3, 4, 5], shift: { start: '09:00', end: '17:00' }, overrides: {}
   } : JSON.parse(JSON.stringify(original));
   if (!draft.overrides) draft.overrides = {};
@@ -657,11 +660,6 @@ button.ab-cell:hover { filter: brightness(.97); }
     var preview = h('img', { class: 'tp-preview', src: draftPhoto || PLACEHOLDER, alt: 'Photo preview',
       onerror: function () { this.onerror = null; this.src = PLACEHOLDER; } });
     var bioIn = h('textarea', { class: 'tm-input', id: uid + 'bio', rows: '4', maxlength: '260', value: t.bio, placeholder: 'A short intro members will see' });
-    var ratingIn = h('select', { class: 'tm-input', id: uid + 'rating' }, [5, 4, 3, 2, 1].map(function (n) {
-      var o = h('option', { value: String(n), text: n + (n === 1 ? ' star' : ' stars') });
-      if (n === (t.rating || 5)) o.selected = true;
-      return o;
-    }));
     var emailIn = h('input', { class: 'tm-input', id: uid + 'email', type: 'email', value: t.email, placeholder: 'name@gtgfitness.com' });
     var phoneIn = h('input', { class: 'tm-input', id: uid + 'phone', type: 'tel', value: t.phone, placeholder: '09XX XXX XXXX' });
     var startIn = h('input', { class: 'tm-input', id: uid + 'start', type: 'time', value: t.shift.start });
@@ -716,8 +714,7 @@ button.ab-cell:hover { filter: brightness(.97); }
     var form = h('form', { class: 'tp-card tp-form', novalidate: true, 'aria-label': isNew ? 'Add trainer' : 'Edit ' + t.name }, [
       h('h2', { class: 'tm-panel__title', text: 'Profile' }),
       h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [urlIn, uploadBtn, fileIn])]),
-      field('Name', nameIn),
-      field('Rating', ratingIn),
+      field('Name', nameIn, true),
       field('Bio', bioIn, true),
       h('div', { class: 'tm-field tm-field--wide' }, [h('span', { class: 'tm-label', text: 'Specialties' }), catBox]),
       field('Email', emailIn),
@@ -750,7 +747,7 @@ button.ab-cell:hover { filter: brightness(.97); }
       t.name = name;
       t.photo = draftPhoto;
       t.bio = bioIn.value.trim();
-      t.rating = +ratingIn.value;
+      // the star rating is intentionally left untouched here (not editable by admin / owner)
       t.email = emailIn.value.trim();
       t.phone = phoneIn.value.trim();
       t.shift = { start: startIn.value, end: endIn.value };
