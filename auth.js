@@ -50,12 +50,33 @@
     return null;
   }
 
-  function showGate() {
+  function showGate(message) {
     var main = document.querySelector('.app-main');
     if (!main) return;
     main.classList.add('is-locked');
     Array.prototype.forEach.call(main.children, function (child) {
       child.style.display = 'none';
+    });
+    var status = document.createElement('p');
+    status.className = 'cm__status';
+    status.setAttribute('role', 'alert');
+    status.textContent = message || 'This page is restricted to a different account role.';
+    main.appendChild(status);
+  }
+
+  function resolvePageRole(client, attempts) {
+    return currentRole(client).catch(function (error) {
+      if (attempts <= 1) throw error;
+      return new Promise(function (resolve) { setTimeout(resolve, 400); })
+        .then(function () { return resolvePageRole(client, attempts - 1); });
+    }).then(function (resolvedRole) {
+      var minimum = pageMinimum();
+      var level = Object.prototype.hasOwnProperty.call(LEVELS, resolvedRole) ? LEVELS[resolvedRole] : LEVELS.member;
+      if (minimum && level < LEVELS[minimum] && attempts > 1) {
+        return new Promise(function (resolve) { setTimeout(resolve, 400); })
+          .then(function () { return resolvePageRole(client, attempts - 1); });
+      }
+      return resolvedRole;
     });
   }
 
@@ -81,12 +102,15 @@
   var ready = loadSupabaseHelper().then(function () {
     return window.GTG_SUPABASE_READY;
   }).then(function (client) {
-    return currentRole(client);
+    return resolvePageRole(client, 4);
   }).then(function (resolvedRole) {
     role = Object.prototype.hasOwnProperty.call(LEVELS, resolvedRole) ? resolvedRole : 'member';
     authResolved = true;
     var minimum = pageMinimum();
-    if (minimum && LEVELS[role] < LEVELS[minimum]) showGate();
+    if (minimum && LEVELS[role] < LEVELS[minimum]) {
+      var requiredRole = LABELS[minimum].toLowerCase();
+      showGate('This page requires a ' + requiredRole + ' account. Sign in with one or contact your administrator.');
+    }
     applyAccess();
     document.querySelectorAll('.settings-panel__profile-sub').forEach(function (el) {
       el.textContent = LABELS[minimum || role];
@@ -95,17 +119,7 @@
   }).catch(function (error) {
     console.error('GTG authentication could not be verified:', error);
     authResolved = true;
-    if (initial) {
-      showGate();
-      var main = document.querySelector('.app-main');
-      if (main) {
-        var message = document.createElement('p');
-        message.className = 'cm__status';
-        message.setAttribute('role', 'alert');
-        message.textContent = 'Unable to verify your Supabase account. Check supabase-config.js and your connection.';
-        main.appendChild(message);
-      }
-    }
+    if (initial) showGate('Unable to verify your account. Check your connection and Supabase configuration, then reload.');
     return { client: null, role: 'guest', error: error };
   });
 
