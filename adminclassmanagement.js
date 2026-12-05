@@ -1,28 +1,16 @@
-/* GTG Fitness - Class Management (admin + owner)
- * Edit / Add class popup: image upload, name, description, and the Session / Month options
- * (number + price). The options of each class are kept in this browser's localStorage under
- * "gtg_class_options" until the backend is ready. */
+/* GTG Fitness - class catalog editor backed by Supabase. */
 document.addEventListener('DOMContentLoaded', function () {
   'use strict';
 
-  var KEY = 'gtg_class_options';
   var PESO = '₱';
+  var BUCKET = 'class-images';
   var PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#e5e7eb"/>' +
     '<path d="M110 280l70-90 50 60 30-40 60 70z" fill="#9ca3af"/><circle cx="150" cy="140" r="26" fill="#9ca3af"/></svg>');
 
-  // Starting options (the current price list), used until a class has been saved once
-  var DEFAULTS = {
-    gym:       { session: [[1, 100]], month: [[1, 1490], [2, 2780], [3, 3900]] },
-    boxing:    { session: [[1, 400], [5, 2000], [10, 3500]], month: [] },
-    muaythai:  { session: [[1, 400], [5, 2000], [10, 3500]], month: [] },
-    taekwondo: { session: [[10, 3000]], month: [] },
-    yoga:      { session: [[1, 300]], month: [[1, 1990]] },
-    zumba:     { session: [[1, 200], [2, 350], [3, 480]], month: [] }
-  };
-
   var modal = document.getElementById('class-modal');
   var grid = document.querySelector('.classes-grid');
+  var status = document.getElementById('cm-status');
   if (!modal || !grid) return;
 
   var panelTitle = document.getElementById('panel-title');
@@ -36,194 +24,286 @@ document.addEventListener('DOMContentLoaded', function () {
   var addBtn = document.getElementById('add-option');
   var hint = document.getElementById('option-hint');
   var deleteBtn = document.getElementById('delete-class-btn');
+  var saveBtn = document.getElementById('save-class-btn');
   var errorBox = document.getElementById('cm-error');
   var tabs = { session: document.getElementById('tab-session'), month: document.getElementById('tab-month') };
 
-  var current = null;                 // the class card being edited (null = adding a new class)
+  var client = null;
+  var records = [];
+  var current = null;
   var classKey = '';
-  var kind = 'session';               // which tab is showing
-  var data = { session: [], month: [] };   // [[number, price], ...] for the open class
-  var imageSrc = '';                  // preview / saved image (data URL or existing url)
+  var kind = 'session';
+  var data = { session: [], month: [] };
+  var imageSrc = '';
+  var imageFile = null;
 
-  /* ---------- storage ---------- */
-  function readAll() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
-  function writeAll(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: keep going */ } }
-  function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
-  function clone(x) { return JSON.parse(JSON.stringify(x)); }
-
-  /* ---------- class list shared with the Class Schedule ----------
-     The schedule editor (schedule.js) offers exactly the classes listed on this page, so adding,
-     renaming or deleting a class here updates the schedule's Class dropdown. "Gym use" is open
-     access, not a timed class, so it is left out. */
-  var CATALOG_KEY = 'gtg_class_catalog';
-  function syncCatalog() {
-    var names = [], seen = {};
-    Array.prototype.forEach.call(grid.querySelectorAll('.class-card:not(.class-card--add)'), function (card) {
-      var t = card.querySelector('.class-card__title');
-      var name = t ? t.textContent.trim() : '';
-      var key = slug(name);
-      if (!name || key === 'gym' || key === 'gymuse' || seen[key]) return;
-      seen[key] = true;
-      names.push(name);
-    });
-    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(names)); } catch (e) { /* storage blocked */ }
+  function showError(message) {
+    errorBox.textContent = message || '';
+    errorBox.hidden = !message;
   }
 
-  /* ---------- option rows ---------- */
-  function unit(n) {
-    return kind + (Number(n) === 1 ? '' : 's');
+  function setStatus(message, isError) {
+    status.textContent = message || '';
+    status.style.color = isError ? '#a11d31' : '';
+  }
+
+  function slug(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 60);
+  }
+
+  function cloneOptions(options) {
+    var value = options || {};
+    return {
+      session: Array.isArray(value.session) ? value.session.map(function (row) { return row.slice(); }) : [],
+      month: Array.isArray(value.month) ? value.month.map(function (row) { return row.slice(); }) : []
+    };
+  }
+
+  function formatPrice(value) {
+    return PESO + Number(value).toLocaleString('en-PH');
+  }
+
+  function unit(count) {
+    return kind + (Number(count) === 1 ? '' : 's');
   }
 
   function renderOptions() {
     list.textContent = '';
     var rows = data[kind];
     if (!rows.length) {
-      var p = document.createElement('p');
-      p.className = 'cm__empty';
-      p.textContent = 'No ' + kind + ' options yet. Use + Add ' + kind + ' below.';
-      list.appendChild(p);
+      var empty = document.createElement('p');
+      empty.className = 'cm__empty';
+      empty.textContent = 'No ' + kind + ' options yet. Use + Add ' + kind + ' below.';
+      list.appendChild(empty);
     }
-    rows.forEach(function (r, i) { list.appendChild(buildRow(r, i)); });
+
+    rows.forEach(function (row, index) {
+      var item = document.createElement('div');
+      item.className = 'cm__opt';
+      item.setAttribute('data-i', index);
+
+      var quantity = document.createElement('label');
+      quantity.className = 'cm__qty';
+      var count = document.createElement('input');
+      count.type = 'number';
+      count.min = '1';
+      count.step = '1';
+      count.value = row[0];
+      count.setAttribute('data-f', 'n');
+      count.setAttribute('aria-label', 'Number of ' + kind + 's');
+      var unitLabel = document.createElement('span');
+      unitLabel.textContent = unit(row[0]);
+      quantity.appendChild(count);
+      quantity.appendChild(unitLabel);
+
+      var price = document.createElement('label');
+      price.className = 'cm__price';
+      var priceLabel = document.createElement('span');
+      priceLabel.textContent = 'Price ' + PESO;
+      var amount = document.createElement('input');
+      amount.type = 'number';
+      amount.min = '0';
+      amount.step = '1';
+      amount.value = row[1];
+      amount.setAttribute('data-f', 'p');
+      amount.setAttribute('aria-label', 'Price in pesos');
+      price.appendChild(priceLabel);
+      price.appendChild(amount);
+
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'cm__x';
+      remove.setAttribute('data-del', index);
+      remove.setAttribute('aria-label', 'Remove this ' + kind + ' option');
+      remove.textContent = '×';
+
+      item.appendChild(quantity);
+      item.appendChild(price);
+      item.appendChild(remove);
+      list.appendChild(item);
+    });
+
     addBtn.textContent = '+ Add ' + kind;
     hint.textContent = 'Ex. 1 ' + kind + ' · Price: ' + PESO + (kind === 'session' ? '400' : '1,990');
-    Object.keys(tabs).forEach(function (k) { tabs[k].setAttribute('aria-selected', k === kind ? 'true' : 'false'); });
+    Object.keys(tabs).forEach(function (key) {
+      tabs[key].setAttribute('aria-selected', key === kind ? 'true' : 'false');
+    });
   }
 
-  function buildRow(r, i) {
-    var row = document.createElement('div');
-    row.className = 'cm__opt';
-    row.setAttribute('data-i', i);
-
-    var qty = document.createElement('label');
-    qty.className = 'cm__qty';
-    var n = document.createElement('input');
-    n.type = 'number'; n.min = '1'; n.step = '1'; n.value = r[0]; n.setAttribute('data-f', 'n');
-    n.setAttribute('aria-label', 'Number of ' + kind + 's');
-    var u = document.createElement('span');
-    u.textContent = unit(r[0]);
-    qty.appendChild(n); qty.appendChild(u);
-
-    var price = document.createElement('label');
-    price.className = 'cm__price';
-    var ps = document.createElement('span');
-    ps.textContent = 'Price ' + PESO;
-    var p = document.createElement('input');
-    p.type = 'number'; p.min = '0'; p.step = '1'; p.value = r[1]; p.setAttribute('data-f', 'p');
-    p.setAttribute('aria-label', 'Price in pesos');
-    price.appendChild(ps); price.appendChild(p);
-
-    var x = document.createElement('button');
-    x.type = 'button'; x.className = 'cm__x'; x.setAttribute('data-del', i);
-    x.setAttribute('aria-label', 'Remove this ' + kind + ' option');
-    x.innerHTML = '&#10005;';
-
-    row.appendChild(qty); row.appendChild(price); row.appendChild(x);
-    return row;
-  }
-
-  list.addEventListener('input', function (e) {
-    var row = e.target.closest('.cm__opt');
+  list.addEventListener('input', function (event) {
+    var row = event.target.closest('.cm__opt');
     if (!row) return;
-    var i = Number(row.getAttribute('data-i')), f = e.target.getAttribute('data-f');
-    if (f === 'n') {
-      data[kind][i][0] = e.target.value;
-      row.querySelector('.cm__qty span').textContent = unit(e.target.value);
-    } else if (f === 'p') {
-      data[kind][i][1] = e.target.value;
+    var index = Number(row.getAttribute('data-i'));
+    var field = event.target.getAttribute('data-f');
+    if (field === 'n') {
+      data[kind][index][0] = event.target.value;
+      row.querySelector('.cm__qty span').textContent = unit(event.target.value);
+    } else if (field === 'p') {
+      data[kind][index][1] = event.target.value;
     }
   });
-  list.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-del]');
-    if (!b) return;
-    data[kind].splice(Number(b.getAttribute('data-del')), 1);
+
+  list.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-del]');
+    if (!button) return;
+    data[kind].splice(Number(button.getAttribute('data-del')), 1);
     renderOptions();
   });
+
   addBtn.addEventListener('click', function () {
     data[kind].push(['', '']);
     renderOptions();
     var inputs = list.querySelectorAll('.cm__opt:last-child input');
-    if (inputs[0]) { inputs[0].focus(); list.scrollTop = list.scrollHeight; }
-  });
-  Object.keys(tabs).forEach(function (k) {
-    tabs[k].addEventListener('click', function () { kind = k; renderOptions(); });
+    if (inputs[0]) {
+      inputs[0].focus();
+      list.scrollTop = list.scrollHeight;
+    }
   });
 
-  /* ---------- image ---------- */
-  function showImage(src) {
-    imageSrc = src || '';
+  Object.keys(tabs).forEach(function (key) {
+    tabs[key].addEventListener('click', function () {
+      kind = key;
+      renderOptions();
+    });
+  });
+
+  function showImage(source) {
+    imageSrc = source || '';
     preview.hidden = !imageSrc;
-    if (imageSrc) preview.src = imageSrc; else preview.removeAttribute('src');
+    if (imageSrc) preview.src = imageSrc;
+    else preview.removeAttribute('src');
     uploadBox.classList.toggle('has-image', !!imageSrc);
     removeImg.hidden = !imageSrc;
   }
+
   editImage.addEventListener('change', function () {
-    var f = editImage.files && editImage.files[0];
-    if (!f) return;
-    var rd = new FileReader();
-    rd.onload = function () { showImage(String(rd.result)); };
-    rd.readAsDataURL(f);
+    var file = editImage.files && editImage.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      showError('Choose an image file.');
+      editImage.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showError('Choose an image smaller than 5 MB.');
+      editImage.value = '';
+      return;
+    }
+    imageFile = file;
+    var reader = new FileReader();
+    reader.onload = function () { showImage(String(reader.result)); };
+    reader.onerror = function () { showError('Could not read the selected image.'); };
+    reader.readAsDataURL(file);
+    showError('');
   });
-  removeImg.addEventListener('click', function () { editImage.value = ''; showImage(''); });
 
-  /* ---------- arrow on each card: opens the class's prices beside it ---------- */
-  var CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+  removeImg.addEventListener('click', function () {
+    editImage.value = '';
+    imageFile = null;
+    showImage('');
+  });
 
-  function keyOf(card) {
-    var b = card.querySelector('.edit-class-btn');
-    return (b && b.dataset.class) || slug(card.querySelector('.class-card__title').textContent);
+  function addArrow(card) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cm-arrow';
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', 'Show prices for ' + card.dataset.name);
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+    var panel = document.createElement('div');
+    panel.className = 'cm-info';
+    card.appendChild(button);
+    card.appendChild(panel);
   }
 
   function fillPanel(card) {
+    var record = records.filter(function (item) { return item.class_key === card.dataset.key; })[0];
     var panel = card.querySelector('.cm-info');
-    if (!panel) return;
-    var k = keyOf(card);
-    var o = readAll()[k] || DEFAULTS[k] || { session: [], month: [] };
-    var any = false;
+    if (!record || !panel) return;
     panel.textContent = '';
-    [['session', 'Sessions'], ['month', 'Monthly']].forEach(function (g) {
-      var rows = o[g[0]] || [];
+    var options = cloneOptions(record.options);
+    var hasOptions = false;
+    [['session', 'Sessions'], ['month', 'Monthly']].forEach(function (group) {
+      var rows = options[group[0]];
       if (!rows.length) return;
-      any = true;
-      var h = document.createElement('h3');
-      h.textContent = g[1];
-      var ul = document.createElement('ul');
-      rows.forEach(function (r) {
-        var li = document.createElement('li');
-        li.textContent = r[0] + ' ' + g[0] + (Number(r[0]) === 1 ? '' : 's') + ' · ' + PESO + Number(r[1]).toLocaleString('en-US');
-        ul.appendChild(li);
+      hasOptions = true;
+      var heading = document.createElement('h3');
+      heading.textContent = group[1];
+      var listElement = document.createElement('ul');
+      rows.forEach(function (row) {
+        var item = document.createElement('li');
+        item.textContent = row[0] + ' ' + group[0] + (Number(row[0]) === 1 ? '' : 's') + ' · ' + formatPrice(row[1]);
+        listElement.appendChild(item);
       });
-      panel.appendChild(h);
-      panel.appendChild(ul);
+      panel.appendChild(heading);
+      panel.appendChild(listElement);
     });
-    if (!any) {
-      var p = document.createElement('p');
-      p.textContent = 'No prices yet. Use Edit to add some.';
-      panel.appendChild(p);
+    if (!hasOptions) {
+      var empty = document.createElement('p');
+      empty.textContent = 'No prices yet. Use Edit to add some.';
+      panel.appendChild(empty);
     }
   }
 
-  function addArrow(card) {
-    if (!card.querySelector('.edit-class-btn') || card.querySelector('.cm-arrow')) return;
-    var name = card.querySelector('.class-card__title').textContent.trim();
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cm-arrow';
-    btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-label', 'Show prices for ' + name);
-    btn.innerHTML = CHEVRON;
-    var panel = document.createElement('div');
-    panel.className = 'cm-info';
-    card.appendChild(btn);
-    card.appendChild(panel);
+  function renderClasses() {
+    Array.prototype.forEach.call(grid.querySelectorAll('.class-card:not(.class-card--add)'), function (card) {
+      card.remove();
+    });
+    records.forEach(function (record) {
+      var card = document.createElement('article');
+      card.className = 'class-card';
+      card.dataset.key = record.class_key;
+      card.dataset.name = record.class_name;
+
+      var title = document.createElement('h2');
+      title.className = 'class-card__title';
+      title.textContent = record.class_name;
+      var description = document.createElement('p');
+      description.className = 'class-card__desc';
+      description.textContent = record.description || '';
+      var image = document.createElement('img');
+      image.className = 'class-card__img';
+      image.src = record.image_url || PLACEHOLDER;
+      image.alt = record.class_name;
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-navy edit-class-btn';
+      edit.dataset.class = record.class_key;
+      edit.dataset.name = record.class_name;
+      edit.textContent = ' Edit ';
+
+      card.appendChild(title);
+      card.appendChild(description);
+      card.appendChild(image);
+      card.appendChild(edit);
+      addArrow(card);
+      grid.insertBefore(card, grid.querySelector('.class-card--add'));
+    });
+    syncCatalog();
+  }
+
+  function syncCatalog() {
+    var names = [];
+    var seen = {};
+    records.forEach(function (record) {
+      var key = slug(record.class_name);
+      if (!record.class_name || key === 'gym' || key === 'gymuse' || seen[key]) return;
+      seen[key] = true;
+      names.push(record.class_name);
+    });
+    try {
+      localStorage.setItem('gtg_class_catalog', JSON.stringify(names));
+    } catch (error) {
+      console.error('Could not update the local schedule class list:', error);
+    }
   }
 
   function toggleCard(card) {
     var open = !card.classList.contains('is-open');
-    Array.prototype.forEach.call(grid.querySelectorAll('.class-card.is-open'), function (c) {
-      c.classList.remove('is-open');
-      var a = c.querySelector('.cm-arrow');
-      if (a) a.setAttribute('aria-expanded', 'false');
+    Array.prototype.forEach.call(grid.querySelectorAll('.class-card.is-open'), function (item) {
+      item.classList.remove('is-open');
+      item.querySelector('.cm-arrow').setAttribute('aria-expanded', 'false');
     });
     if (open) {
       fillPanel(card);
@@ -232,31 +312,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  Array.prototype.forEach.call(grid.querySelectorAll('.class-card'), addArrow);
-  syncCatalog();
-  grid.addEventListener('click', function (e) {
-    var a = e.target.closest('.cm-arrow');
-    if (a) toggleCard(a.closest('.class-card'));
-  });
-
-  /* ---------- open / close ---------- */
-  function showError(msg) { errorBox.textContent = msg || ''; errorBox.hidden = !msg; }
-
-  function openModal(card) {
-    current = card;
+  function openModal(record) {
+    current = record;
     showError('');
     editImage.value = '';
+    imageFile = null;
     kind = 'session';
-    if (card) {
-      var btn = card.querySelector('.edit-class-btn');
+    if (record) {
       panelTitle.textContent = 'Edit Class';
-      classKey = (btn && btn.dataset.class) || slug(card.querySelector('.class-card__title').textContent);
-      editName.value = card.querySelector('.class-card__title').textContent.trim();
-      editDescription.value = card.querySelector('.class-card__desc').textContent.trim();
-      var img = card.querySelector('.class-card__img');
-      showImage(img ? img.getAttribute('src') : '');
-      var saved = readAll()[classKey];
-      data = clone(saved || DEFAULTS[classKey] || { session: [], month: [] });
+      classKey = record.class_key;
+      editName.value = record.class_name;
+      editDescription.value = record.description || '';
+      showImage(record.image_url);
+      data = cloneOptions(record.options);
       deleteBtn.hidden = false;
     } else {
       panelTitle.textContent = 'Add New Class';
@@ -271,73 +339,186 @@ document.addEventListener('DOMContentLoaded', function () {
     modal.showModal();
   }
 
-  grid.addEventListener('click', function (e) {
-    var b = e.target.closest('.edit-class-btn');
-    if (b) openModal(b.closest('.class-card'));
+  grid.addEventListener('click', function (event) {
+    var arrow = event.target.closest('.cm-arrow');
+    if (arrow) {
+      toggleCard(arrow.closest('.class-card'));
+      return;
+    }
+    var edit = event.target.closest('.edit-class-btn');
+    if (edit) {
+      var record = records.filter(function (item) { return item.class_key === edit.dataset.class; })[0];
+      if (record) openModal(record);
+    }
   });
+
   document.getElementById('add-class-btn').addEventListener('click', function () { openModal(null); });
   document.getElementById('close-modal').addEventListener('click', function () { modal.close(); });
-  modal.addEventListener('click', function (e) { if (e.target === modal) modal.close(); });   // click the dark backdrop
-
-  /* ---------- save / delete ---------- */
-  function cleanRows(rows) {
-    return rows.map(function (r) { return [Number(r[0]), Number(r[1])]; })
-      .filter(function (r) { return r[0] > 0 && r[1] >= 0 && r[1] === r[1]; });
-  }
-
-  document.getElementById('save-class-btn').addEventListener('click', function () {
-    var name = editName.value.trim();
-    if (!name) { showError('Please enter a class name.'); editName.focus(); return; }
-
-    // every row that was started must be complete
-    var bad = ['session', 'month'].some(function (k) {
-      return data[k].some(function (r) { return (r[0] === '' || r[1] === '' || Number(r[0]) <= 0 || Number(r[1]) < 0); });
-    });
-    if (bad) { showError('Fill in a number and a price for every option, or remove the empty row.'); return; }
-
-    var opts = { session: cleanRows(data.session), month: cleanRows(data.month) };
-    var card = current;
-    var desc = editDescription.value.trim();
-
-    if (!card) {
-      card = document.createElement('article');
-      card.className = 'class-card';
-      card.innerHTML = '<h2 class="class-card__title"></h2><p class="class-card__desc"></p>' +
-        '<img class="class-card__img" alt="" />' +
-        '<button type="button" class="btn btn-navy edit-class-btn"> Edit </button>';
-      grid.insertBefore(card, grid.querySelector('.class-card--add'));
-      classKey = slug(name) || ('class' + Date.now());
-    }
-    card.querySelector('.class-card__title').textContent = name;
-    card.querySelector('.class-card__desc').textContent = desc;
-    var im = card.querySelector('.class-card__img');
-    im.src = imageSrc || PLACEHOLDER;
-    im.alt = name;
-    var eb = card.querySelector('.edit-class-btn');
-    eb.setAttribute('data-class', classKey);
-    eb.setAttribute('data-name', name);
-
-    var all = readAll();
-    all[classKey] = opts;
-    writeAll(all);
-    addArrow(card);
-    var ar = card.querySelector('.cm-arrow');
-    if (ar) ar.setAttribute('aria-label', 'Show prices for ' + name);
-    fillPanel(card);
-    syncCatalog();
-    modal.close();
+  modal.addEventListener('click', function (event) {
+    if (event.target === modal) modal.close();
   });
 
-  deleteBtn.addEventListener('click', function () {
+  function cleanRows(rows) {
+    return rows.map(function (row) {
+      return [Number(row[0]), Number(row[1])];
+    }).filter(function (row) {
+      return Number.isInteger(row[0]) && row[0] > 0 && Number.isFinite(row[1]) && row[1] >= 0;
+    });
+  }
+
+  function getCleanOptions() {
+    var invalid = ['session', 'month'].some(function (key) {
+      return data[key].some(function (row) {
+        return row[0] === '' || row[1] === '' || !Number.isInteger(Number(row[0])) ||
+          Number(row[0]) <= 0 || !Number.isFinite(Number(row[1])) || Number(row[1]) < 0;
+      });
+    });
+    if (invalid) {
+      throw new Error('Fill in a whole number and a price for every option, or remove the empty row.');
+    }
+    return { session: cleanRows(data.session), month: cleanRows(data.month) };
+  }
+
+  function uploadImage(key) {
+    if (!imageFile) return Promise.resolve(null);
+    var extension = (imageFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    var path = key + '/' + Date.now() + '.' + (extension || 'jpg');
+    return client.storage.from(BUCKET).upload(path, imageFile, {
+      cacheControl: '3600',
+      contentType: imageFile.type,
+      upsert: false
+    }).then(function (result) {
+      if (result.error) throw result.error;
+      return { path: path, url: client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl };
+    });
+  }
+
+  function setSaving(saving) {
+    saveBtn.disabled = saving;
+    deleteBtn.disabled = saving;
+    document.getElementById('add-class-btn').disabled = saving;
+  }
+
+  saveBtn.addEventListener('click', async function () {
+    var name = editName.value.trim();
+    if (!name) {
+      showError('Please enter a class name.');
+      editName.focus();
+      return;
+    }
+    var duplicate = records.some(function (record) {
+      return record.class_key !== (current && current.class_key) &&
+        record.class_name.toLowerCase() === name.toLowerCase();
+    });
+    if (duplicate) {
+      showError('A class with this name already exists.');
+      return;
+    }
+
+    var options;
+    try {
+      options = getCleanOptions();
+    } catch (error) {
+      showError(error.message);
+      return;
+    }
+
+    classKey = current ? current.class_key : (slug(name) || 'class') + '-' + Date.now();
+    setSaving(true);
+    showError('');
+    try {
+      var image = await uploadImage(classKey);
+      var previousImagePath = current && current.image_path;
+      var row = {
+        class_key: classKey,
+        categoryname: name,
+        description: editDescription.value.trim(),
+        image_url: image ? image.url : (imageFile ? '' : (imageSrc || '')),
+        image_path: image ? image.path : (imageSrc ? previousImagePath : null),
+        options: options,
+        updated_at: new Date().toISOString()
+      };
+      var result = await client.from('tbl_classcategory')
+        .upsert(row, { onConflict: 'class_key' })
+        .select('class_key,class_name:categoryname,description,image_url,image_path,options,updated_at')
+        .single();
+      if (result.error) {
+        if (image) {
+          var cleanup = await client.storage.from(BUCKET).remove([image.path]);
+          if (cleanup.error) console.error('Could not clean up an unused class image:', cleanup.error);
+        }
+        throw result.error;
+      }
+
+      if (previousImagePath && previousImagePath !== row.image_path) {
+        var removal = await client.storage.from(BUCKET).remove([previousImagePath]);
+        if (removal.error) {
+          console.error('The class image was updated but the previous file could not be removed:', removal.error);
+          setStatus('Class saved. The previous image file could not be removed from Storage.', true);
+        }
+      }
+      records = records.filter(function (record) { return record.class_key !== row.class_key; });
+      records.push(result.data);
+      records.sort(function (a, b) { return a.class_name.localeCompare(b.class_name); });
+      renderClasses();
+      modal.close();
+      if (!status.textContent || status.textContent === 'Connecting to Supabase…') {
+        setStatus('Changes saved to Supabase.', false);
+      }
+    } catch (error) {
+      console.error('Could not save the class:', error);
+      showError(error.message || 'Could not save this class. Check your connection and permissions.');
+    } finally {
+      setSaving(false);
+    }
+  });
+
+  deleteBtn.addEventListener('click', async function () {
     if (!current) return;
-    var name = current.querySelector('.class-card__title').textContent.trim();
-    if (!window.confirm('Delete the class "' + name + '"? This cannot be undone.')) return;
-    var all = readAll();
-    delete all[classKey];
-    writeAll(all);
-    current.remove();
-    current = null;
-    syncCatalog();
-    modal.close();
+    if (!window.confirm('Delete the class "' + current.class_name + '"? This cannot be undone.')) return;
+    setSaving(true);
+    showError('');
+    try {
+      var result = await client.from('tbl_classcategory').delete().eq('class_key', current.class_key);
+      if (result.error) throw result.error;
+      records = records.filter(function (record) { return record.class_key !== current.class_key; });
+      var imagePath = current.image_path;
+      renderClasses();
+      current = null;
+      modal.close();
+      setStatus('Class deleted from Supabase.', false);
+      if (imagePath) {
+        var removal = await client.storage.from(BUCKET).remove([imagePath]);
+        if (removal.error) {
+          console.error('Class was deleted but its image could not be removed:', removal.error);
+          setStatus('Class deleted. Its image file could not be removed from Storage.', true);
+        }
+      }
+    } catch (error) {
+      console.error('Could not delete the class:', error);
+      showError(error.message || 'Could not delete this class. Check your connection and permissions.');
+    } finally {
+      setSaving(false);
+    }
+  });
+
+  Promise.resolve(window.GTG_AUTH_READY).then(function (auth) {
+    if (auth.role !== 'owner' && auth.role !== 'admin') {
+      setStatus('Sign in with a Supabase admin or owner account to manage classes.', true);
+      return;
+    }
+    client = auth.client;
+    return client.from('tbl_classcategory')
+      .select('class_key,class_name:categoryname,description,image_url,image_path,options,updated_at')
+      .order('class_name')
+      .then(function (result) {
+        if (result.error) throw result.error;
+        records = result.data || [];
+        renderClasses();
+        setStatus('', false);
+      });
+  }).catch(function (error) {
+    console.error('Could not load the Supabase class catalog:', error);
+    setStatus(error.message || 'Could not connect to Supabase. Check the setup and try again.', true);
   });
 });

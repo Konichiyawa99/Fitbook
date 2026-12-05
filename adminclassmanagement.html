@@ -14,8 +14,8 @@
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="announcements.css" />
 
-<link rel="stylesheet" href="app.css?v=31" />
-<link rel="stylesheet" href="classmodal.css?v=4" />
+<link rel="stylesheet" href="app.css?v=32" />
+<link rel="stylesheet" href="classmodal.css?v=5" />
 </head>
 <body>
 
@@ -71,6 +71,7 @@
 
   <main class="app-main">
     <h1 class="page-title">Edit Classes</h1>
+    <p class="cm__status" id="cm-status" role="status" aria-live="polite">Connecting to Supabase…</p>
 
     <div class="classes-grid">
 
@@ -194,9 +195,9 @@
 
 
 
-<script src="adminclassmanagement.js?v=4"></script>
-
+<script src="supabase-client.js"></script>
 <script src="auth.js"></script>
+<script src="adminclassmanagement.js?v=5"></script>
 <script src="logout.js?v=1"></script>
 </body>
 </html>

@@ -3236,3 +3236,5 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .trainers-header { margin-bottom: 1rem; }
   .app-main .trainers-header .page-title { margin-bottom: 0; }
 }
+.cm__status { margin: 0 0 1rem; color: #4a5568; font-size: 0.9rem; }
+.cm__status:empty { display: none; }

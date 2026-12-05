@@ -138,7 +138,7 @@
     });
   });
 
-  document.getElementById('signupForm').addEventListener('submit', function (e) {
+  document.getElementById('signupForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var err = document.getElementById('formError');
     document.querySelectorAll('.field').forEach(function (f) { f.classList.remove('has-error'); });
@@ -163,15 +163,51 @@
     else if (!document.getElementById('terms').checked) { msg = 'Please accept the terms and privacy policy.'; }
 
     if (msg) {
-      bad.forEach(function (el) { el.closest('.field').classList.add('has-error'); });
+      bad.forEach(function (el) {
+        var field = el.closest('.field');
+        if (field) field.classList.add('has-error');
+      });
       err.textContent = msg;
       err.classList.add('is-visible');
       if (bad[0]) bad[0].focus();
       return;
     }
-    window.location.href = 'login.html';
+    try {
+      var client = await window.GTG_SUPABASE_READY;
+      var result = await client.auth.signUp({
+        email: email.value.trim(),
+        password: pw.value,
+        options: {
+          data: {
+            username: first.value.trim() + ' ' + last.value.trim(),
+            first_name: first.value.trim(),
+            last_name: last.value.trim()
+          }
+        }
+      });
+      if (result.error) throw result.error;
+
+      if (result.data.session) {
+        window.location.href = 'memberdashboard.html';
+      } else {
+        err.textContent = 'Account created. Check your email to confirm your account, then log in.';
+        err.classList.add('is-visible');
+      }
+    } catch (error) {
+      console.error('GTG sign-up failed:', error);
+      err.textContent = error.message || 'Unable to create your account. Please try again.';
+      err.classList.add('is-visible');
+    }
   });
 </script>
 
+<script src="supabase-client.js"></script>
+<script>
+  window.GTG_SUPABASE_READY.catch(function (error) {
+    var message = document.getElementById('formError');
+    message.textContent = error.message || 'Supabase is not configured.';
+    message.classList.add('is-visible');
+  });
+</script>
 </body>
 </html>

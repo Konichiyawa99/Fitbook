@@ -1,4 +1,61 @@
-document.addEventListener('DOMContentLoaded', function () {
+document.addEventListener('DOMContentLoaded', async function () {
+
+  var classCatalog = [];
+  var catalogStatus = document.getElementById('class-catalog-status');
+  var catalogReady = false;
+
+  function renderClassCatalog(rows) {
+    var grid = document.querySelector('.classes-grid--member');
+    grid.textContent = '';
+    rows.forEach(function (record) {
+      var card = document.createElement('article');
+      card.className = 'class-card';
+      var title = document.createElement('h2');
+      title.className = 'class-card__title';
+      title.textContent = record.class_name;
+      var info = document.createElement('button');
+      info.type = 'button';
+      info.className = 'class-card__info';
+      info.dataset.name = record.class_name;
+      info.dataset.desc = record.description || '';
+      info.setAttribute('aria-label', 'About ' + record.class_name);
+      info.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>';
+      var image = document.createElement('img');
+      image.className = 'class-card__img';
+      if (record.image_url) image.src = record.image_url;
+      else image.hidden = true;
+      image.alt = record.class_name;
+      var book = document.createElement('button');
+      book.type = 'button';
+      book.className = 'btn btn-navy book-session-btn';
+      book.dataset.class = record.class_key;
+      book.dataset.name = record.class_name;
+      book.textContent = 'Book Session';
+      card.appendChild(title);
+      card.appendChild(info);
+      card.appendChild(image);
+      card.appendChild(book);
+      grid.appendChild(card);
+    });
+  }
+
+  try {
+    var client = await window.GTG_SUPABASE_READY;
+    var result = await client.from('tbl_classcategory')
+      .select('class_key,class_name:categoryname,description,image_url,options')
+      .order('class_name');
+    if (result.error) throw result.error;
+    classCatalog = result.data || [];
+    renderClassCatalog(classCatalog);
+    catalogReady = true;
+    catalogStatus.textContent = classCatalog.length ? '' : 'No classes are configured yet.';
+  } catch (error) {
+    console.error('Could not load the public class catalog:', error);
+    catalogStatus.textContent = error.message || 'Class offerings could not be loaded from Supabase.';
+    catalogStatus.style.color = '#a11d31';
+    document.querySelectorAll('.book-session-btn').forEach(function (button) { button.disabled = true; });
+  }
 
   /* ---------- Booking flow: session package + extras -> payment channel ---------- */
   // Packages per class (peso), taken from the GTG Fitness price lists.
@@ -19,6 +76,47 @@ document.addEventListener('DOMContentLoaded', function () {
     personal:  [ { label: '1 Session', price: 400 }, { label: '5 Sessions', price: 2000 }, { label: '10 Sessions', price: 3500 } ],
     buddy:     [ { label: '1 Session', price: 400 }, { label: '5 Sessions', price: 2000 }, { label: '10 Sessions', price: 3500 } ]
   };
+
+  if (catalogReady) {
+    classCatalog.forEach(function (record) {
+      var options = record.options || {};
+      var sessions = Array.isArray(options.session) ? options.session : [];
+      var months = Array.isArray(options.month) ? options.month : [];
+      if (record.class_key === 'gym') {
+        PACKAGES.gym = sessions.map(function (row) {
+          var count = Number(row[0]);
+          var single = count === 1;
+          return {
+            group: 'Basic Classes',
+            text: single ? 'Gym use' : count + ' sessions',
+            label: single ? 'Walk-in · Gym use' : 'Basic Classes · ' + count + ' sessions',
+            price: Number(row[1])
+          };
+        }).concat(months.map(function (row) {
+          var count = Number(row[0]);
+          return {
+            group: 'All-Inclusive',
+            text: count + (count === 1 ? ' month' : ' months'),
+            label: 'All-Inclusive · ' + count + (count === 1 ? ' month' : ' months'),
+            price: Number(row[1])
+          };
+        }));
+      } else {
+        var packages = sessions.map(function (row) {
+          var count = Number(row[0]);
+          return { label: count + (count === 1 ? ' Session' : ' Sessions'), price: Number(row[1]) };
+        }).concat(months.map(function (row) {
+          var count = Number(row[0]);
+          return { label: count + (count === 1 ? ' Month' : ' Months'), price: Number(row[1]) };
+        }));
+        PACKAGES[record.class_key] = packages;
+        if (record.class_key === 'boxing') {
+          PACKAGES.personal = packages;
+          PACKAGES.buddy = packages;
+        }
+      }
+    });
+  }
 
   // Gym use is asked in two steps: 1) the kind of access, 2) the option / membership plan.
   // (no prices on the buttons - the price only shows in the Total)

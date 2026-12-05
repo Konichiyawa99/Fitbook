@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=34" />
+<link rel="stylesheet" href="app.css?v=35" />
 </head>
 <body>
 
@@ -70,6 +70,7 @@
   <main class="app-main">
     <h1 class="page-title">Book your Class now!</h1>
     <p class="page-subtitle">Please request your appointment before the day of your session.</p>
+    <p class="cm__status" id="class-catalog-status" role="status" aria-live="polite"></p>
 
     <div class="classes-grid classes-grid--member">
 
@@ -197,7 +198,8 @@
 <script src="payment-store.js?v=1"></script>
 <script src="paymentstatus.js?v=1"></script>
 <script src="checkout.js?v=5"></script>
-<script src="classes.js?v=14"></script>
+<script src="supabase-client.js"></script>
+<script src="classes.js?v=15"></script>
 <script src="logout.js?v=1"></script>
 </body>
 </html>
