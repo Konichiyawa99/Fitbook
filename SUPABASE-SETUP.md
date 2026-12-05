@@ -6,6 +6,8 @@ In Supabase, open **SQL Editor**, create a query, paste in `supabase-schema.sql`
 
 **This script is destructive:** its cleanup section drops the listed existing tables and related data before recreating them. It also removes some earlier schema tables. Back up anything you need before running it.
 
+Then run `supabase-member-dashboard.sql`. This second script is repeatable and preserves existing records. If you already ran the base schema, run only the dashboard migration—do not rerun the destructive base script.
+
 ## 2. Configure the website
 
 In **Project Settings → API**, copy the Project URL and the public publishable key (or legacy `anon` key) into `supabase-config.js`:
@@ -37,4 +39,4 @@ Use `Admin` instead of `Owner` if appropriate. The class editor requires one of 
 
 ## Current integration scope
 
-Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. The class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields; only admins/owners can change classes or upload class images. Other site workflows have not been migrated from their existing browser storage yet.
+Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. The member dashboard reads the signed-in member profile, schedules, attendance, payments, and announcements from Supabase. Admin announcements are saved in Supabase; the class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields. Other site workflows have not been migrated from their existing browser storage yet. Empty database records now display empty states rather than demo data.

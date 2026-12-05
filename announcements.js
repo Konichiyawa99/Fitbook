@@ -2,7 +2,7 @@
    Include on admin / owner, member and trainer dashboards:
    <link rel="stylesheet" href="announcements.css" />
    <script src="announcements.js"></script>
-   and put <div id="announcements-root" data-mode="admin" data-author="Rue"></div>   (admin / owner)
+   and put <div id="announcements-root" data-mode="admin"></div>                     (admin / owner)
    or      <div id="announcements-root" data-mode="view" data-role="member"></div>    (member)
    or      <div id="announcements-root" data-mode="view" data-role="trainer"></div>   (trainer)
 
@@ -13,30 +13,41 @@
 */
 
 (function () {
-  var KEY = 'gtg_announcements';
+  var TABLE = 'tbl_announcement';
   var MAX_LEN = 200;
   var MAX_TITLE = 60;
   var DEFAULT_LIFETIME = 24 * 60 * 60 * 1000;   // default expiry suggested in the form, and for older announcements saved without one
   var AUDIENCES = [['all', 'All'], ['trainer', 'Trainers'], ['member', 'Members']];
   var AUD_LABEL = { all: 'Everyone', trainer: 'Trainers only', member: 'Members only' };
 
-  var DEFAULTS = [
-    { id: 'seed-1', title: 'Zumba Schedule Update', author: 'Rue',
-      text: 'New Zumba schedule starts next week. Reserve your slot early.',
-      createdAt: new Date(2026, 10, 20, 9, 0).getTime() }
-  ];
-
-  function load() {
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw === null) return DEFAULTS.slice();   // first visit only
-      var list = JSON.parse(raw);
-      return Array.isArray(list) ? list : [];
-    } catch (e) { return []; }
+  function fromRow(row) {
+    return {
+      id: row.announcementid,
+      title: row.title,
+      author: row.author,
+      text: row.message,
+      audience: row.audience,
+      createdAt: new Date(row.created_at).getTime(),
+      expiresAt: new Date(row.expires_at).getTime()
+    };
   }
 
-  function save(list) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  function supabaseReady() {
+    if (window.GTG_AUTH_READY) {
+      return window.GTG_AUTH_READY.then(function (result) {
+        if (result.error) throw result.error;
+        if (!result.client) throw new Error('Supabase authentication is not available.');
+        return result.client;
+      });
+    }
+    if (window.GTG_SUPABASE_READY) return Promise.resolve(window.GTG_SUPABASE_READY);
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'supabase-client.js';
+      script.onload = function () { resolve(window.GTG_SUPABASE_READY); };
+      script.onerror = function () { reject(new Error('Could not load supabase-client.js.')); };
+      document.head.appendChild(script);
+    });
   }
 
   function postedAt(ts) {
@@ -83,16 +94,26 @@
     return n;
   }
 
-  function init(root) {
+  async function init(root) {
     var admin = root.getAttribute('data-mode') === 'admin';
-    var author = root.getAttribute('data-author') || 'Admin';
+    var author = '';
     var role = root.getAttribute('data-role') || '';   // 'member' | 'trainer' (viewers only)
     root.classList.add('ann');
 
-    var list = load();
+    var client;
+    var list = [];
     var form, titleInput, input, counter, listEl, audience = 'all', expiryInput;
+    var status = el('p', 'ann__empty');
+    status.setAttribute('role', 'alert');
+    status.hidden = true;
+    root.appendChild(status);
 
-    function commit() { save(list); renderList(); }
+    function showError(message) {
+      status.textContent = message || '';
+      status.hidden = !message;
+    }
+
+    function commit() { renderList(); }
 
     function buildItem(a) {
       var locked = msLeft(a) <= 0;
@@ -104,11 +125,21 @@
         del.type = 'button';
         del.setAttribute('aria-label', 'Remove announcement' + (a.title ? ': ' + a.title : ''));
         del.innerHTML = ICON.close;
-        del.addEventListener('click', function () {
+        del.addEventListener('click', async function () {
           if (msLeft(a) <= 0) { renderList(); return; }   // it expired while the page was open
           if (!window.confirm('Remove this announcement? This cannot be undone.')) return;
-          list = list.filter(function (x) { return x.id !== a.id; });
-          commit();
+          del.disabled = true;
+          try {
+            var result = await client.from(TABLE).delete().eq('announcementid', a.id);
+            if (result.error) throw result.error;
+            list = list.filter(function (x) { return x.id !== a.id; });
+            showError('');
+            commit();
+          } catch (error) {
+            console.error('Could not delete the announcement:', error);
+            showError(error.message || 'Could not remove this announcement.');
+            del.disabled = false;
+          }
         });
         item.appendChild(del);
       }
@@ -227,7 +258,7 @@
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
       });
-      form.addEventListener('submit', function (e) {
+      form.addEventListener('submit', async function (e) {
         e.preventDefault();
         var text = input.value.trim();
         if (!text) { input.focus(); return; }
@@ -238,26 +269,64 @@
           expiryInput.setCustomValidity('');
           return;
         }
-        list.push({ id: 'a' + Date.now(), title: titleInput.value.trim(), author: author, text: text,
-          audience: audience, createdAt: Date.now(), expiresAt: exp });
-        titleInput.value = '';
-        expiryInput.value = toLocalInput(Date.now() + DEFAULT_LIFETIME);
-        expiryInput.min = toLocalInput(Date.now());
-        input.value = '';
-        counter.textContent = '0/' + MAX_LEN;
-        commit();
+        var post = form.querySelector('.ann__post');
+        post.disabled = true;
+        try {
+          var result = await client.from(TABLE).insert({
+            title: titleInput.value.trim(),
+            author: author,
+            message: text,
+            audience: audience,
+            expires_at: new Date(exp).toISOString()
+          }).select('announcementid,title,author,message,audience,created_at,expires_at').single();
+          if (result.error) throw result.error;
+          list.unshift(fromRow(result.data));
+          titleInput.value = '';
+          expiryInput.value = toLocalInput(Date.now() + DEFAULT_LIFETIME);
+          expiryInput.min = toLocalInput(Date.now());
+          input.value = '';
+          counter.textContent = '0/' + MAX_LEN;
+          showError('');
+          commit();
+        } catch (error) {
+          console.error('Could not post the announcement:', error);
+          showError(error.message || 'Could not post this announcement.');
+        } finally {
+          post.disabled = false;
+        }
       });
     }
 
     listEl = el('div', 'ann__list');
     listEl.setAttribute('aria-live', 'polite');
     root.appendChild(listEl);
-    renderList();
+    try {
+      client = await supabaseReady();
+      if (admin) {
+        var authResult = await client.auth.getUser();
+        if (authResult.error) throw authResult.error;
+        if (!authResult.data.user) throw new Error('Sign in to manage announcements.');
+        var userResult = await client.from('tbl_user')
+          .select('username')
+          .eq('authid', authResult.data.user.id)
+          .maybeSingle();
+        if (userResult.error) throw userResult.error;
+        author = (userResult.data && userResult.data.username) || authResult.data.user.email || '';
+        if (!author) throw new Error('Your account does not have a display name.');
+      }
+      var records = await client.from(TABLE)
+        .select('announcementid,title,author,message,audience,created_at,expires_at')
+        .order('created_at', { ascending: false });
+      if (records.error) throw records.error;
+      list = (records.data || []).map(fromRow);
+      showError('');
+      renderList();
+    } catch (error) {
+      console.error('Could not load announcements from Supabase:', error);
+      showError(error.message || 'Could not load announcements from Supabase.');
+      if (form) form.querySelector('.ann__post').disabled = true;
+    }
 
-    // Updates when the admin posts / removes in another tab
-    window.addEventListener('storage', function (e) {
-      if (e.key === KEY) { list = load(); renderList(); }
-    });
     // Keeps the "can be removed for ..." countdown fresh and locks cards when their deadline passes
     setInterval(renderList, 30000);
   }
