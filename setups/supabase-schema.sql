@@ -203,7 +203,10 @@ CREATE TABLE tbl_Feedback (
     MemberID INT,
     AdminID INT,
     FeedbackType VARCHAR(30),
+    Target VARCHAR(100),
+    Rating SMALLINT CHECK (Rating BETWEEN 1 AND 5),
     Message TEXT,
+    Reviewed BOOLEAN NOT NULL DEFAULT false,
     DateSubmitted TIMESTAMPTZ DEFAULT now(),
     FOREIGN KEY (MemberID) REFERENCES tbl_Member(MemberID),
     FOREIGN KEY (AdminID) REFERENCES tbl_Admin(AdminID)

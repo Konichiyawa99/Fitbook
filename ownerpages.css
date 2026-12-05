@@ -1,4 +1,4 @@
-/* GTG Fitness – owner-only pages (Employee Management, Feedback Summary, Performance Analytics)
+/* GTG Fitness – owner pages and shared admin/owner feedback summary
    Load AFTER app.css. Fonts: Anton for headings, Inter for everything else. */
 
 :root {
@@ -237,6 +237,7 @@
   box-shadow: 0 10px 30px rgba(16, 24, 40, .3);
 }
 .op-toast[hidden] { display: none; }
+.op-toast.is-error { background: #9e2430; }
 
 /* ---------- "You can't access this page" filter ---------- */
 .app-main.is-locked { position: relative; overflow: hidden; min-height: 70vh; }
