@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!-- <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -960,6 +960,187 @@
 })();
 
 </script>
+<script>
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
+      if (!d.contains(e.target)) d.removeAttribute('open');
+    });
+  });
+</script>
+<script src="pwa.js"></script>
+<script src="logout.js?v=1"></script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Edit Profile · GTG Fitness</title>
+<meta name="description" content="Update your GTG Fitness member profile." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
+
+<meta name="theme-color" content="#14304a" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="stylesheet" href="app.css?v=34" />
+<link rel="stylesheet" href="responsive.css" />
+<link rel="stylesheet" href="profile-view.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <header class="app-topbar">
+    <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <details class="settings-menu">
+      <summary class="app-topbar__settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.32.44.55.8.66.34.11.65.36.8.66"></path>
+        </svg>
+      </summary>
+      <div class="settings-panel">
+        <div class="settings-panel__profile">
+          <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=100&q=80" alt="" />
+          <div>
+            <p class="settings-panel__profile-name">Madriaga, Rafaela</p>
+            <p class="settings-panel__profile-sub">Member</p>
+          </div>
+        </div>
+        <a href="edit-profile.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          Edit Profile
+        </a>
+        <div class="settings-panel__divider"></div>
+        <a href="index.html" class="settings-panel__logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <path d="M16 17l5-5-5-5"></path>
+            <path d="M21 12H9"></path>
+          </svg>
+          Log Out
+        </a>
+      </div>
+    </details>
+  </header>
+
+  <nav class="app-sidebar" aria-label="Main navigation">
+    <ul class="app-nav">
+      <li><a href="memberdashboard.html">Dashboard</a></li>
+      <li><a href="calendar.html">Calendar</a></li>
+      <li><a href="classes.html">Classes</a></li>
+      <li><a href="attendance.html">Attendance</a></li>
+      <li><a href="trainers.html">Trainers</a></li>
+      <li><a href="equipment.html">Equipment</a></li>
+      <li><a href="payments.html">Payment</a></li>
+      <li><a href="feedback.html">Feedback</a></li>
+    </ul>
+  </nav>
+
+  <main class="app-main">
+    <h1 class="page-title">Edit Profile</h1>
+    <p class="page-subtitle">Keep your member profile up to date.</p>
+
+    <div class="edit-profile-layout">
+
+      <section class="card edit-profile-photo-card" aria-labelledby="photo-heading">
+        <h2 id="photo-heading" class="card-heading">Profile Photo</h2>
+        <div class="edit-profile-photo">
+          <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80" alt="Current profile photo" id="avatar-preview" />
+          <div class="edit-profile-photo__actions">
+            <label for="avatar-upload" class="btn btn-navy btn-block">Upload New Photo</label>
+            <input type="file" id="avatar-upload" accept="image/*" class="visually-hidden" />
+            <button type="button" class="btn btn-outline-plain btn-block">Remove Photo</button>
+          </div>
+          <p class="edit-profile-photo__hint">JPG or PNG. Max size 5MB.</p>
+        </div>
+      </section>
+
+      <section class="card edit-profile-form-card" aria-labelledby="details-heading">
+        <h2 id="details-heading" class="card-heading">Member Details</h2>
+
+        <p class="info-toast" id="info-toast" role="status"></p>
+
+        <h3 class="info-group-title">Account</h3>
+        <ul class="info-list" data-store="member-account">
+          <li class="info-row" data-key="name" data-label="Name" data-type="name" data-first="Rafaela" data-last="Madriaga">
+            <span class="info-row__label">Name</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="email" data-label="Email" data-type="email" data-default="member1@gmail.com">
+            <span class="info-row__label">Email</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="password" data-label="Password" data-type="password">
+            <span class="info-row__label">Password</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="phone" data-label="Phone Number" data-type="tel" data-default="">
+            <span class="info-row__label">Phone Number</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+        </ul>
+
+        <h3 class="info-group-title">Personal Information</h3>
+        <ul class="info-list" data-store="member-personal">
+          <li class="info-row" data-key="age" data-label="Age" data-type="number" data-default="17">
+            <span class="info-row__label">Age</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="height" data-label="Height" data-type="height" data-default="6'1">
+            <span class="info-row__label">Height</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="weight" data-label="Weight" data-type="weight" data-default="65 kg">
+            <span class="info-row__label">Weight</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="gender" data-label="Gender" data-type="select" data-default="Female" data-options="Female|Male|Prefer not to say">
+            <span class="info-row__label">Gender</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="birthdate" data-label="Birthdate" data-type="date" data-default="">
+            <span class="info-row__label">Birthdate</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+          <li class="info-row" data-key="address" data-label="Address" data-type="text" data-default="" data-placeholder="Street, Barangay, City">
+            <span class="info-row__label">Address</span>
+            <span class="info-row__value"></span>
+            <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
+          </li>
+        </ul>
+
+        <p class="edit-profile-photo__hint">Your enrolled classes and payments are on your <a href="memberdashboard.html">dashboard</a>.</p>
+
+        <div class="info-footer">
+          <a href="memberdashboard.html" class="btn btn-outline-plain">Back to Dashboard</a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+</div>
+
+<script src="profile-view.js"></script>
 <script>
   document.addEventListener('click', function (e) {
     document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
