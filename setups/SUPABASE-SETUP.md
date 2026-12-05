@@ -8,6 +8,8 @@ In Supabase, open **SQL Editor**, create a query, paste in `supabase-schema.sql`
 
 Then run `supabase-member-dashboard.sql`. This second script is repeatable and preserves existing records. If you already ran the base schema, run only the dashboard migration—do not rerun the destructive base script.
 
+Run `supabase-feedback-migration.sql` as well to add rating, target, and review-status fields to `tbl_feedback`. It is repeatable and preserves existing feedback.
+
 ## 2. Configure the website
 
 In **Project Settings → API**, copy the Project URL and the public publishable key (or legacy `anon` key) into `supabase-config.js`:
@@ -39,4 +41,4 @@ Use `Admin` instead of `Owner` if appropriate. The class editor requires one of 
 
 ## Current integration scope
 
-Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. Registration first and last names populate the member profile and dashboard; the repeatable dashboard migration also fills missing names on existing member rows. The member dashboard reads the signed-in member profile, schedules, attendance, payments, and announcements from Supabase. Admin announcements are saved in Supabase; the class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields. Other site workflows have not been migrated from their existing browser storage yet. Empty database records now display empty states rather than demo data.
+Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. Registration first and last names populate the member profile and dashboard; the repeatable dashboard migration also fills missing names on existing member rows. The member dashboard reads the signed-in member profile, schedules, attendance, payments, and announcements from Supabase. Member feedback is saved to `tbl_feedback` and shown on the owner and admin feedback summaries. Admin announcements are saved in Supabase; the class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields. Other site workflows have not been migrated from their existing browser storage yet. Empty database records now display empty states rather than demo data.

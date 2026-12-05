@@ -29,8 +29,12 @@
         if (!window.supabase || !window.supabase.createClient) {
           throw new Error('The Supabase JavaScript client did not initialize.');
         }
-        window.GTG_SUPABASE = window.supabase.createClient(config.url, config.anonKey);
-        return window.GTG_SUPABASE;
+        var client = window.supabase.createClient(config.url, config.anonKey);
+        window.GTG_SUPABASE = client;
+        return client.auth.getSession().then(function (result) {
+          if (result.error) throw result.error;
+          return client;
+        });
       });
   });
 })();

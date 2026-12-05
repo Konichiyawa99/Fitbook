@@ -1,10 +1,11 @@
 /* GTG Fitness trainer app: service worker.
  * - Pre-caches the trainer pages so the app opens instantly and works offline.
  * - Pages: network first (so edits show up), falling back to the cached copy, then offline.html.
- * - Styles / scripts / images / fonts: cached copy first, refreshed in the background.
+ * - Same-origin static assets: cached copy first, refreshed in the background.
+ * - Cross-origin and authenticated API requests bypass the cache.
  * Bump CACHE_VERSION whenever you change a file in PRECACHE.
  */
-const CACHE_VERSION = 'gtg-trainer-v7';
+const CACHE_VERSION = 'gtg-trainer-v8';
 const PRECACHE = [
   'trainerdashboard.html', 'trainercalendar.html', 'trainermyschedule.html',
   'trainerprogress.html', 'trainerattendance.html', 'traineravailability.html', 'edit-profile-trainer.html', 'offline.html',
@@ -37,7 +38,9 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (!/^https?:$/.test(url.protocol)) return;
+  if (!/^https?:$/.test(url.protocol) || url.origin !== self.location.origin) return;
+  if (req.headers.has('authorization') || req.headers.has('apikey') ||
+      /\/(?:auth|rest|storage)\/v1(?:\/|$)/.test(url.pathname)) return;
 
   // Page loads
   if (req.mode === 'navigate') {
@@ -53,7 +56,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else (css, js, images, fonts, even from other sites): cached copy first, refresh in the background
+  // Same-origin static assets: cached copy first, refresh in the background.
   event.respondWith(
     caches.match(req).then((hit) => {
       const refresh = fetch(req)

@@ -157,7 +157,7 @@
             <summary id="feedback-for-summary">Choose a category</summary>
             <div class="dropdown-list" role="listbox" aria-labelledby="feedback-for-label">
               <button type="button" data-value="Facility">Facility</button>
-              <button type="button" data-value="Equipments">Equipments</button>
+              <button type="button" data-value="Equipment">Equipment</button>
               <button type="button" data-value="Cleanliness &amp; Maintenance">Cleanliness &amp; Maintenance</button>
               <button type="button" data-value="Trainer">Trainer</button>
             </div>
@@ -299,43 +299,14 @@
 
 
 <script>
-  // Validate, then show the confirmation message after Submit.
-  document.getElementById('feedbackForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var s = document.getElementById('fbStatus');
-    var category = document.getElementById('feedback-for-value').value;
-    var trainer = document.getElementById('trainer-value').value;
-    var rated = this.querySelector('input[name="rating"]:checked');
-    var msg = document.getElementById('message').value.trim();
-
-    s.className = 'feedback-status is-visible';
-    if (!category) { s.classList.add('is-error'); s.textContent = 'Please choose a category.'; return; }
-    if (category === 'Trainer' && !trainer) { s.classList.add('is-error'); s.textContent = 'Please choose a trainer.'; return; }
-    if (!rated) { s.classList.add('is-error'); s.textContent = 'Please give a star rating.'; return; }
-    if (!msg) { s.classList.add('is-error'); s.textContent = 'Please type your message.'; return; }
-
-    // TODO: send to your backend / email service here
-    s.classList.add('is-ok');
-    s.textContent = 'Thank you! Your feedback has been submitted.';
-    this.reset();
-
-    // Reset the custom dropdowns back to their placeholders.
-    document.getElementById('feedback-for-summary').textContent = 'Choose a category';
-    document.getElementById('feedback-for-value').value = '';
-    document.getElementById('trainer-summary').textContent = 'Choose a trainer';
-    document.getElementById('trainer-value').value = '';
-    document.getElementById('trainer-field').hidden = true;
-    s.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  });
-</script>
-
-<script>
   document.addEventListener('click', function (e) {
     document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
       if (!d.contains(e.target)) d.removeAttribute('open');
     });
   });
 </script>
+<script src="auth.js"></script>
+<script src="feedback.js"></script>
 <script src="logout.js?v=1"></script>
 </body>
 </html>
