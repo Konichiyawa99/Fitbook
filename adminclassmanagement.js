@@ -510,7 +510,7 @@ document.addEventListener('DOMContentLoaded', function () {
     client = auth.client;
     return client.from('tbl_classcategory')
       .select('class_key,class_name:categoryname,description,image_url,image_path,options,updated_at')
-      .order('class_name')
+      .order('categoryname')
       .then(function (result) {
         if (result.error) throw result.error;
         records = result.data || [];

@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     var client = await window.GTG_SUPABASE_READY;
     var result = await client.from('tbl_classcategory')
       .select('class_key,class_name:categoryname,description,image_url,options')
-      .order('class_name');
+      .order('categoryname');
     if (result.error) throw result.error;
     classCatalog = result.data || [];
     renderClassCatalog(classCatalog);
