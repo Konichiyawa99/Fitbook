@@ -225,6 +225,11 @@
   display: block;
 }
 
+.info-toast.is-error {
+  background: #fde8e7;
+  color: #b3261e;
+}
+
 .info-footer {
   margin-top: 1.5rem;
   padding-top: 1.25rem;

@@ -1,14 +1,16 @@
 /* =========================================================
-   profile-view.js — inline editing for the Edit Profile pages.
-   Works with every `.info-list[data-store]` on the page and keeps the
-   values in localStorage so they survive a reload.
-   Also handles the profile photo upload / remove.
+   profile-view.js — member profile editing.
+   Loads account name and email from Supabase; other editable fields and the
+   profile photo remain local to this browser.
    ========================================================= */
 (function () {
   'use strict';
 
   var toast = document.getElementById('info-toast');
   var toastTimer = null;
+  var profileClient = null;
+  var currentProfile = null;
+  var currentAccountStore = '';
 
   function load(store) {
     try { return JSON.parse(localStorage.getItem('gtg-profile-' + store)) || {}; }
@@ -19,10 +21,11 @@
     catch (e) { /* storage unavailable: values live for this visit only */ }
   }
 
-  function showToast(msg) {
+  function showToast(msg, isError) {
     if (!toast) return;
     toast.textContent = msg;
     toast.classList.add('is-visible');
+    toast.classList.toggle('is-error', !!isError);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toast.classList.remove('is-visible'); }, 3000);
   }
@@ -44,14 +47,10 @@
   function getValue(row, data) {
     var key = row.dataset.key;
     if (row.dataset.type === 'name') {
-      var n = data.name || {};
-      return {
-        first: n.first != null ? n.first : row.dataset.first || '',
-        last: n.last != null ? n.last : row.dataset.last || ''
-      };
+      return data.name || { first: '', last: '' };
     }
     if (row.dataset.type === 'password') return data.password || null;
-    return data[key] != null ? data[key] : (row.dataset.default || '');
+    return data[key] != null ? data[key] : '';
   }
 
   function render(row, data) {
@@ -277,7 +276,7 @@
       return false;
     }
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       var val;
 
@@ -285,6 +284,21 @@
         var first = inputs[0].value.trim(), last = inputs[1].value.trim();
         if (!first) return fail('Please enter your first name.', inputs[0]);
         if (!last) return fail('Please enter your last name.', inputs[1]);
+        if (!profileClient || !currentProfile || !currentProfile.member) {
+          return fail('Your member profile could not be found. Please reload and try again.', inputs[0]);
+        }
+        try {
+          var nameResult = await profileClient.from('tbl_member')
+            .update({ firstname: first, lastname: last })
+            .eq('userid', currentProfile.account.userid)
+            .select('memberid')
+            .maybeSingle();
+          if (nameResult.error) throw nameResult.error;
+          if (!nameResult.data) throw new Error('Your member profile was not updated.');
+        } catch (error) {
+          console.error('Could not update the member name:', error);
+          return fail(error.message || 'Could not update your name.', inputs[0]);
+        }
         data.name = { first: first, last: last };
         syncHeaderName(first, last);
       } else if (measure) {
@@ -298,6 +312,34 @@
       } else {
         val = inputs[0].value.trim();
         if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return fail('Enter a valid email address.', inputs[0]);
+        if (type === 'email') {
+          if (!profileClient || !currentProfile) return fail('Your account could not be loaded. Please reload and try again.', inputs[0]);
+          if (val.toLowerCase() !== currentProfile.email.toLowerCase()) {
+            try {
+              var emailResult = await profileClient.auth.updateUser({ email: val });
+              if (emailResult.error) throw emailResult.error;
+              var verifiedEmail = emailResult.data && emailResult.data.user && emailResult.data.user.email;
+              if (verifiedEmail && verifiedEmail.toLowerCase() === val.toLowerCase()) {
+                var accountResult = await profileClient.from('tbl_user')
+                  .update({ email: val })
+                  .eq('userid', currentProfile.account.userid)
+                  .select('userid')
+                  .maybeSingle();
+                if (accountResult.error) throw accountResult.error;
+                if (!accountResult.data) throw new Error('Your account email was not updated.');
+                currentProfile.email = val;
+                data.email = val;
+              } else {
+                closeEditor(row);
+                showToast('Check your email to confirm the address change.');
+                return;
+              }
+            } catch (error) {
+              console.error('Could not update the account email:', error);
+              return fail(error.message || 'Could not update your email.', inputs[0]);
+            }
+          }
+        }
         if (type === 'tel' && !/^[0-9+()\-\s]{7,20}$/.test(val)) return fail('Enter a valid phone number.', inputs[0]);
         if (type === 'number') {
           var n = Number(val);
@@ -332,25 +374,79 @@
   /* Keep the "Last, First" name in the top-bar settings menu in sync */
   function syncHeaderName(first, last) {
     var n = document.querySelector('.settings-panel__profile-name');
-    if (n && /-account$/.test(currentAccountStore || '')) n.textContent = last + ', ' + first;
+    if (n && /-account$/.test(currentAccountStore || '')) n.textContent = last ? last + ', ' + first : first;
   }
-  var currentAccountStore = '';
 
-  /* ---------- Wire up every list ---------- */
-  document.querySelectorAll('.info-list[data-store]').forEach(function (list) {
-    var store = list.dataset.store;
-    var data = load(store);
-    if (/-account$/.test(store)) {
-      currentAccountStore = store;
-      if (data.name) syncHeaderName(data.name.first, data.name.last);
+  async function loadMemberProfile() {
+    var auth = await window.GTG_AUTH_READY;
+    if (!auth || !auth.client) throw (auth && auth.error) || new Error('Could not connect to your account.');
+    profileClient = auth.client;
+
+    var userResult = await profileClient.auth.getUser();
+    if (userResult.error) throw userResult.error;
+    var user = userResult.data.user;
+    if (!user) throw new Error('Sign in to view your profile.');
+
+    var accountResult = await profileClient.from('tbl_user')
+      .select('userid,username,email')
+      .eq('authid', user.id)
+      .maybeSingle();
+    if (accountResult.error) throw accountResult.error;
+    if (!accountResult.data) throw new Error('Your account profile was not found.');
+
+    var email = user.email || accountResult.data.email || '';
+    if (email && accountResult.data.email !== email) {
+      var syncResult = await profileClient.from('tbl_user')
+        .update({ email: email })
+        .eq('userid', accountResult.data.userid)
+        .select('userid')
+        .maybeSingle();
+      if (syncResult.error) throw syncResult.error;
+      if (!syncResult.data) throw new Error('Your account email could not be synchronized.');
+      accountResult.data.email = email;
     }
-    list.querySelectorAll('.info-row').forEach(function (row) {
-      render(row, data);
-      row.querySelector('.info-row__edit').setAttribute('aria-label', 'Edit ' + row.dataset.label);
-      row.querySelector('.info-row__edit').addEventListener('click', function () {
-        openEditor(row, data, store);
+
+    var memberResult = await profileClient.from('tbl_member')
+      .select('memberid,firstname,lastname')
+      .eq('userid', accountResult.data.userid)
+      .maybeSingle();
+    if (memberResult.error) throw memberResult.error;
+
+    var metadata = user.user_metadata || {};
+    var nameParts = String(accountResult.data.username || '').trim().split(/\s+/);
+    var first = (memberResult.data && memberResult.data.firstname) || metadata.first_name || nameParts[0] || '';
+    var last = (memberResult.data && memberResult.data.lastname) || metadata.last_name || nameParts.slice(1).join(' ');
+    currentProfile = {
+      account: accountResult.data,
+      member: memberResult.data,
+      email: email
+    };
+
+    document.querySelectorAll('.info-list[data-store]').forEach(function (list) {
+      var store = list.dataset.store;
+      var data = load(store);
+      if (store === 'member-account') {
+        data.name = { first: first, last: last };
+        data.email = currentProfile.email;
+        currentAccountStore = store;
+        syncHeaderName(first, last);
+      }
+      list.querySelectorAll('.info-row').forEach(function (row) {
+        var editButton = row.querySelector('.info-row__edit');
+        render(row, data);
+        editButton.disabled = false;
+        editButton.setAttribute('aria-label', 'Edit ' + row.dataset.label);
+        editButton.addEventListener('click', function () {
+          openEditor(row, data, store);
+        });
       });
     });
+  }
+
+  document.querySelectorAll('.info-row__edit').forEach(function (button) { button.disabled = true; });
+  loadMemberProfile().catch(function (error) {
+    console.error('Could not load the member profile:', error);
+    showToast(error.message || 'Could not load your profile.', true);
   });
 
   /* ---------- Profile photo ---------- */
@@ -364,6 +460,9 @@
   var placeholder = 'data:image/svg+xml;utf8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#dcdcd8"/>' +
     '<circle cx="100" cy="78" r="36" fill="#a9a9a4"/><path d="M28 200c4-44 36-68 72-68s68 24 72 68z" fill="#a9a9a4"/></svg>');
+  var headerAvatar = document.querySelector('.settings-panel__profile img');
+  if (headerAvatar && !headerAvatar.getAttribute('src')) headerAvatar.src = placeholder;
+  if (!preview.getAttribute('src')) preview.src = placeholder;
 
   function setHint(msg, isError) {
     if (!hint) return;
