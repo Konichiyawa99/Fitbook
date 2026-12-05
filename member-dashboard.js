@@ -36,12 +36,16 @@
     return map;
   }
 
-  function renderProfile(account, member) {
-    var first = member && member.firstname || '';
-    var last = member && member.lastname || '';
+  function renderProfile(account, member, authUser) {
+    var metadata = authUser && authUser.user_metadata || {};
+    var registeredName = String(account.username || '').trim().split(/\s+/);
+    var first = member && String(member.firstname || '').trim() ||
+      String(metadata.first_name || '').trim() || registeredName[0] || '';
+    var last = member && String(member.lastname || '').trim() ||
+      String(metadata.last_name || '').trim() || registeredName.slice(1).join(' ');
     var fullName = [first, last].filter(Boolean).join(' ');
     if (!fullName) fullName = account.username || account.email || '';
-    var greetingName = first || (account.username || '').split(' ')[0];
+    var greetingName = first || registeredName[0] || '';
     var hour = new Date().getHours();
     var greeting = hour < 12 ? 'Good morning' : (hour < 18 ? 'Good afternoon' : 'Good evening');
 
@@ -364,7 +368,7 @@
         .eq('userid', accountResult.data.userid)
         .maybeSingle();
       if (memberResult.error) throw memberResult.error;
-      renderProfile(accountResult.data, memberResult.data);
+      renderProfile(accountResult.data, memberResult.data, authResult.data.user);
 
       if (!memberResult.data) {
         throw new Error('Your member profile is not set up in the database yet.');

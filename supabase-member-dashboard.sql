@@ -72,7 +72,15 @@ begin
     new.raw_user_meta_data->>'first_name',
     split_part(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)), ' ', 1)
   );
-  last_name := coalesce(new.raw_user_meta_data->>'last_name', '');
+  last_name := coalesce(
+    nullif(btrim(new.raw_user_meta_data->>'last_name'), ''),
+    nullif(btrim(regexp_replace(
+      coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)),
+      '^[^ ]+[ ]*',
+      ''
+    )), ''),
+    ''
+  );
 
   insert into public.tbl_user (authid, usertypeid, username, email, lastlogin)
   values (
@@ -108,9 +116,33 @@ insert into public.tbl_member (userid, firstname, lastname)
 select
   u.userid,
   coalesce(a.raw_user_meta_data->>'first_name', split_part(u.username, ' ', 1)),
-  coalesce(a.raw_user_meta_data->>'last_name', '')
+  coalesce(
+    nullif(btrim(a.raw_user_meta_data->>'last_name'), ''),
+    nullif(btrim(regexp_replace(coalesce(u.username, ''), '^[^ ]+[ ]*', '')), ''),
+    ''
+  )
 from public.tbl_user u
 join auth.users a on a.id = u.authid
 join public.tbl_usertype t on t.usertypeid = u.usertypeid
 where t.typename = 'Member'
 on conflict (userid) do nothing;
+
+update public.tbl_member m
+set
+  firstname = coalesce(
+    nullif(btrim(m.firstname), ''),
+    nullif(btrim(a.raw_user_meta_data->>'first_name'), ''),
+    split_part(coalesce(nullif(btrim(u.username), ''), split_part(a.email, '@', 1)), ' ', 1)
+  ),
+  lastname = coalesce(
+    nullif(btrim(m.lastname), ''),
+    nullif(btrim(a.raw_user_meta_data->>'last_name'), ''),
+    nullif(btrim(regexp_replace(coalesce(u.username, ''), '^[^ ]+[ ]*', '')), ''),
+    ''
+  )
+from public.tbl_user u
+join auth.users a on a.id = u.authid
+join public.tbl_usertype t on t.usertypeid = u.usertypeid
+where m.userid = u.userid
+  and t.typename = 'Member'
+  and (nullif(btrim(m.firstname), '') is null or nullif(btrim(m.lastname), '') is null);
