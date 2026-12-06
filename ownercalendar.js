@@ -51,6 +51,13 @@ async function startCalendar() {
     });
 
     monthSelect.addEventListener("change", async function () {
+        const displayed = getDisplayedDate();
+        if (
+            selectedDate.getMonth() !== displayed.month ||
+            selectedDate.getFullYear() !== displayed.year
+        ) {
+        selectedDate = new Date(displayed.year, displayed.month, 1);
+        }
         await loadCalendarData();
         renderCalendar();
         showSelectedDate();
