@@ -119,21 +119,17 @@ rel="stylesheet">
         <option value="Holiday">Holiday</option>
       </select>
 
-      <div id="class-field" style="display: none;">
+      <div id="class-field">
         <label for="class-select">Class</label>
-          <select id="class-select">
-          <option value="">Select a class</option>
+        <select id="class-select">
+            <option value="">Select a class</option>
         </select>
       </div>
 
-      <div id="event-title-field" style="display: none;">
+      <div id="event-title-field" style="display:none;">
         <label for="event-title">Event Title</label>
-        <input type="text" id="event-title" placeholder="Enter event title">
-      </div>
-
-      <div id="description-field" style="display: none;">
-        <label for="event-description">Description</label>
-        <textarea id="event-description" placeholder="Enter description"></textarea>
+        <input type="text" id="event-title"
+               placeholder="Enter event title">
       </div>
 
       <label for="trainer">Trainer</label>
@@ -172,9 +168,9 @@ rel="stylesheet">
   });
 </script>
 
-<script src="supabase-client.js"></script>
-<script src="ownercalendar.js"></script>
+<script src="admincalendar.js"></script>
 <script src="calendar-today.js"></script>
+
 <script src="auth.js"></script>
 <script src="logout.js?v=1"></script>
 </body>
