@@ -1,4 +1,4 @@
-let supabase;
+let calendarClient;
 let categories = [];
 let classes = [];
 let trainers = [];
@@ -30,7 +30,7 @@ const eventList = document.getElementById("event-list");
 
 async function startCalendar() {
     await window.GTG_SUPABASE_READY;
-    supabase = window.GTG_SUPABASE;
+    calendarClient = window.GTG_SUPABASE;
 
     await loadCategories();
     await loadClasses();
@@ -65,7 +65,7 @@ async function startCalendar() {
 }
 
 async function loadCategories() {
-    const { data, error } = await supabase
+    const { data, error } = await calendarClient
         .from("tbl_classcategory")
         .select("classcategoryid, categoryname, class_key")
         .order("classcategoryid");
@@ -79,7 +79,7 @@ async function loadCategories() {
 }
 
 async function loadClasses() {
-    const { data, error } = await supabase
+    const { data, error } = await calendarClient
         .from("tbl_classes")
         .select("classesid, classcategoryid, classesname, status")
         .order("classesname");
@@ -93,7 +93,7 @@ async function loadClasses() {
 }
 
 async function loadTrainers() {
-    const { data, error } = await supabase
+    const { data, error } = await calendarClient
         .from("tbl_trainer")
         .select("trainerid, employeeid, specialty");
 
@@ -102,7 +102,7 @@ async function loadTrainers() {
         return;
     }
 
-    const { data: employees, error: employeeError } = await supabase
+    const { data: employees, error: employeeError } = await calendarClient
         .from("tbl_employee")
         .select("employeeid, firstname, lastname");
 
@@ -253,7 +253,7 @@ async function loadCalendarData() {
         new Date(displayed.year, displayed.month + 1, 0)
     );
 
-    const { data: scheduleData, error: scheduleError } = await supabase
+    const { data: scheduleData, error: scheduleError } = await calendarClient
         .from("tbl_schedule")
         .select("scheduleid, classesid, classcategoryid, trainerid, scheduledate, time, duration_minutes")
         .gte("scheduledate", firstDay)
@@ -266,7 +266,7 @@ async function loadCalendarData() {
         schedules = scheduleData || [];
     }
 
-    const { data: eventData, error: eventError } = await supabase
+    const { data: eventData, error: eventError } = await calendarClient
         .from("tbl_calendar_event")
         .select("*")
         .gte("eventdate", firstDay)
@@ -519,9 +519,16 @@ async function saveEvent() {
             return;
         }
 
-        const { data: userId } = await supabase.rpc("current_user_id");
+        const { data: userId, error: userError } =
+            await calendarClient.rpc("current_user_id");
 
-        const { error } = await supabase
+        if (userError || !userId) {
+            console.error("Unable to identify the current user:", userError);
+            alert("Unable to identify your account. Please log in again.");
+            return;
+        }
+
+        const { error } = await calendarClient
             .from("tbl_calendar_event")
             .insert({
                 eventtype: value === "holiday" ? "Holiday" : "Maintenance",
@@ -572,7 +579,7 @@ async function saveEvent() {
             }
         }
 
-        const { error } = await supabase
+        const { error } = await calendarClient
             .from("tbl_schedule")
             .insert({
                 classcategoryid: categoryId,
