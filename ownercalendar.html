@@ -119,17 +119,21 @@ rel="stylesheet">
         <option value="Holiday">Holiday</option>
       </select>
 
-      <div id="class-field">
+      <div id="class-field" style="display: none;">
         <label for="class-select">Class</label>
-        <select id="class-select">
-            <option value="">Select a class</option>
+          <select id="class-select">
+          <option value="">Select a class</option>
         </select>
       </div>
 
-      <div id="event-title-field" style="display:none;">
+      <div id="event-title-field" style="display: none;">
         <label for="event-title">Event Title</label>
-        <input type="text" id="event-title"
-               placeholder="Enter event title">
+        <input type="text" id="event-title" placeholder="Enter event title">
+      </div>
+
+      <div id="description-field" style="display: none;">
+        <label for="event-description">Description</label>
+        <textarea id="event-description" placeholder="Enter description"></textarea>
       </div>
 
       <label for="trainer">Trainer</label>

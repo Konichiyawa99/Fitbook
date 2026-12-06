@@ -1,648 +1,598 @@
-/* GTG FITNESS - OWNER CALENDAR
-   Supabase integration for:
-   - Classes
-   - Personal Training
-   - Maintenance
-   - Holidays
-*/
-(function () {
-    'use strict';
+let supabase;
+let categories = [];
+let classes = [];
+let trainers = [];
+let schedules = [];
+let specialEvents = [];
+let selectedDate = new Date();
 
-    const monthSelect = document.getElementById('month-select');
-    const yearLabel = document.getElementById('calendar-year');
-    const calendar = document.querySelector('.big-calendar');
-    const scheduleTitle = document.getElementById('schedule-title');
+const monthSelect = document.getElementById("month-select");
+const calendarYear = document.getElementById("calendar-year");
+const calendar = document.querySelector(".big-calendar");
 
-    const eventType = document.getElementById('event-type');
-    const classSelect = document.getElementById('class-select');
-    const classField = document.getElementById('class-field');
-    const eventTitleField = document.getElementById('event-title-field');
-    const eventTitle = document.getElementById('event-title');
-    const trainerSelect = document.getElementById('trainer');
-    const startTime = document.getElementById('start-time');
-    const endTime = document.getElementById('end-time');
-    const descriptionField = document.getElementById('description-field');
-    const eventDescription = document.getElementById('event-description');
+const eventType = document.getElementById("event-type");
+const trainerSelect = document.getElementById("trainer");
+const startTime = document.getElementById("start-time");
+const endTime = document.getElementById("end-time");
+const saveButton = document.getElementById("save-event");
 
-    const saveButton = document.getElementById('save-event');
-    const eventList = document.getElementById('event-list');
-    const emptyMessage = document.getElementById('empty-message');
-    const eventForm = document.getElementById('event-form');
+const classField = document.getElementById("class-field");
+const classSelect = document.getElementById("class-select");
+const titleField = document.getElementById("event-title-field");
+const eventTitle = document.getElementById("event-title");
+const descriptionField = document.getElementById("description-field");
+const eventDescription = document.getElementById("event-description");
 
-    const monthNames = [
-        'January', 'February', 'March', 'April',
-        'May', 'June', 'July', 'August',
-        'September', 'October', 'November', 'December'
-    ];
+const eventForm = document.getElementById("event-form");
+const scheduleTitle = document.getElementById("schedule-title");
+const emptyMessage = document.getElementById("empty-message");
+const eventList = document.getElementById("event-list");
 
-    let currentDate = new Date();
-    let currentYear = currentDate.getFullYear();
-    let currentMonth = currentDate.getMonth();
+async function startCalendar() {
+    await window.GTG_SUPABASE_READY;
+    supabase = window.GTG_SUPABASE;
 
-    let selectedDate = null;
-    let selectedCell = null;
+    await loadCategories();
+    await loadClasses();
+    await loadTrainers();
 
-    let trainers = [];
-    let classes = [];
-    let schedules = [];
-    let otherEvents = [];
+    populateActivityOptions();
+    setupCalendar();
 
-    function getDateKey(year, month, day) {
-        return year + '-' +
-            String(month + 1).padStart(2, '0') + '-' +
-            String(day).padStart(2, '0');
-    }
+    await loadCalendarData();
+    renderCalendar();
+    showSelectedDate();
 
-    function getSelectedDateKey() {
-        if (!selectedDate) return null;
+    eventType.addEventListener("change", updateFormFields);
+    classSelect.addEventListener("change", updateFormFields);
+    saveButton.addEventListener("click", saveEvent);
+    eventForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    });
 
-        return getDateKey(
-            selectedDate.year,
-            selectedDate.month,
-            selectedDate.day
-        );
-    }
-
-    function formatTime(time) {
-        if (!time) return '';
-
-        const parts = String(time).split(':');
-        const hour = parseInt(parts[0], 10);
-        const minute = parts[1];
-
-        return ((hour % 12) || 12) + ':' + minute +
-            (hour >= 12 ? ' PM' : ' AM');
-    }
-
-    function addMinutes(time, minutes) {
-        const parts = time.split(':');
-
-        let total = parseInt(parts[0], 10) * 60 +
-            parseInt(parts[1], 10) + minutes;
-
-        total = total % 1440;
-
-        return String(Math.floor(total / 60)).padStart(2, '0') +
-            ':' + String(total % 60).padStart(2, '0');
-    }
-
-    function getDuration(start, end) {
-        const startParts = start.split(':');
-        const endParts = end.split(':');
-
-        const startMinutes =
-            parseInt(startParts[0], 10) * 60 +
-            parseInt(startParts[1], 10);
-
-        const endMinutes =
-            parseInt(endParts[0], 10) * 60 +
-            parseInt(endParts[1], 10);
-
-        return endMinutes - startMinutes;
-    }
-
-    function getTrainerName(trainer) {
-        if (!trainer) return 'Unassigned trainer';
-
-        return trainer.name || 'Unassigned trainer';
-    }
-
-    function showError(message) {
-        console.error('Owner Calendar:', message);
-        alert(message);
-    }
-
-    function addOption(select, value, text) {
-        const option = document.createElement('option');
-
-        option.value = value;
-        option.textContent = text;
-
-        select.appendChild(option);
-    }
-
-    // LOAD TRAINERS
-    async function loadTrainers(client) {
-        const result = await client
-            .from('tbl_trainer')
-            .select('trainerid, employeeid, specialty');
-
-        if (result.error) throw result.error;
-
-        const employeeResult = await client
-            .from('tbl_employee')
-            .select('employeeid, firstname, lastname');
-
-        if (employeeResult.error) throw employeeResult.error;
-
-        const employees = employeeResult.data || [];
-
-        trainers = (result.data || []).map(function (trainer) {
-            const employee = employees.find(function (item) {
-                return String(item.employeeid) ===
-                    String(trainer.employeeid);
-            });
-
-            const name = employee
-                ? [employee.firstname, employee.lastname]
-                    .filter(Boolean).join(' ')
-                : 'Trainer #' + trainer.trainerid;
-
-            return {
-                id: trainer.trainerid,
-                name: name,
-                specialty: trainer.specialty
-            };
-        });
-
-        trainerSelect.innerHTML =
-            '<option value="">Select a trainer</option>';
-
-        trainers.forEach(function (trainer) {
-            addOption(
-                trainerSelect,
-                trainer.id,
-                trainer.name
-            );
-        });
-    }
-
-    // LOAD CLASSES
-    async function loadClasses(client) {
-        const result = await client
-            .from('tbl_classes')
-            .select('classesid, classesname, capacity, difficulties, status')
-            .order('classesname');
-
-        if (result.error) throw result.error;
-
-        classes = result.data || [];
-
-        classSelect.innerHTML =
-            '<option value="">Select a class</option>';
-
-        classes.forEach(function (item) {
-            const label = item.classesname || 'Class #' + item.classesid;
-
-            addOption(
-                classSelect,
-                item.classesid,
-                label
-            );
-        });
-    }
-
-    // LOAD SCHEDULES AND OTHER EVENTS
-    async function loadEvents(client) {
-        const scheduleResult = await client
-            .from('tbl_schedule')
-            .select('scheduleid, classesid, trainerid, scheduledate, time, slotsfilled, duration_minutes');
-
-        if (scheduleResult.error) throw scheduleResult.error;
-
-        const otherResult = await client
-            .from('tbl_calendar_event')
-            .select('*');
-
-        if (otherResult.error) throw otherResult.error;
-
-        schedules = scheduleResult.data || [];
-        otherEvents = otherResult.data || [];
-
+    monthSelect.addEventListener("change", async function () {
+        await loadCalendarData();
         renderCalendar();
-        if (selectedDate) renderEventList();
+        showSelectedDate();
+    });
+}
+
+async function loadCategories() {
+    const { data, error } = await supabase
+        .from("tbl_classcategory")
+        .select("classcategoryid, categoryname, class_key")
+        .order("classcategoryid");
+
+    if (error) {
+        console.error("Error loading categories:", error);
+        return;
     }
 
-    // CALENDAR MONTH DROPDOWN
-    function populateMonthSelect() {
-        monthSelect.innerHTML = '';
+    categories = data || [];
+}
 
-        monthNames.forEach(function (name, index) {
-            addOption(monthSelect, index, name);
+async function loadClasses() {
+    const { data, error } = await supabase
+        .from("tbl_classes")
+        .select("classesid, classcategoryid, classesname, status")
+        .order("classesname");
+
+    if (error) {
+        console.error("Error loading classes:", error);
+        return;
+    }
+
+    classes = data || [];
+}
+
+async function loadTrainers() {
+    const { data, error } = await supabase
+        .from("tbl_trainer")
+        .select("trainerid, employeeid, specialty");
+
+    if (error) {
+        console.error("Error loading trainers:", error);
+        return;
+    }
+
+    const { data: employees, error: employeeError } = await supabase
+        .from("tbl_employee")
+        .select("employeeid, firstname, lastname");
+
+    if (employeeError) {
+        console.error("Error loading employees:", employeeError);
+        return;
+    }
+
+    trainers = (data || []).map(function (trainer) {
+        const employee = (employees || []).find(function (item) {
+            return item.employeeid === trainer.employeeid;
         });
 
-        monthSelect.value = currentMonth;
-        yearLabel.textContent = currentYear;
+        return {
+            trainerid: trainer.trainerid,
+            name: employee
+                ? employee.firstname + " " + employee.lastname
+                : "Trainer " + trainer.trainerid
+        };
+    });
+
+    trainerSelect.innerHTML = '<option value="">Select Trainer</option>';
+
+    trainers.forEach(function (trainer) {
+        const option = document.createElement("option");
+        option.value = trainer.trainerid;
+        option.textContent = trainer.name;
+        trainerSelect.appendChild(option);
+    });
+}
+
+function populateActivityOptions() {
+    eventType.innerHTML = '<option value="">Select Activity</option>';
+
+    categories.forEach(function (category) {
+        const option = document.createElement("option");
+
+        option.value = "category:" + category.classcategoryid;
+        option.textContent = category.categoryname;
+
+        eventType.appendChild(option);
+    });
+
+    const trainingOption = document.createElement("option");
+    trainingOption.value = "training";
+    trainingOption.textContent = "Personal Training";
+    eventType.appendChild(trainingOption);
+
+    const maintenanceOption = document.createElement("option");
+    maintenanceOption.value = "maintenance";
+    maintenanceOption.textContent = "Maintenance";
+    eventType.appendChild(maintenanceOption);
+
+    const holidayOption = document.createElement("option");
+    holidayOption.value = "holiday";
+    holidayOption.textContent = "Holiday";
+    eventType.appendChild(holidayOption);
+}
+
+function updateFormFields() {
+    const value = eventType.value;
+    const categoryId = value.startsWith("category:")
+        ? Number(value.split(":")[1])
+        : null;
+
+    const isCategory = categoryId !== null;
+    const isTraining = value === "training";
+    const isSpecialEvent = value === "maintenance" || value === "holiday";
+
+    const availableClasses = classes.filter(function (item) {
+        return item.classcategoryid === categoryId &&
+            item.status !== "Inactive";
+    });
+
+    classSelect.innerHTML = '<option value="">No specific class</option>';
+
+    availableClasses.forEach(function (item) {
+        const option = document.createElement("option");
+        option.value = item.classesid;
+        option.textContent = item.classesname;
+        classSelect.appendChild(option);
+    });
+
+    classField.style.display =
+        isCategory && availableClasses.length > 0 ? "block" : "none";
+
+    trainerSelect.parentElement.style.display =
+        isTraining || (isCategory && categoryId !== 1) ? "block" : "none";
+
+    titleField.style.display = isSpecialEvent ? "block" : "none";
+    descriptionField.style.display = isSpecialEvent ? "block" : "none";
+
+    if (value === "holiday") {
+        eventTitle.placeholder = "Enter holiday name";
+    } else if (value === "maintenance") {
+        eventTitle.placeholder = "Enter maintenance activity";
+    }
+}
+
+function setupCalendar() {
+    if (!monthSelect.options.length) {
+        const monthNames = [
+            "January", "February", "March", "April",
+            "May", "June", "July", "August",
+            "September", "October", "November", "December"
+        ];
+
+        monthNames.forEach(function (month, index) {
+            const option = document.createElement("option");
+            option.value = index;
+            option.textContent = month;
+            monthSelect.appendChild(option);
+        });
     }
 
-    // CALENDAR DAY BUTTONS
-    function addCell(day, isToday) {
-        const cell = document.createElement(
-            day ? 'button' : 'span'
-        );
+    monthSelect.value = new Date().getMonth();
+    calendarYear.textContent = new Date().getFullYear();
 
-        cell.className = 'big-calendar__cell';
+    selectedDate = new Date();
+}
 
-        if (!day) {
-            cell.classList.add('big-calendar__cell--blank');
-        } else {
-            cell.type = 'button';
-            cell.textContent = day;
+function getDisplayedDate() {
+    const month = Number(monthSelect.value);
+    const year = Number(calendarYear.textContent);
 
-            if (isToday) {
-                cell.classList.add('is-today');
-            }
+    return {
+        month: month,
+        year: year
+    };
+}
 
-            const key = getDateKey(
-                currentYear,
-                currentMonth,
-                day
-            );
+function formatDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
 
-            const hasEvents =
-                schedules.some(function (item) {
-                    return item.scheduledate === key;
-                }) ||
-                otherEvents.some(function (item) {
-                    return item.eventdate === key;
-                });
+    return year + "-" + month + "-" + day;
+}
 
-            if (hasEvents) {
-                cell.classList.add('has-events');
-                cell.title = 'Events scheduled';
-            }
+async function loadCalendarData() {
+    const displayed = getDisplayedDate();
 
-            cell.addEventListener('click', function () {
-                selectDate(cell, day);
-            });
+    const firstDay = formatDate(
+        new Date(displayed.year, displayed.month, 1)
+    );
+
+    const lastDay = formatDate(
+        new Date(displayed.year, displayed.month + 1, 0)
+    );
+
+    const { data: scheduleData, error: scheduleError } = await supabase
+        .from("tbl_schedule")
+        .select("scheduleid, classesid, classcategoryid, trainerid, scheduledate, time, duration_minutes")
+        .gte("scheduledate", firstDay)
+        .lte("scheduledate", lastDay);
+
+    if (scheduleError) {
+        console.error("Error loading schedules:", scheduleError);
+        schedules = [];
+    } else {
+        schedules = scheduleData || [];
+    }
+
+    const { data: eventData, error: eventError } = await supabase
+        .from("tbl_calendar_event")
+        .select("*")
+        .gte("eventdate", firstDay)
+        .lte("eventdate", lastDay);
+
+    if (eventError) {
+        console.error("Error loading calendar events:", eventError);
+        specialEvents = [];
+    } else {
+        specialEvents = eventData || [];
+    }
+}
+
+function renderCalendar() {
+    const displayed = getDisplayedDate();
+
+    const year = displayed.year;
+    const month = displayed.month;
+
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    calendar.innerHTML = "";
+
+    const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    weekdays.forEach(function (day) {
+        const heading = document.createElement("div");
+        heading.className = "big-calendar__weekday";
+        heading.textContent = day;
+        calendar.appendChild(heading);
+    });
+
+    for (let i = 0; i < firstWeekday; i++) {
+        const blank = document.createElement("div");
+        blank.className = "big-calendar__cell is-empty";
+        calendar.appendChild(blank);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(year, month, day);
+        const dateKey = formatDate(date);
+
+        const cell = document.createElement("div");
+        cell.className = "big-calendar__cell";
+        cell.dataset.date = dateKey;
+
+        const today = formatDate(new Date());
+
+        if (dateKey === today) {
+            cell.classList.add("is-today");
         }
+
+        if (dateKey === formatDate(selectedDate)) {
+            cell.classList.add("is-selected");
+        }
+
+        const number = document.createElement("span");
+        number.className = "calendar-day-number";
+        number.textContent = day;
+        cell.appendChild(number);
+
+        const daySchedules = schedules.filter(function (item) {
+            return item.scheduledate === dateKey;
+        });
+
+        const dayEvents = specialEvents.filter(function (item) {
+            return item.eventdate === dateKey;
+        });
+
+        if (daySchedules.length + dayEvents.length > 0) {
+            const count = document.createElement("span");
+            count.className = "calendar-event-count";
+            count.textContent = daySchedules.length + dayEvents.length;
+            cell.appendChild(count);
+        }
+
+        cell.addEventListener("click", function () {
+            selectedDate = date;
+            renderCalendar();
+            showSelectedDate();
+        });
 
         calendar.appendChild(cell);
     }
+}
 
-    function renderCalendar() {
-        calendar.querySelectorAll('.big-calendar__cell')
-            .forEach(function (cell) {
-                cell.remove();
-            });
+function getCategoryName(categoryId) {
+    const category = categories.find(function (item) {
+        return item.classcategoryid === categoryId;
+    });
 
-        calendar.setAttribute(
-            'aria-label',
-            monthNames[currentMonth] + ' ' + currentYear
-        );
+    return category ? category.categoryname : "Activity";
+}
 
-        selectedCell = null;
+function getClassName(classId) {
+    const item = classes.find(function (classItem) {
+        return classItem.classesid === classId;
+    });
 
-        const firstWeekday =
-            new Date(currentYear, currentMonth, 1).getDay();
+    return item ? item.classesname : "";
+}
 
-        const totalDays =
-            new Date(currentYear, currentMonth + 1, 0).getDate();
+function getTrainerName(trainerId) {
+    const trainer = trainers.find(function (item) {
+        return item.trainerid === trainerId;
+    });
 
-        for (let i = 0; i < firstWeekday; i++) {
-            addCell(null, false);
+    return trainer ? trainer.name : "";
+}
+
+function addMinutes(time, minutes) {
+    const parts = time.split(":");
+    const date = new Date();
+
+    date.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+    date.setMinutes(date.getMinutes() + minutes);
+
+    return String(date.getHours()).padStart(2, "0") + ":" +
+        String(date.getMinutes()).padStart(2, "0");
+}
+
+function showSelectedDate() {
+    eventForm.style.display = "block";
+    const dateKey = formatDate(selectedDate);
+
+    scheduleTitle.textContent = selectedDate.toLocaleDateString(
+        "en-US",
+        {
+            month: "long",
+            day: "numeric",
+            year: "numeric"
         }
+    );
 
-        for (let day = 1; day <= totalDays; day++) {
-            const isToday =
-                currentYear === currentDate.getFullYear() &&
-                currentMonth === currentDate.getMonth() &&
-                day === currentDate.getDate();
+    eventList.innerHTML = "";
 
-            addCell(day, isToday);
-        }
+    const daySchedules = schedules.filter(function (item) {
+        return item.scheduledate === dateKey;
+    });
 
-        const trailingBlanks =
-            (7 - ((firstWeekday + totalDays) % 7)) % 7;
+    const dayEvents = specialEvents.filter(function (item) {
+        return item.eventdate === dateKey;
+    });
 
-        for (let i = 0; i < trailingBlanks; i++) {
-            addCell(null, false);
-        }
-
-        if (
-            currentYear === currentDate.getFullYear() &&
-            currentMonth === currentDate.getMonth()
-        ) {
-            const todayCell = calendar.querySelector('.is-today');
-
-            if (todayCell) {
-                selectDate(todayCell, currentDate.getDate());
-            }
-        } else {
-            selectedDate = null;
-            emptyMessage.style.display = 'block';
-            eventForm.style.display = 'none';
-            scheduleTitle.textContent = 'Select a Date';
-        }
-    }
-
-    // SELECT DATE
-    function selectDate(cell, day) {
-        if (selectedCell) {
-            selectedCell.classList.remove('is-selected');
-        }
-
-        cell.classList.add('is-selected');
-        selectedCell = cell;
-
-        selectedDate = {
-            year: currentYear,
-            month: currentMonth,
-            day: day
-        };
-
-        scheduleTitle.textContent =
-            monthNames[currentMonth] + ' ' +
-            day + ', ' + currentYear;
-
-        emptyMessage.style.display = 'none';
-        eventForm.style.display = 'block';
-
-        renderEventList();
-    }
-
-    // SHOW OR HIDE FORM FIELDS
-    function updateFormFields() {
-        const type = eventType.value;
-
-        classField.style.display =
-            type === 'Class' ? 'block' : 'none';
-
-        eventTitleField.style.display =
-            type === 'Maintenance' || type === 'Holiday'
-                ? 'block' : 'none';
-
-        descriptionField.style.display =
-            type === 'Maintenance' || type === 'Holiday'
-                ? 'block' : 'none';
-
-        trainerSelect.parentElement.style.display =
-            type === 'Holiday' ? 'none' : 'block';
-
-        if (type === 'Holiday') {
-            trainerSelect.value = '';
-        }
-    }
-
-    // SAVE EVENT
-    async function saveEvent() {
-        if (!selectedDate) {
-            alert('Please select a date first.');
-            return;
-        }
-
-        const type = eventType.value;
-        const start = startTime.value;
-        const end = endTime.value;
-        const trainerId = trainerSelect.value;
-
-        if (!start || !end) {
-            alert('Please set the start and end time.');
-            return;
-        }
-
-        if (end <= start) {
-            alert('The end time must be after the start time.');
-            return;
-        }
-
-        const date = getSelectedDateKey();
-        const duration = getDuration(start, end);
-
-        if (duration <= 0) {
-            alert('Please enter a valid event duration.');
-            return;
-        }
-
-        if (type === 'Class' && !classSelect.value) {
-            alert('Please select a class.');
-            classSelect.focus();
-            return;
-        }
-
-        if (
-            (type === 'Class' || type === 'Training') &&
-            !trainerId
-        ) {
-            alert('Please choose a trainer.');
-            trainerSelect.focus();
-            return;
-        }
-
-        if (
-            (type === 'Maintenance' || type === 'Holiday') &&
-            !eventTitle.value.trim()
-        ) {
-            alert('Please enter an event title.');
-            eventTitle.focus();
-            return;
-        }
-
-        saveButton.disabled = true;
-        saveButton.textContent = 'Saving...';
-
-        try {
-            const client = await window.GTG_SUPABASE_READY;
-
-            if (type === 'Class' || type === 'Training') {
-                const scheduleData = {
-                    classesid: type === 'Class'
-                        ? Number(classSelect.value)
-                        : null,
-
-                    trainerid: Number(trainerId),
-                    scheduledate: date,
-                    time: start,
-                    duration_minutes: duration
-                };
-
-                const result = await client
-                    .from('tbl_schedule')
-                    .insert(scheduleData);
-
-                if (result.error) throw result.error;
-
-            } else {
-                const userResult = await client.rpc(
-                    'current_user_id'
-                );
-
-                if (userResult.error) throw userResult.error;
-
-                const userId = Array.isArray(userResult.data)
-                    ? userResult.data[0]
-                    : userResult.data;
-
-                const eventData = {
-                    eventtype: type,
-                    eventtitle: eventTitle.value.trim(),
-                    eventdate: date,
-                    starttime: start,
-                    endtime: end,
-                    trainerid: trainerId
-                        ? Number(trainerId)
-                        : null,
-                    description: eventDescription.value.trim() || null,
-                    createdby: userId || null
-                };
-
-                const result = await client
-                    .from('tbl_calendar_event')
-                    .insert(eventData);
-
-                if (result.error) throw result.error;
-            }
-
-            alert('Event saved successfully!');
-
-            eventTitle.value = '';
-            eventDescription.value = '';
-            startTime.value = '';
-            endTime.value = '';
-            classSelect.value = '';
-            trainerSelect.value = '';
-
-            await loadEvents(client);
-
-        } catch (error) {
-            showError(
-                'Could not save the event: ' +
-                (error.message || 'Unknown error')
-            );
-        } finally {
-            saveButton.disabled = false;
-            saveButton.textContent = 'Save Event';
-        }
-    }
-
-    // DISPLAY EVENTS FOR SELECTED DATE
-    function renderEventList() {
-        eventList.innerHTML = '<h3>Events for Selected Day</h3>';
-
-        if (!selectedDate) return;
-
-        const date = getSelectedDateKey();
-
-        const daySchedules = schedules.filter(function (item) {
-            return item.scheduledate === date;
-        });
-
-        const dayOtherEvents = otherEvents.filter(function (item) {
-            return item.eventdate === date;
-        });
-
-        if (!daySchedules.length && !dayOtherEvents.length) {
-            const message = document.createElement('p');
-            message.textContent = 'No events scheduled.';
-            eventList.appendChild(message);
-            return;
-        }
-
-        daySchedules.forEach(function (item) {
-            const classItem = classes.find(function (c) {
-                return String(c.classesid) === String(item.classesid);
-            });
-
-            const trainer = trainers.find(function (t) {
-                return String(t.id) === String(item.trainerid);
-            });
-
-            const title = classItem
-                ? classItem.classesname
-                : 'Personal Training';
-
-            const start = String(item.time || '').slice(0, 5);
-            const end = addMinutes(start, item.duration_minutes);
-
-            const card = document.createElement('div');
-            card.className = 'event-card';
-
-            const heading = document.createElement('strong');
-            heading.textContent = title;
-            card.appendChild(heading);
-
-            const time = document.createElement('p');
-            time.textContent =
-                formatTime(start) + ' - ' + formatTime(end);
-            card.appendChild(time);
-
-            const trainerName = document.createElement('p');
-            trainerName.textContent = getTrainerName(trainer);
-            card.appendChild(trainerName);
-
-            eventList.appendChild(card);
-        });
-
-        dayOtherEvents.forEach(function (item) {
-            const trainer = trainers.find(function (t) {
-                return String(t.id) === String(item.trainerid);
-            });
-
-            const card = document.createElement('div');
-            card.className = 'event-card';
-
-            const heading = document.createElement('strong');
-            heading.textContent =
-                item.eventtitle + ' (' + item.eventtype + ')';
-            card.appendChild(heading);
-
-            const time = document.createElement('p');
-            time.textContent =
-                formatTime(item.starttime) + ' - ' +
-                formatTime(item.endtime);
-            card.appendChild(time);
-
-            if (trainer) {
-                const trainerName = document.createElement('p');
-                trainerName.textContent = trainer.name;
-                card.appendChild(trainerName);
-            }
-
-            if (item.description) {
-                const description = document.createElement('p');
-                description.textContent = item.description;
-                card.appendChild(description);
-            }
-
-            eventList.appendChild(card);
-        });
-    }
-
-    // INITIALIZE
-    async function init() {
-        if (!window.GTG_SUPABASE_READY) {
-            showError('Supabase client was not loaded.');
-            return;
-        }
-
-        try {
-            const client = await window.GTG_SUPABASE_READY;
-
-            await loadTrainers(client);
-            await loadClasses(client);
-            await loadEvents(client);
-
-            populateMonthSelect();
-
-            monthSelect.addEventListener('change', function () {
-                currentMonth = Number(monthSelect.value);
-                renderCalendar();
-            });
-
-            eventType.addEventListener('change', updateFormFields);
-            saveButton.addEventListener('click', saveEvent);
-
-            updateFormFields();
-
-            // Refresh data periodically.
-            window.setInterval(async function () {
-                try {
-                    await loadEvents(client);
-                } catch (error) {
-                    console.error('Calendar refresh failed:', error);
-                }
-            }, 30000);
-
-        } catch (error) {
-            showError(
-                'Could not load the Owner Calendar: ' +
-                (error.message || 'Unknown error')
-            );
-        }
-    }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
+    if (daySchedules.length === 0 && dayEvents.length === 0) {
+        emptyMessage.style.display = "block";
     } else {
-        init();
+        emptyMessage.style.display = "none";
     }
-})();
+
+    daySchedules.forEach(function (item) {
+        const categoryName = item.classcategoryid
+            ? getCategoryName(item.classcategoryid)
+            : "Personal Training";
+
+        const className = getClassName(item.classesid);
+        const trainerName = getTrainerName(item.trainerid);
+
+        const end = addMinutes(item.time, item.duration_minutes);
+
+        const card = document.createElement("div");
+        card.className = "event-card";
+
+        const heading = document.createElement("strong");
+        heading.textContent = className || categoryName;
+
+        const details = document.createElement("p");
+        details.textContent =
+            categoryName + " | " +
+            item.time.slice(0, 5) + " - " + end.slice(0, 5);
+
+        card.appendChild(heading);
+        card.appendChild(details);
+
+        if (trainerName) {
+            const trainerText = document.createElement("p");
+            trainerText.textContent = "Trainer: " + trainerName;
+            card.appendChild(trainerText);
+        }
+
+        eventList.appendChild(card);
+    });
+
+    dayEvents.forEach(function (item) {
+        const card = document.createElement("div");
+        card.className = "event-card";
+
+        const heading = document.createElement("strong");
+        heading.textContent = item.eventtitle;
+
+        const details = document.createElement("p");
+        details.textContent =
+            item.eventtype + " | " +
+            item.starttime.slice(0, 5) + " - " +
+            item.endtime.slice(0, 5);
+
+        card.appendChild(heading);
+        card.appendChild(details);
+
+        if (item.description) {
+            const description = document.createElement("p");
+            description.textContent = item.description;
+            card.appendChild(description);
+        }
+
+        eventList.appendChild(card);
+    });
+}
+
+async function saveEvent() {
+    const value = eventType.value;
+
+    if (!value) {
+        alert("Please select an activity.");
+        return;
+    }
+
+    if (!startTime.value || !endTime.value) {
+        alert("Please enter the start and end times.");
+        return;
+    }
+
+    if (endTime.value <= startTime.value) {
+        alert("End time must be later than start time.");
+        return;
+    }
+
+    const dateKey = formatDate(selectedDate);
+
+    const startParts = startTime.value.split(":");
+    const endParts = endTime.value.split(":");
+
+    const startMinutes =
+        Number(startParts[0]) * 60 + Number(startParts[1]);
+
+    const endMinutes =
+        Number(endParts[0]) * 60 + Number(endParts[1]);
+
+    const duration = endMinutes - startMinutes;
+
+    const isCategory = value.startsWith("category:");
+    const isTraining = value === "training";
+    const isSpecialEvent =
+        value === "maintenance" || value === "holiday";
+
+    if (isSpecialEvent) {
+        if (!eventTitle.value.trim()) {
+            alert("Please enter an event title.");
+            return;
+        }
+
+        const { data: userId } = await supabase.rpc("current_user_id");
+
+        const { error } = await supabase
+            .from("tbl_calendar_event")
+            .insert({
+                eventtype: value === "holiday" ? "Holiday" : "Maintenance",
+                eventtitle: eventTitle.value.trim(),
+                eventdate: dateKey,
+                starttime: startTime.value,
+                endtime: endTime.value,
+                description: eventDescription.value.trim() || null,
+                createdby: userId
+            });
+
+        if (error) {
+            console.error(error);
+            alert("Unable to save event. Check the console for details.");
+            return;
+        }
+    } else {
+        const categoryId = isCategory
+            ? Number(value.split(":")[1])
+            : null;
+
+        const classId = classSelect.value
+            ? Number(classSelect.value)
+            : null;
+
+        const trainerId = trainerSelect.value
+            ? Number(trainerSelect.value)
+            : null;
+
+        if (isTraining && !trainerId) {
+            alert("Please select a trainer.");
+            return;
+        }
+
+        if (isCategory && categoryId !== 1 && !trainerId) {
+            alert("Please select a trainer for this activity.");
+            return;
+        }
+
+        if (classId) {
+            const selectedClass = classes.find(function (item) {
+                return item.classesid === classId;
+            });
+
+            if (!selectedClass || selectedClass.classcategoryid !== categoryId) {
+                alert("The selected class does not match the activity category.");
+                return;
+            }
+        }
+
+        const { error } = await supabase
+            .from("tbl_schedule")
+            .insert({
+                classcategoryid: categoryId,
+                classesid: classId,
+                trainerid: trainerId,
+                scheduledate: dateKey,
+                time: startTime.value,
+                duration_minutes: duration
+            });
+
+        if (error) {
+            console.error(error);
+            alert("Unable to save schedule. Check the console for details.");
+            return;
+        }
+    }
+
+    alert("Event saved successfully.");
+
+    eventForm.reset();
+    updateFormFields();
+
+    await loadCalendarData();
+    renderCalendar();
+    showSelectedDate();
+}
+
+startCalendar().catch(function (error) {
+    console.error("Calendar initialization error:", error);
+});
