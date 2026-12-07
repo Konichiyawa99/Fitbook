@@ -3089,10 +3089,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* Admin class css*/
 
-.class-card--add{
+.classes-grid .class-card.class-card--add{
     display:flex;
     align-items:stretch;
     align-self:stretch;      /* same height as the cards beside it */
+    min-height:216px;        /* same fixed minimum as the Trainer "+" card, even alone on a row */
     justify-content:center;
     padding:0;
 }

@@ -19,8 +19,10 @@ rel="stylesheet">
 
 <link rel="stylesheet" href="app.css?v=30" />
 
+<link rel="stylesheet" href="calendar-classes.css?v=1" />
+<link rel="stylesheet" href="mobile-shell.css?v=1" />
 </head>
-<body>
+<body data-calendar-role="owner">
 
 <div class="app-shell app-shell--with-aside">
 
@@ -111,39 +113,53 @@ rel="stylesheet">
 
     <div class="schedule-card__body" id="event-form" style="display:none;">
 
-        <label for="event-type">Event Type</label>
-        <select id="event-type">
-            <option value="Class">Class</option>
-            <option value="Training">Personal Training</option>
-            <option value="Maintenance">Maintenance</option>
-            <option value="Holiday">Holiday</option>
+      <label for="event-type">Event Type</label>
+      <select id="event-type">
+        <option value="Class">Class</option>
+        <option value="Training">Personal Training</option>
+        <option value="Maintenance">Maintenance</option>
+        <option value="Holiday">Holiday</option>
+      </select>
+
+      <div id="class-field">
+        <label for="class-select">Class</label>
+        <select id="class-select">
+            <option value="">Select a class</option>
         </select>
+      </div>
 
-        <label for="trainer">Trainer</label>
-        <select id="trainer">
-            <option value="">Select a trainer</option>
-        </select>
+      <div id="event-title-field" style="display:none;">
+        <label for="event-title">Event Title</label>
+        <input type="text" id="event-title"
+               placeholder="Enter event title">
+      </div>
 
-        <label for="start-time">Start Time</label>
-        <input type="time" id="start-time">
+      <label for="trainer">Trainer</label>
+      <select id="trainer">
+        <option value="">Select a trainer</option>
+      </select>
 
-        <label for="end-time">End Time</label>
-        <input type="time" id="end-time">
+      <label for="start-time">Start Time</label>
+      <input type="time" id="start-time">
 
-        <button id="save-event">
-            Save Event
-        </button>
+      <label for="end-time">End Time</label>
+      <input type="time" id="end-time">
 
-        <hr>
+      <div id="description-field" style="display:none;">
+        <label for="event-description">Description</label>
+        <textarea id="event-description"
+                  placeholder="Enter event details"></textarea>
+      </div>
 
-        <div id="event-list">
-            <h3>Events for Selected Day</h3>
-        </div>
-
+      <button id="save-event" type="button">
+        Save Event
+      </button>
+      <hr>
+      <div id="event-list">
+        <h3>Events for Selected Day</h3>
+      </div>
     </div>
-
-</aside>
-
+  </aside>
 </div>
 
 <script>
@@ -158,6 +174,9 @@ rel="stylesheet">
 <script src="calendar-today.js"></script>
 
 <script src="auth.js"></script>
+<script src="schedule.js?v=1"></script>
+<script src="calendar-classes.js?v=1"></script>
 <script src="logout.js?v=1"></script>
+<script src="mobile-shell.js?v=1"></script>
 </body>
 </html>
