@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>360° Virtual Tour · GTG Fitness</title>
+<meta name="description" content="Take a 360° virtual tour inside GTG Fitness." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="home.css" />
+
+<style>
+  /* only for this page: centers the viewer and keeps it responsive (900x450 = 2:1) */
+  .tour { max-width: 1220px; margin: 0 auto; padding: 32px 24px 56px; text-align: center; }
+  .tour h1 { margin: 0 0 8px; }
+  .tour__sub { margin: 0 0 24px; }
+  .tour__frame { position: relative; width: 100%; aspect-ratio: 2 / 1; min-height: 280px; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); background: #000; }
+  .tour__frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .tour__frame iframe[hidden] { display: none; }
+
+  /* arrows (below the viewer so they don't cover Momento360's own buttons) */
+  .tour__nav { margin-top: 20px; display: flex; gap: 20px; justify-content: center; align-items: center; }
+  .tour__arrow { width: 48px; height: 48px; border-radius: 50%; border: 0; background: #15304b; color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+  .tour__arrow:hover { opacity: 0.85; }
+  .tour__count { min-width: 90px; font-weight: 600; }
+
+  .tour__actions { margin-top: 24px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .tour__actions .btn { padding: 12px 24px; border-radius: 999px; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header class="site-nav">
+  <a href="index.html" class="site-nav__logo">GTG FITNESS</a>
+
+  <nav aria-label="Primary">
+    <ul class="site-nav__links">
+      <li><a class="nav-btn nav-btn--outline" href="membership.html">Membership</a></li>
+      <li><a class="nav-btn nav-btn--solid" href="contact.html">Contact Us</a></li>
+      <li><a class="nav-btn nav-btn--login" href="login.html">Log In</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <section class="tour" aria-labelledby="tour-title">
+    <h1 id="tour-title">360&deg; Virtual Tour</h1>
+    <p class="tour__sub">Drag to look around. Use the arrows below to move through the gym.</p>
+
+    <div class="tour__frame">
+      <!-- to add a view, paste another iframe here and add the word "hidden" to it -->
+      <iframe
+        src="https://momento360.com/e/u/b89883f3946943f3bba1f891c220ac1f?utm_campaign=embed&amp;utm_source=other&amp;utm_medium=embed&amp;heading=0&amp;pitch=0&amp;field-of-view=75&amp;size=medium&amp;display-plan=true"
+        title="GTG Fitness 360° virtual tour, view 1"
+        allowfullscreen="true"
+        loading="lazy"></iframe>
+      <iframe
+        src="https://momento360.com/e/u/3e8ef96c5f204191b1fba8f7804ff43d?utm_campaign=embed&amp;utm_source=other&amp;utm_medium=embed&amp;heading=0&amp;pitch=0&amp;field-of-view=75&amp;size=medium&amp;display-plan=true"
+        title="GTG Fitness 360° virtual tour, view 2"
+        allowfullscreen="true"
+        loading="lazy" hidden></iframe>
+      <iframe
+        src="https://momento360.com/e/u/0b44b9fc554b4ec6b101a510ef701d08?utm_campaign=embed&amp;utm_source=other&amp;utm_medium=embed&amp;heading=0&amp;pitch=0&amp;field-of-view=75&amp;size=medium&amp;display-plan=true"
+        title="GTG Fitness 360° virtual tour, view 3"
+        allowfullscreen="true"
+        loading="lazy" hidden></iframe>
+    </div>
+
+    <div class="tour__nav">
+      <button type="button" class="tour__arrow" id="tour-prev" aria-label="Previous view">&#8249;</button>
+      <span class="tour__count" id="tour-count" aria-live="polite"></span>
+      <button type="button" class="tour__arrow" id="tour-next" aria-label="Next view">&#8250;</button>
+    </div>
+
+    <div class="tour__actions">
+      <a href="index.html" class="btn btn-outline-dark">Back to Home</a>
+      <a href="membership.html" class="btn btn-navy">Membership</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div>
+    <p class="site-footer__logo">GTG FITNESS</p>
+    <p class="site-footer__tagline">Every rep brings you closer to your journey.</p>
+  </div>
+
+  <ul class="site-footer__contact">
+    <li>
+      <a href="https://www.facebook.com/p/GTG-Fitness-61572973704677/" class="social-link" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 22 12Z"/></svg>
+      </a>
+      GTG FITNESS
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m2 6 10 7 10-7"></path></svg>
+      gtgfitness25@gmail.com
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 4 5a2 2 0 0 1 2-2Z"/></svg>
+      09175462414
+    </li>
+  </ul>
+</footer>
+
+<script>
+  // counts however many iframes are inside the viewer
+  const views = document.querySelectorAll('.tour__frame iframe');
+  const count = document.getElementById('tour-count');
+  let current = 0;
+
+  function showView(index) {
+    // wraps around: after the last view comes the first
+    current = (index + views.length) % views.length;
+    views.forEach((view, i) => view.hidden = i !== current);
+    count.textContent = (current + 1) + ' / ' + views.length;
+  }
+
+  document.getElementById('tour-prev').addEventListener('click', () => showView(current - 1));
+  document.getElementById('tour-next').addEventListener('click', () => showView(current + 1));
+  showView(0);
+</script>
+
+</body>
+</html>

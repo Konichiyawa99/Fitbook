@@ -20,7 +20,7 @@
 
   <nav aria-label="Primary">
     <ul class="site-nav__links">
-      <li><a class="nav-btn nav-btn--outline" href="login.html">Login</a></li>
+      <li><a class="nav-btn nav-btn--login" href="login.html">Log In</a></li>
     </ul>
   </nav>
 </header>
@@ -36,7 +36,7 @@
     <figure class="hero">
       <img
         src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1600&q=80"
-        alt="Placeholder photo of a member training inside GTG Fitness — will be replaced with the 360° virtual tour" />
+        alt="A member training inside GTG Fitness — click play to start the 360° virtual tour" />
 
       <span class="hero-badge">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -44,10 +44,10 @@
           <path d="M2 12h20"></path>
           <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"></path>
         </svg>
-        360&deg; Virtual Tour — Coming Soon
+        360&deg; Virtual Tour
       </span>
 
-      <button type="button" class="hero-play" aria-label="Play virtual tour preview (coming soon)">
+      <button type="button" class="hero-play" data-href="hometour.html" aria-label="Play 360° virtual tour">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M8 5v14l11-7L8 5Z"></path>
         </svg>
@@ -56,7 +56,7 @@
       <figcaption class="hero-content">
         <p class="hero-content__eyebrow" id="tour-heading">Step inside</p>
         <h1>See the gym before you set foot in it.</h1>
-        <p>This placeholder image will be replaced with our interactive 360&deg; walkthrough so you can explore every corner of GTG Fitness from home.</p>
+        <p>Press play to explore every corner of GTG Fitness with our interactive 360&deg; walkthrough, right from home.</p>
       </figcaption>
     </figure>
   </section>
@@ -116,6 +116,13 @@
     </li>
   </ul>
 </footer>
+
+<script>
+  // play button opens the 360° tour page
+  document.querySelector('.hero-play').addEventListener('click', function () {
+    window.location.href = this.dataset.href;
+  });
+</script>
 
 </body>
 </html>
