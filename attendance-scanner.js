@@ -35,7 +35,7 @@
 
   var STAFF_ACTORS = ['admin', 'owner'];
   var ROLES = ['member', 'nonmember', 'trainer', 'admin', 'owner'];
-  var JSQR_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';   // only used when the browser has no BarcodeDetector
+  var JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';           // only used when the browser has no BarcodeDetector
   var COOLDOWN_MS = 4000;                            // ignore the same code if it is scanned again right away
 
   /* ---------- styles ---------- */
@@ -163,6 +163,18 @@
     var now = Date.now();
     if (busy || (text === lastText && now - lastAt < COOLDOWN_MS)) return;
     lastText = text; lastAt = now; busy = true;
+    if (window.GTG_ATTENDANCE_QR && window.GTG_ATTENDANCE_QR.isAttendanceCode(text)) {
+      Promise.resolve().then(function () {
+        return window.GTG_ATTENDANCE_QR.scan(text);
+      }).then(function (result) {
+        if (!result.ok) { setMsg(result.reason, 'err'); return; }
+        setMsg('\u2713 ' + result.name + (result.action === 'out' ? ' checked out' : ' checked in') + ' \u00b7 ' + time12(new Date()), 'ok');
+        if (navigator.vibrate) navigator.vibrate(80);
+      }).catch(function () {
+        setMsg('Could not record attendance. Please try again.', 'err');
+      }).then(function () { busy = false; });
+      return;
+    }
     resolve(text).then(function (entry) {
       if (!entry) { setMsg('That QR code is not recognised.', 'err'); return; }
       var r = record(entry);

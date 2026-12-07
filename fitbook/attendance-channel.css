@@ -1,0 +1,145 @@
+/* GTG Fitness - Attendance channel page (load after app.css).
+   Used by attendance.html, trainerattendance.html, adminattendance.html, ownerattendance.html */
+
+.ac-page { max-width: 1100px; }
+.ac-page-title { margin-bottom: 1rem; }
+
+/* ---------- who am I + check in / out ---------- */
+.ac-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 0.75rem 1.25rem; margin-bottom: 1.1rem;
+}
+.ac-bar__who { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+.ac-bar__name { font-weight: 700; font-size: 1.05rem; }
+.ac-bar__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.ac-bar .select-native, .ac-modal .select-native { width: auto; min-width: 9rem; background-color: #fff; }
+.ac-bar .select-native { padding: 0.55rem 2.1rem 0.6rem 1rem; font-size: 0.9rem; background-position: right 0.55rem center; background-size: 15px; }
+.ac-bar .btn { padding: 0.6rem 1.25rem; font-size: 0.92rem; }
+.ac-btn-ghost { background: #fff; color: var(--navy-deep, #17324c); box-shadow: inset 0 0 0 1.5px var(--navy-deep, #17324c); }
+.ac-btn-ghost:hover { background: #eef3f9; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
+
+.ac-live {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.65rem;
+  border-radius: 999px; background: #dff5e1; color: #1f7a2e; font-size: 0.78rem; font-weight: 700;
+}
+.ac-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* ---------- log card ---------- */
+.ac-card { padding: 1.25rem 1.5rem 1.5rem; }
+.ac-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 0.75rem 1rem; padding-bottom: 0.9rem; margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border-soft, #e2e2e0);
+}
+.ac-title { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.ac-filters { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.ac-filters .select-native {
+  width: auto; min-width: 9.5rem; padding: 0.55rem 2.2rem 0.6rem 1rem; font-size: 0.9rem;
+  background-color: #fff; background-position: right 0.6rem center; background-size: 15px;
+}
+
+.ac-scroll { overflow-x: auto; border-radius: 12px; }
+.ac-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.92rem; }
+.ac-table thead th {
+  background: var(--navy-accent-hover, #2b6296); color: #fff; font-weight: 700;
+  padding: 0.8rem; text-align: center; white-space: nowrap;
+}
+.ac-table thead th:first-child { border-top-left-radius: 12px; }
+.ac-table thead th:last-child { border-top-right-radius: 12px; }
+.ac-table tbody td {
+  padding: 0.8rem; text-align: center; font-weight: 600;
+  border-bottom: 1px solid var(--border-soft, #e2e2e0);
+}
+.ac-table tbody tr:nth-child(even) { background: #f5f8fc; }
+.ac-table tbody tr:last-child td { border-bottom: none; }
+.ac-table tbody td:last-child { white-space: nowrap; }
+.ac-empty { padding: 1.25rem; text-align: center; color: var(--text-muted, #6f6f6f); font-weight: 600; margin: 0; }
+
+/* status pills: green "In gym", grey "Left" */
+.ac-pill {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.22rem 0.7rem;
+  border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+}
+.ac-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ac-pill--in { background: #dff5e1; color: #1f7a2e; }
+.ac-pill--left { background: #ececea; color: #5f5f5f; }
+.ac-link {
+  margin-left: 0.5rem; padding: 0.15rem 0.1rem; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--navy-accent, #1f4e79); text-decoration: underline;
+}
+.ac-link:hover { color: var(--navy-accent-hover, #2b6296); }
+
+/* role chips (top strip) */
+.ac-role {
+  display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+  background: #eef0f3; color: #33414f;
+}
+.ac-role--trainer { background: #fdf0d5; color: #8a5a00; }
+.ac-role--admin { background: #e7e1f7; color: #4b3a8f; }
+.ac-role--owner { background: #fbe0e0; color: #9b2c2c; }
+
+/* ---------- log visitor dialog ---------- */
+.ac-modal {
+  border: 0; border-radius: 14px; padding: 0; width: min(420px, calc(100vw - 2rem));
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); font-family: inherit;
+}
+.ac-modal::backdrop { background: rgba(10, 20, 32, 0.5); }
+.ac-form { padding: 1.4rem 1.5rem 1.5rem; display: grid; gap: 0.9rem; }
+.ac-form__title { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.ac-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.ac-field { display: grid; gap: 0.3rem; font-size: 0.85rem; font-weight: 700; }
+.ac-input {
+  width: 100%; padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid var(--border-soft, #e2e2e0);
+  background: #fff; font: inherit; font-weight: 600; font-size: 0.92rem; color: var(--text-dark, #1a1a1a);
+}
+.ac-input:focus-visible, .ac-modal .select-native:focus-visible { outline: 2px solid var(--navy-accent-hover, #2b6296); outline-offset: 1px; }
+.ac-modal .select-native { width: 100%; padding: 0.65rem 2.2rem 0.65rem 0.85rem; }
+.ac-form__err { margin: 0; color: #b42318; font-size: 0.85rem; font-weight: 600; }
+.ac-form__actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.2rem; }
+.ac-form__actions .btn { padding: 0.6rem 1.25rem; font-size: 0.92rem; }
+
+@media (max-width: 640px) {
+  .ac-card { padding: 1rem; }
+  .ac-bar__actions, .ac-filters { width: 100%; }
+  .ac-filters .select-native { flex: 1 1 8rem; }
+  .ac-form__row { grid-template-columns: 1fr; }
+}
+
+/* log table on the left, Attendance QR on the right */
+.ac-layout { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.25rem; align-items: start; }
+.ac-layout > .qr-card { position: sticky; top: 1rem; }
+/* beside the QR card the table is narrower: let it fit instead of scrolling sideways */
+.ac-layout .ac-table { min-width: 0; font-size: 0.86rem; }
+.ac-layout .ac-table thead th, .ac-layout .ac-table tbody td { padding: 0.7rem 0.4rem; }
+.ac-layout .ac-card { padding: 1.1rem 1rem 1.25rem; }
+@media (max-width: 900px) {
+  .ac-layout .ac-table { min-width: 560px; }
+  .ac-layout { grid-template-columns: 1fr; }
+  .ac-layout > .qr-card { position: static; }
+}
+
+/* ---------- Attendance QR card (right of the log table, members only) ---------- */
+.qr-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.qr-card .card-heading { align-self: stretch; text-align: left; }
+.qr-card__hint { margin: 0 0 1rem; font-size: 0.86rem; line-height: 1.45; color: var(--text-muted, #6f6f6f); max-width: 26rem; }
+
+.qr-box {
+  display: flex; align-items: center; justify-content: center;
+  width: min(100%, 13.5rem); aspect-ratio: 1 / 1;
+  margin: 0 auto 0.9rem;
+  border: 2px dashed #c9c9c5; border-radius: 14px; background: #f7f7f5;
+  box-sizing: border-box; overflow: hidden;
+}
+.qr-box.is-ready { border: 1px solid #e2e2df; background: #fff; padding: 10px; }
+.qr-box.is-expired .qr-box__img { opacity: 0.12; filter: grayscale(1); }
+.qr-box__placeholder { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #8b8b87; font-size: 0.85rem; font-weight: 600; }
+.qr-box__placeholder svg { width: 54px; height: 54px; }
+.qr-box__img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.qr-box__img[hidden], .qr-box__placeholder[hidden] { display: none; }
+
+.qr-card__code { margin: 0 0 0.2rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; color: #163050; }
+.qr-card__timer { margin: 0 0 0.9rem; font-size: 0.82rem; color: #6b6b6b; }
+.qr-card__timer.is-expired { color: #b3261e; font-weight: 600; }
+.qr-card__code[hidden], .qr-card__timer[hidden] { display: none; }
+.qr-card__btn { margin-top: auto; min-width: 10rem; }
