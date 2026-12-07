@@ -697,10 +697,27 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
 
+  /* keep the logo on the left and the Login / nav buttons on the right, even on small screens */
   .site-nav {
-    justify-content: center;
-    text-align: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
   }
+
+  .site-nav nav {
+    margin-left: auto;
+  }
+
+  .site-nav__links {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .site-nav { gap: 0.5rem; }
+  .site-nav__logo { font-size: 1.4rem; }
+  .site-nav__links { gap: 0.4rem; }
+  .site-nav .nav-btn { padding: 0.45rem 0.8rem; font-size: 0.85rem; white-space: nowrap; }
 }
 
 

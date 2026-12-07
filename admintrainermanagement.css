@@ -106,30 +106,23 @@
 .tm-card__toggle:focus-visible { outline: 3px solid #7aa7d6; outline-offset: 2px; }
 .tm-card__toggle svg { width: 26px; height: 26px; transition: transform .2s ease; }
 
-/* ---------- "+" panel: same size as a trainer panel, no dashed border ---------- */
+/* ---------- "+" panel: same as the Class "+" card (full card size, same height as the cards beside it, plus only) ---------- */
 .trainers-grid .trainer-card.tm-add-card {
   align-items: center;
+  justify-content: center;
+  align-self: stretch;         /* same height as the trainer cards in its row */
+  min-height: 216px;           /* same fixed minimum on the Class and Trainer pages, even alone on a row */
+  padding: 0;
   border: 0;
   outline: none;
-  justify-content: center;
-  min-height: 269px;
   color: var(--tm-navy);
   text-decoration: none;
   cursor: pointer;
   transition: background .15s ease;
 }
-.tm-add-card__plus { font-size: 80px; font-weight: 300; line-height: 1; }
+.tm-add-card__plus { font-size: 60px; font-weight: 300; line-height: 1; color: var(--tm-navy); display: block; }
 .tm-add-card:hover { background: #f1f4f8; }
-.trainers-grid .trainer-card.tm-add-card,
-.trainers-grid .trainer-card.tm-add-card:hover,
-.trainers-grid .trainer-card.tm-add-card:focus,
-.trainers-grid .trainer-card.tm-add-card:focus-visible,
-.trainers-grid .trainer-card.tm-add-card:active {
-  border: 0;
-  outline: none;
-}
 .tm-add-card:focus-visible { box-shadow: 0 0 0 3px rgba(122, 167, 214, .55); }
-
 /* ---------- extended panel: details ---------- */
 .tm-panel { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 

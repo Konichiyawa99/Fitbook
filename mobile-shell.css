@@ -1,5 +1,5 @@
 /* =========================================================
-   mobile-shell.css - phone layout (<= 720px). Loaded LAST on every page so it wins
+   mobile-shell.css - drawer layout for phones, tablets and narrow browser windows (<= 700px). Loaded LAST on every page so it wins
    over the older tablet/phone rules in app.css and the role stylesheets.
 
      - no black bar across the page: the menu is a drawer that slides in from the left
@@ -10,7 +10,7 @@
 /* hidden on desktop and tablet */
 .topbar-btn, .drawer-backdrop, .drawer-head, .drawer-foot, .drawer-close { display: none; }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   html.drawer-open, html.drawer-open body { overflow: hidden; }
   body { overflow-x: hidden; }
 
@@ -18,8 +18,14 @@
   body .app-shell,
   body .app-shell.app-shell--with-aside {
     display: block;
+    height: auto;
     min-height: 100vh;
   }
+
+  /* some role stylesheets lock the page to one screen height from 981px up; in drawer mode the page scrolls normally */
+  html, body { height: auto; }
+  html:not(.drawer-open), html:not(.drawer-open) body { overflow-y: auto; }
+  body .app-shell .app-main { display: block; overflow: visible; }
 
   body .app-shell .app-topbar {
     position: sticky;
@@ -51,6 +57,11 @@
   body .app-shell .app-main {
     width: auto;
     padding: 14px 14px 24px;
+  }
+  /* a little more breathing room once the window is wider than a phone */
+  @media (min-width: 721px) {
+    body .app-shell .app-main { padding: 20px 28px 32px; }
+    body .app-shell .app-aside--schedule { padding: 20px 28px 32px; }
   }
 
   /* ---- left drawer: the black menu ---- */
@@ -195,4 +206,11 @@
   body .app-shell .app-sidebar,
   body .app-shell .app-aside,
   body .app-shell .drawer-backdrop { transition: none !important; }
+}
+
+/* narrowed desktop window: keep the side menu, move the profile panel below the content */
+@media (min-width: 701px) and (max-width: 1100px) {
+  body .app-shell.app-shell--with-aside { grid-template-columns: var(--sidebar-width, 190px) minmax(0, 1fr); grid-template-areas: "topbar topbar" "sidebar main" "sidebar aside"; height: auto; min-height: 100vh; }
+  body .app-shell.app-shell--with-aside .app-aside { grid-area: aside; width: auto; }
+  html, body { height: auto; overflow-y: auto; }
 }

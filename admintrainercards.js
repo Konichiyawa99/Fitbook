@@ -139,12 +139,14 @@
     emptyMsg.hidden = shown !== 0 || state.filter === 'all categories';
   }
 
-  // Dashed "+" panel, same size as a trainer panel; opens the add-trainer page
+  // "+" panel: just a plus centred on a white card (no label, no inner box)
   function buildAddCard() {
     return h('a', {
       class: 'trainer-card tm-card tm-add-card', href: 'admintrainerprofile.html?new=1',
       'aria-label': 'Add a new trainer'
-    }, [h('span', { class: 'tm-add-card__plus', text: '+', 'aria-hidden': 'true' })]);
+    }, [
+      h('span', { class: 'tm-add-card__plus', 'aria-hidden': 'true', text: '+' })
+    ]);
   }
 
   function chevron() {

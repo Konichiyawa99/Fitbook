@@ -1,8 +1,4 @@
-/* =========================================================
-   profile-view.js — member profile editing.
-   Loads account name and email from Supabase; other editable fields and the
-   profile photo remain local to this browser.
-   ========================================================= */
+/* Member profile editor backed by Supabase. */
 (function () {
   'use strict';
 
@@ -350,6 +346,20 @@
         data[key] = val;
       }
 
+      if (type !== 'name' && type !== 'email' && type !== 'password') {
+        var patch = memberPatch(key, data[key]);
+        if (patch) {
+          saveBtn.disabled = true;
+          try { await memberUpdate(patch); }
+          catch (error) {
+            console.error('Could not save member profile details:', error);
+            saveBtn.disabled = false;
+            return fail(error.message || 'Could not save this profile detail.', inputs[0]);
+          }
+          saveBtn.disabled = false;
+        }
+      }
+
       save(store, data);
       render(row, data);
       closeEditor(row);
@@ -375,6 +385,55 @@
   function syncHeaderName(first, last) {
     var n = document.querySelector('.settings-panel__profile-name');
     if (n && /-account$/.test(currentAccountStore || '')) n.textContent = last ? last + ', ' + first : first;
+  }
+
+  function memberUpdate(values) {
+    return profileClient.from('tbl_member').update(values)
+      .eq('userid', currentProfile.account.userid).select('memberid').maybeSingle()
+      .then(function (result) {
+        if (result.error) throw result.error;
+        if (!result.data) throw new Error('Your member profile was not updated.');
+        if (!currentProfile.member) currentProfile.member = {};
+        Object.assign(currentProfile.member, values);
+      });
+  }
+
+  function profileValueForRow(row, member) {
+    var key = row.dataset.key;
+    if (!member) return;
+    if (key === 'phone') return member.phonenumber || '';
+    if (key === 'age') return member.age == null ? '' : String(member.age);
+    if (key === 'gender') return member.sex || '';
+    if (key === 'address') return member.address || '';
+    if (key === 'birthdate') return member.birthdate || '';
+    if (key === 'height') return member.height_feet == null ? '' : member.height_feet + "'" + (member.height_inches || 0) + '"';
+    if (key === 'weight') return member.weight_kg == null ? '' : member.weight_kg + ' kg';
+  }
+
+  function memberPatch(key, value) {
+    if (key === 'phone') return { phonenumber: value || null };
+    if (key === 'age') return { age: value ? Number(value) : null };
+    if (key === 'gender') return { sex: value || null };
+    if (key === 'address') return { address: value || null };
+    if (key === 'birthdate') return { birthdate: value || null };
+    if (key === 'height') {
+      var cm = String(value).match(/^(\d+(?:\.\d+)?)\s*cm$/i);
+      if (cm) {
+        var totalInches = Number(cm[1]) / 2.54;
+        var feet = Math.floor(totalInches / 12);
+        var inches = Math.round(totalInches - feet * 12);
+        if (inches === 12) { feet += 1; inches = 0; }
+        return { height_feet: feet, height_inches: inches };
+      }
+      var feetMatch = String(value).match(/^(\d+)'(\d+)"$/);
+      return feetMatch ? { height_feet: Number(feetMatch[1]), height_inches: Number(feetMatch[2]) } : {};
+    }
+    if (key === 'weight') {
+      var kg = parseFloat(value);
+      if (/\blb\b/i.test(String(value))) kg = kg / 2.20462;
+      return { weight_kg: isFinite(kg) ? kg : null };
+    }
+    return null;
   }
 
   async function loadMemberProfile() {
@@ -407,7 +466,7 @@
     }
 
     var memberResult = await profileClient.from('tbl_member')
-      .select('memberid,firstname,lastname')
+      .select('memberid,firstname,lastname,age,sex,address,phonenumber,height_feet,height_inches,weight_kg,birthdate,profile_image_url')
       .eq('userid', accountResult.data.userid)
       .maybeSingle();
     if (memberResult.error) throw memberResult.error;
@@ -419,7 +478,8 @@
     currentProfile = {
       account: accountResult.data,
       member: memberResult.data,
-      email: email
+      email: email,
+      userId: user.id
     };
 
     document.querySelectorAll('.info-list[data-store]').forEach(function (list) {
@@ -430,6 +490,11 @@
         data.email = currentProfile.email;
         currentAccountStore = store;
         syncHeaderName(first, last);
+      } else if (store === 'member-personal' && memberResult.data) {
+        list.querySelectorAll('.info-row').forEach(function (row) {
+          var value = profileValueForRow(row, memberResult.data);
+          if (value !== undefined) data[row.dataset.key] = value;
+        });
       }
       list.querySelectorAll('.info-row').forEach(function (row) {
         var editButton = row.querySelector('.info-row__edit');
@@ -441,10 +506,17 @@
         });
       });
     });
+    var savedPhoto = memberResult.data && memberResult.data.profile_image_url;
+    if (savedPhoto) {
+      var profilePhoto = document.getElementById('avatar-preview');
+      var menuPhoto = document.querySelector('.settings-panel__profile img');
+      if (profilePhoto) profilePhoto.src = savedPhoto;
+      if (menuPhoto) menuPhoto.src = savedPhoto;
+    }
   }
 
   document.querySelectorAll('.info-row__edit').forEach(function (button) { button.disabled = true; });
-  loadMemberProfile().catch(function (error) {
+  var profileReady = loadMemberProfile().catch(function (error) {
     console.error('Could not load the member profile:', error);
     showToast(error.message || 'Could not load your profile.', true);
   });
@@ -488,20 +560,59 @@
       return;
     }
     var reader = new FileReader();
+    var previousPhoto = currentProfile && currentProfile.member && currentProfile.member.profile_image_url;
     reader.onload = function (ev) {
       preview.src = ev.target.result;
       setHint('', false);
-      showToast('Profile photo updated.');
+      persistPhoto(file).catch(function (error) {
+        console.error('Could not save profile photo:', error);
+        preview.src = previousPhoto || placeholder;
+        setHint(error.message || 'Could not save your profile photo.', true);
+        showToast('Could not save profile photo.', true);
+      });
     };
     reader.readAsDataURL(file);
   });
 
   if (removeBtn) {
     removeBtn.addEventListener('click', function () {
-      preview.src = placeholder;
-      upload.value = '';
-      setHint('', false);
-      showToast('Profile photo removed.');
+      removeBtn.disabled = true;
+      removePhoto().then(function () {
+        preview.src = placeholder;
+        upload.value = '';
+        setHint('', false);
+        showToast('Profile photo removed.');
+      }).catch(function (error) {
+        console.error('Could not remove profile photo:', error);
+        setHint(error.message || 'Could not remove your profile photo.', true);
+        showToast('Could not remove profile photo.', true);
+      }).finally(function () { removeBtn.disabled = false; });
     });
+  }
+
+  function persistPhoto(file) {
+    return profileReady.then(async function () {
+      if (!profileClient || !currentProfile || !currentProfile.userId) throw new Error('Your account is still loading. Try again.');
+      var ext = file.type === 'image/png' ? 'png' : 'jpg';
+      var path = currentProfile.userId + '/profile.' + ext;
+      var result = await profileClient.storage.from('profile-images').upload(path, file, {
+        upsert: true, contentType: file.type, cacheControl: '3600'
+      });
+      if (result.error) throw result.error;
+      var publicResult = profileClient.storage.from('profile-images').getPublicUrl(path);
+      var url = publicResult.data.publicUrl + '?v=' + Date.now();
+      await memberUpdate({ profile_image_url: url });
+      var header = document.querySelector('.settings-panel__profile img');
+      if (header) header.src = url;
+      showToast('Profile photo saved.');
+    });
+  }
+
+  async function removePhoto() {
+    await profileReady;
+    if (!profileClient || !currentProfile) throw new Error('Your account is still loading. Try again.');
+    await memberUpdate({ profile_image_url: null });
+    var header = document.querySelector('.settings-panel__profile img');
+    if (header) header.src = placeholder;
   }
 })();

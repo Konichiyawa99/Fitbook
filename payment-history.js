@@ -163,6 +163,9 @@
   }
 
   var openIds = {};   // which payments have their Details open (kept when the list refreshes)
+  // Opened from the calendar's Booked! button (payments.html?pay=ID): open that payment's details
+  var focusId = (function () { try { return new URLSearchParams(location.search).get('pay'); } catch (e) { return null; } })();
+  if (focusId) openIds[focusId] = true;
 
   // "Payment Status" card: every payment that is not verified yet (pending or rejected),
   // newest first. Verified ones move to Payment History.
@@ -181,7 +184,8 @@
     var S = window.GTG_PAYMENT_STATUS;
 
     waiting.forEach(function (p) {
-      var box = el('div', 'status-item');
+      var box = el('div', 'status-item' + (p.id === focusId ? ' is-focused' : ''));
+      box.setAttribute('data-pay', p.id);
 
       // Class name, date and time, status
       var head = el('div', 'status-summary');
@@ -289,5 +293,16 @@
   });
 
   fillSelect();
+  // a verified payment lives in Payment History under its class: pick that class
+  if (focusId) {
+    var fp = P.get(focusId);
+    if (fp && fp.status === 'verified') {
+      for (var i = 0; i < select.options.length; i++) if (select.options[i].value === fp.className) select.value = fp.className;
+    }
+  }
   render();
+  if (focusId) {
+    var target = document.querySelector('[data-pay="' + focusId + '"]') || list;
+    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+  }
 })();
