@@ -215,7 +215,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var media = mk('div', 'gym-card__media');
       fillMedia(media, item);
       card.appendChild(media);
-      var btn = mk('button', 'gym-card__btn', 'Workout');
+      var btn = mk('button', 'btn btn-navy', 'Workout');
       btn.type = 'button';
       btn.setAttribute('data-gym-id', item.id);
       btn.setAttribute('aria-label', 'Workout with ' + (item.name || 'this equipment'));
