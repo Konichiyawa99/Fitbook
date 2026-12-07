@@ -1,0 +1,73 @@
+/* GTG Fitness - Admin / Owner Dashboard. Load AFTER app.css.
+   (This file used to be a copy of adminclassmembers.css, so none of the dashboard cards were styled.) */
+
+.app-main .page-title { color: var(--navy-deep, #17324c); }
+
+/* ---------- Attendees Today / Total Revenue Today ---------- */
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 1.25rem 0;
+}
+.stat-card {
+  flex: 1 1 220px;
+  max-width: 320px;
+  padding: 1rem 1.5rem;
+  background: var(--card-white, #fff);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  text-align: center;
+}
+.stat-card__label {
+  margin: 0 0 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--navy-deep, #17324c);
+}
+.stat-card__value {
+  margin: 0;
+  font-family: var(--font-display, 'Anton', sans-serif);
+  font-size: 2.4rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--navy-deep, #17324c);
+}
+.stat-card__value .currency { font-family: var(--font-body, 'Inter', sans-serif); font-weight: 700; }
+
+/* ---------- On-going Class | Attendees for this class ---------- */
+.split-card {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--card-white, #fff);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+.split-card__section { position: relative; text-align: center; }
+.split-card__section h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--navy-deep, #17324c);
+}
+.split-card__divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border-soft, #e2e2e0);
+}
+.split-card__stat {
+  margin: 0;
+  font-family: var(--font-display, 'Anton', sans-serif);
+  font-size: 2.4rem;
+  line-height: 1;
+  color: var(--navy-deep, #17324c);
+}
+
+@media (max-width: 700px) {
+  .split-card { grid-template-columns: 1fr; }
+  .split-card__divider { width: 100%; height: 1px; align-self: auto; }
+  .stat-card { max-width: none; }
+}

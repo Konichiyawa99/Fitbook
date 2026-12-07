@@ -1,0 +1,50 @@
+/* calendar-classes.css - class cards in the calendar's side panel (all roles) */
+.day-classes { display: flex; flex-direction: column; gap: 12px; }
+.day-classes__empty { margin: 0; color: #5b6472; font-size: 0.92rem; }
+
+.cls-card {
+  background: #e8effc;
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cls-card__title { margin: 0 0 4px; font-size: 0.98rem; font-weight: 700; color: #111; }
+.cls-card__meta { margin: 0; font-size: 0.78rem; color: #1f2937; }
+.cls-card__slots { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
+.cls-card__bar { flex: 1; height: 4px; border-radius: 4px; background: #c9d6ef; overflow: hidden; }
+.cls-card__bar-fill { display: block; height: 100%; background: #2f74c0; border-radius: 4px; }
+
+.cls-card__book,
+.cls-card__status {
+  align-self: flex-start;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 12px;
+  font: 700 0.78rem/1.4 var(--font-body, Inter, sans-serif);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cls-card__book { background: #3962a7; }
+.cls-card__book:hover { background: #2d5190; }
+.cls-card__book:disabled { background: #9aa6bd; cursor: not-allowed; }
+
+/* the status button: what the payment is now */
+.cls-card__status--pending  { background: #d98a00; }
+.cls-card__status--verified { background: #2e7d32; }
+.cls-card__status--rejected { background: #c62828; }
+.cls-card__status:hover { filter: brightness(1.08); }
+.cls-card__tag { align-self: flex-start; font-size: 0.74rem; font-weight: 700; color: #b3261e; }
+
+/* blue dot on the days the member booked */
+.big-calendar__cell { position: relative; }
+.big-calendar__cell.has-booking::before {
+  content: '';
+  position: absolute;
+  top: 6px; left: 6px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #3962a7;
+}
