@@ -41,4 +41,6 @@ Use `Admin` instead of `Owner` if appropriate. The class editor requires one of 
 
 ## Current integration scope
 
+The member profile editor saves personal details to the signed-in member row. The repeatable member-dashboard migration adds the birthdate field and configures the public `profile-images` storage bucket with upload access limited to each member's own folder. Run this migration before using profile photo uploads.
+
 Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. Registration first and last names populate the member profile and dashboard; the repeatable dashboard migration also fills missing names on existing member rows. The member dashboard reads the signed-in member profile, schedules, attendance, payments, and announcements from Supabase. Member feedback is saved to `tbl_feedback` and shown on the owner and admin feedback summaries. Admin announcements are saved in Supabase; the class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields. Other site workflows have not been migrated from their existing browser storage yet. Empty database records now display empty states rather than demo data.
