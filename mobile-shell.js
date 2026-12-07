@@ -1,5 +1,5 @@
 /* =========================================================
-   mobile-shell.js - normal phone behaviour for every page (screens up to 720px wide).
+   mobile-shell.js - normal phone behaviour for every page (screens and browser windows up to 1100px wide).
 
      swipe RIGHT  -> opens the black menu (left drawer)
      swipe LEFT   -> opens the white profile panel (right drawer)
@@ -20,7 +20,7 @@
   var aside   = shell.querySelector('.app-aside:not(.app-aside--schedule)');
   if (!topbar || !sidebar) return;
 
-  var mq = window.matchMedia('(max-width: 720px)');
+  var mq = window.matchMedia('(max-width: 1100px)');
   var root = document.documentElement;
 
   function el(tag, cls, html) {
