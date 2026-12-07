@@ -118,18 +118,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
   /* =========================================================
      Gym equipment (left side): name, status, photo, WORKOUT.
-     Same list the owner manages on "Equipment Management"
-     (localStorage key gtg_equipment), so edits show up here.
+     Read from Supabase table tbl_equipment, the same rows the
+     owner manages on "Equipment Management".
      ========================================================= */
-  var GYM_KEY = 'gtg_equipment';
-  var GYM_STARTER = [   // shown until the owner opens Equipment Management for the first time
-    { id: 's1', name: 'Treadmill',         category: 'Cardio',                qty: 4,  condition: 'good',   image: '', description: 'Walking, jogging and running. Adjustable speed and incline for warm-ups and cardio.' },
-    { id: 's2', name: 'Dumbbell set',      category: 'Free weights',          qty: 12, condition: 'good',   image: '', description: 'Free-weight strength work: curls, presses, rows and lunges for all levels.' },
-    { id: 's3', name: 'Punching bag',      category: 'Boxing & martial arts', qty: 6,  condition: 'repair', image: '', description: 'Heavy bag for boxing and Muay Thai drills: punches, kicks and conditioning rounds.' },
-    { id: 's4', name: 'Boxing gloves',     category: 'Boxing & martial arts', qty: 20, condition: 'good',   image: '', description: 'Protective gloves for bag work, pad work and sparring. Rentable for classes.' },
-    { id: 's5', name: 'Yoga mat',          category: 'Yoga & studio',         qty: 15, condition: 'good',   image: '', description: 'Non-slip mat for yoga, stretching and floor exercises.' },
-    { id: 's6', name: 'Leg press machine', category: 'Strength',              qty: 1,  condition: 'out',    image: '', description: 'Seated machine for lower-body strength: quads, glutes and hamstrings.' }
-  ];
   var STATUS = {
     good:   { label: 'Available',      cls: 'good' },
     repair: { label: 'Needs repair',   cls: 'repair' },
@@ -148,15 +139,25 @@ document.addEventListener('DOMContentLoaded', function () {
   var dialog = document.getElementById('gym-dialog');
   var gymItems = [];
 
+  var COLUMNS = 'equipmentid,equipmentname,status,category,quantity,description,image_url';
+
   function loadGym() {
-    try {
-      var raw = localStorage.getItem(GYM_KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) { /* fall back to the starter list */ }
-    return GYM_STARTER;
+    return window.GTG_SUPABASE_READY.then(function (client) {
+      return client.from('tbl_equipment').select(COLUMNS).order('equipmentname');
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return (res.data || []).map(function (r) {
+        return {
+          id: r.equipmentid,
+          name: r.equipmentname || '',
+          category: r.category || 'Other',
+          qty: r.quantity,
+          condition: r.status,
+          image: r.image_url || '',
+          description: r.description || ''
+        };
+      });
+    });
   }
   function statusOf(item) { return STATUS[item.condition] || STATUS.good; }
   function mk(tag, cls, text) {
@@ -242,9 +243,18 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function initGym() {
-    gymItems = loadGym();
-    renderGymFilters();
-    renderGym();
+    gymEmpty.textContent = 'Loading equipment\u2026';
+    gymEmpty.hidden = false;
+    loadGym().then(function (list) {
+      gymItems = list;
+      gymEmpty.textContent = 'No equipment in this category yet.';
+      renderGymFilters();
+      renderGym();
+    }).catch(function (err) {
+      console.error('Could not load equipment:', err);
+      gymEmpty.textContent = 'Equipment could not be loaded right now. Please try again later.';
+      gymEmpty.hidden = false;
+    });
 
     gymFilters.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-cat]');
@@ -257,20 +267,12 @@ document.addEventListener('DOMContentLoaded', function () {
     gymGrid.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-gym-id]');
       if (!b || b.disabled) return;
-      var item = gymItems.filter(function (i) { return i.id === b.getAttribute('data-gym-id'); })[0];
+      var item = gymItems.filter(function (i) { return String(i.id) === b.getAttribute('data-gym-id'); })[0];
       if (item) openWorkout(item);
     });
 
     document.getElementById('gym-dialog-close').addEventListener('click', function () { dialog.close(); });
     dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });   // click on the dark backdrop
-
-    // the owner edits equipment in another tab: refresh the cards
-    window.addEventListener('storage', function (e) {
-      if (e.key !== GYM_KEY) return;
-      gymItems = loadGym();
-      renderGymFilters();
-      renderGym();
-    });
   }
 
   renderSale();

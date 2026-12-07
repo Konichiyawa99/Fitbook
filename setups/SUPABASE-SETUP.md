@@ -8,6 +8,8 @@ In Supabase, open **SQL Editor**, create a query, paste in `supabase-schema.sql`
 
 Then run `supabase-member-dashboard.sql`. This second script is repeatable and preserves existing records. If you already ran the base schema, run only the dashboard migration—do not rerun the destructive base script.
 
+Run `supabase-equipment-migration.sql` to add category, price and photo fields to `tbl_equipment` and create the `equipment-images` storage bucket. It is repeatable and preserves existing equipment.
+
 Run `supabase-feedback-migration.sql` as well to add rating, target, and review-status fields to `tbl_feedback`. It is repeatable and preserves existing feedback.
 
 ## 2. Configure the website
@@ -43,4 +45,4 @@ Use `Admin` instead of `Owner` if appropriate. The class editor requires one of 
 
 The member profile editor saves personal details to the signed-in member row. The repeatable member-dashboard migration adds the birthdate field and configures the public `profile-images` storage bucket with upload access limited to each member's own folder. Run this migration before using profile photo uploads.
 
-Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. Registration first and last names populate the member profile and dashboard; the repeatable dashboard migration also fills missing names on existing member rows. The member dashboard reads the signed-in member profile, schedules, attendance, payments, and announcements from Supabase. Member feedback is saved to `tbl_feedback` and shown on the owner and admin feedback summaries. Admin announcements are saved in Supabase; the class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields. Other site workflows have not been migrated from their existing browser storage yet. Empty database records now display empty states rather than demo data.
+Supabase Auth is used for sign-up, sign-in, role checks, and sign-out. Registration first and last names populate the member profile and dashboard; the repeatable dashboard migration also fills missing names on existing member rows. The member dashboard reads the signed-in member profile, schedules, attendance, payments, and announcements from Supabase. Member feedback is saved to `tbl_feedback` and shown on the owner and admin feedback summaries. Admin announcements are saved in Supabase; the class editor and member-facing class list use `tbl_ClassCategory` and its added catalog fields. The Equipment pages (owner management and the member Equipment list) read and write `tbl_equipment`. Other site workflows have not been migrated from their existing browser storage yet. Empty database records now display empty states rather than demo data.
