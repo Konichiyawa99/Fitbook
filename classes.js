@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     var grid = document.querySelector('.classes-grid--member');
     grid.textContent = '';
     rows.forEach(function (record) {
+      if (record.class_key === 'gym') record.class_name = 'Gym use';
       var card = document.createElement('article');
       card.className = 'class-card';
       var title = document.createElement('h2');

@@ -3239,3 +3239,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .cm__status { margin: 0 0 1rem; color: #4a5568; font-size: 0.9rem; }
 .cm__status:empty { display: none; }
+/* Member class cards: one fixed size at every window width */
+.classes-grid.classes-grid--member { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.7rem; }
+.classes-grid.classes-grid--member .class-card { --cc-btn-w: 10.25rem; flex: 0 0 15.9rem; width: 15.9rem; max-width: 100%; box-sizing: border-box; }
+.classes-grid.classes-grid--member .class-card .class-card__img { width: 9.95rem; height: 9.95rem; max-width: 100%; aspect-ratio: 1; object-fit: cover; margin-left: auto; margin-right: auto; }
+.classes-grid.classes-grid--member .class-card .btn { width: auto; min-width: var(--cc-btn-w); max-width: 100%; align-self: center; }
