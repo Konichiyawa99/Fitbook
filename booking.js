@@ -15,21 +15,31 @@
 
   // ---- enrollments (saved by the Classes page after payment) ----
   var enrollments = [];
-  var activeId = null;
-  try {
-    enrollments = JSON.parse(localStorage.getItem('gtg_enrollments') || '[]');
-    activeId = localStorage.getItem('gtg_active_enrollment');
-  } catch (e) { enrollments = []; }
-
-  function save() {
-    try { localStorage.setItem('gtg_enrollments', JSON.stringify(enrollments)); } catch (e) { /* ignore */ }
+  var Pay = window.GTG_PAYMENTS;
+  var activeId = new URLSearchParams(location.search).get('pay');
+  var lastSnapshot;
+  function iso(month, day) { return year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0'); }
+  async function refresh() {
+    await Pay.refresh(false);
+    var snapshot = JSON.stringify(Pay.list().filter(p => p.enrollment).map(p => [p.status,p.enrollment]));
+    if (snapshot === lastSnapshot) return;
+    lastSnapshot = snapshot;
+    enrollments = Pay.list().filter(p => p.enrollment).map(p => p.enrollment);
+    renderBanner(); renderGrid(); renderAside(false);
+  }
+  async function persist(enr,key,session) {
+    try {
+      await Pay.rpc('save_package_session',{p_id:Number(enr.paymentId),p_day:key,p_session:session});
+      if (session) enr.booked[key] = session;
+      else delete enr.booked[key];
+      return true;
+    } catch (err) { window.alert(err.message || 'Session could not be saved.'); return false; }
   }
   function active() {
-    return enrollments.filter(function (x) { return x.id === activeId; })[0] || enrollments[enrollments.length - 1] || null;
+    return enrollments.filter(function (x) { return x.id === activeId; })[0] || (!activeId && enrollments[0]) || null;
   }
 
   // ---- payment status of the active enrollment (owner verifies it in ownerpayments.html) ----
-  var Pay = window.GTG_PAYMENTS;
   var banner = document.getElementById('pay-banner');
   function payOf(enr) { return (enr && enr.paymentId && Pay) ? Pay.get(enr.paymentId) : null; }
   function payRejected() { var p = payOf(active()); return !!p && p.status === 'rejected'; }
@@ -59,8 +69,11 @@
   function counterText(enr) {
     return enr.total === null ? 'Unlimited sessions' : sessionsLeft(enr) + '/' + enr.total + ' Sessions Left';
   }
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+  }
   function enrLabel(enr) {
-    return enr.className + (enr.variantLabel ? ' \u00B7 ' + enr.variantLabel : '') + ' \u00B7 ' + enr.pkgLabel;
+    return escapeHtml(enr.className + ' · ' + enr.pkgLabel);
   }
   function sessionTypesFor(key) {
     if (key === 'boxing') return ['Group Class', 'Personal Training', 'Buddy Training'];
@@ -79,7 +92,7 @@
     function row(label, value, strong) {
       return '<li' + (strong ? ' class="sched-details__strong"' : '') + '>' +
         '<span class="sched-details__label">' + label + '</span>' +
-        '<span class="sched-details__value">' + value + '</span></li>';
+        '<span class="sched-details__value">' + escapeHtml(value) + '</span></li>';
     }
     return '<ul class="sched-details">' +
       row('Date:', dateText, true) +
@@ -126,7 +139,7 @@
     for (i = 0; i < first; i++) blank();
     for (var day = 1; day <= total; day++) {
       (function (day) {
-        var key = month + '-' + day;
+        var key = iso(month, day);
         var btn = document.createElement('button');
         var date = new Date(year, month, day);
         btn.type = 'button';
@@ -187,7 +200,7 @@
       return;
     }
 
-    var key = selectedDate.month + '-' + selectedDate.day;
+    var key = iso(selectedDate.month, selectedDate.day);
     var existing = booked[key];
     var dateText = MONTHS[selectedDate.month] + ' ' + selectedDate.day + ', ' + year;
 
@@ -214,7 +227,8 @@
     // times the member is already busy with another class on this date
     var busy = [];
     enrollments.forEach(function (x) {
-      var b = x.id !== enr.id && x.booked && x.booked[key];
+      var payment = payOf(x);
+      var b = x.id !== enr.id && payment && payment.status !== 'rejected' && x.booked[key];
       if (b) busy.push(b.time);
     });
 
@@ -229,7 +243,7 @@
     if (!coachList.length) {
       aside.innerHTML =
         '<h2 class="sched-date-title">' + dateText + '</h2>' +
-        '<p class="sched-times-note sched-times-note--center">No ' + enr.className + ' trainers are available on this date. Please choose another date.</p>' +
+        '<p class="sched-times-note sched-times-note--center">No ' + escapeHtml(enr.className) + ' trainers are available on this date. Please choose another date.</p>' +
         '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>';
       return;
     }
@@ -261,7 +275,7 @@
       var list = timesOf(pickedTrainer);
       if (list.indexOf(pickedTime) === -1) pickedTime = '';
       if (!list.length) {
-        timesEl.innerHTML = '<p class="sched-times-note">' + pickedTrainer + ' has no available times on this date.</p>';
+        timesEl.innerHTML = '<p class="sched-times-note">' + escapeHtml(pickedTrainer) + ' has no available times on this date.</p>';
         return;
       }
       timesEl.innerHTML = '<div class="sched-times">' +
@@ -283,7 +297,7 @@
       renderTimes();
     });
 
-    document.getElementById('sched-apply').addEventListener('click', function () {
+    document.getElementById('sched-apply').addEventListener('click', async function () {
       var typeEl = document.getElementById('sched-type');
       var type = fixedType || (typeEl ? typeEl.value : '');
       var level = document.getElementById('sched-level').value;
@@ -292,8 +306,10 @@
         return;
       }
       if (!existing && sessionsLeft(enr) <= 0) return;   // no sessions left
-      enr.booked[key] = { type: type, level: level, time: pickedTime, trainer: pickedTrainer };
-      save();
+      this.disabled = true;
+      var saved = await persist(enr,key,{type:type,level:level,time:pickedTime,trainer:pickedTrainer});
+      this.disabled = false;
+      if (!saved) return;
       renderGrid();
       aside.innerHTML =
         '<h2 class="sched-date-title">' + (existing ? 'Session updated!' : 'Session booked!') + '</h2>' +
@@ -310,13 +326,12 @@
     });
   }
 
-  function cancelSession(key) {
+  async function cancelSession(key) {
     var enr = active();
     var parts = key.split('-');
-    var label = MONTHS[Number(parts[0])] + ' ' + parts[1] + ', ' + year;
+    var label = MONTHS[Number(parts[1])-1] + ' ' + parts[2] + ', ' + year;
     if (!window.confirm('Cancel your ' + enr.className + ' session on ' + label + '?')) return;
-    delete enr.booked[key];
-    save();
+    if (!await persist(enr,key,null)) return;
     selectedDate = null;
     renderGrid();
     renderAside(false);
@@ -329,7 +344,7 @@
     if (!act || !key) return;
     var parts = key.split('-');
     if (act === 'edit') {
-      selectedDate = { month: Number(parts[0]), day: Number(parts[1]) };
+      selectedDate = { month: Number(parts[1])-1, day: Number(parts[2]) };
       renderGrid();
       renderAside(true);
     } else {
@@ -347,12 +362,11 @@
     renderAside(false);
   });
 
-  // The owner verifies in another tab/page: refresh the status and the calendar
-  window.addEventListener('storage', function (e) {
-    if (Pay && e.key === Pay.KEY) { renderBanner(); renderGrid(); renderAside(false); }
+  Pay.watch(refresh,function (err) {
+    lastSnapshot = undefined;
+    enrollments = [];
+    renderBanner();
+    renderGrid();
+    aside.textContent = err.message || 'Could not load bookings.';
   });
-
-  renderBanner();
-  renderGrid();
-  renderAside(false);
 })();

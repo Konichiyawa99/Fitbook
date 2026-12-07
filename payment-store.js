@@ -1,102 +1,92 @@
-/* payment-store.js: shared payment records (member <-> owner).
- *
- * Every payment starts as "pending". The owner checks it (reference number, amount)
- * on ownerpayments.html and marks it "verified" (or "rejected"). The member sees the
- * status on the Payment page, in the payment popup and on the Booking Date page.
- *
- * For now it is kept in this browser's localStorage (key: gtg_payments) so the member
- * pages and the owner page work without a backend. When the backend is ready, only
- * read() / write() need to change (for example a tbl_Payments table). Nothing else does.
- *
- * Record shape:
- *   { id, member, kind: 'class' | 'equipment', className, category, amount,
- *     via, reference, email, createdAt (ISO), status: 'pending' | 'verified' | 'rejected',
- *     verifiedAt (ISO | null), taken, total (sessions; null = unlimited) }
- */
+/* Supabase payment records shared by member checkout, history and owner review. */
 (function () {
   'use strict';
-
-  var KEY = 'gtg_payments';
-  // Demo member. When the backend is ready, use the logged-in member here.
-  var MEMBER = 'Madriaga, Rafaela';
   var LABEL = { pending: 'Pending verification', verified: 'Verified', rejected: 'Rejected' };
+  var records = [];
+  var revision = 0;
 
-  // First run only: a few sample records so the Payment page and the owner page are not empty.
-  // Delete this block once real records come from the backend.
-  function demo() {
-    return [
-      { id: 'demo-1', member: MEMBER, kind: 'class', className: 'Muay Thai', category: '4-Session Pack', amount: 500, via: 'GCash',
-        reference: '1234 5678 9012', email: '', createdAt: '2026-11-03T09:00:00.000Z', status: 'verified', verifiedAt: '2026-11-03T11:30:00.000Z', taken: 2, total: 4 },
-      { id: 'demo-2', member: MEMBER, kind: 'class', className: 'Muay Thai', category: 'Single Session', amount: 150, via: 'GCash',
-        reference: '5555 4444 3333', email: '', createdAt: '2026-10-12T09:00:00.000Z', status: 'verified', verifiedAt: '2026-10-12T10:00:00.000Z', taken: 1, total: 1 },
-      { id: 'demo-3', member: MEMBER, kind: 'class', className: 'Taekwondo', category: '4-Session Pack', amount: 500, via: 'GCash',
-        reference: '9876 5432 1098', email: '', createdAt: '2026-11-10T09:00:00.000Z', status: 'pending', verifiedAt: null, taken: 0, total: 4 }
-    ];
+  async function client() {
+    var db = await window.GTG_SUPABASE_READY;
+    if (!db) throw new Error('Could not connect to payments.');
+    return db;
   }
-
-  function write(all) {
-    try { localStorage.setItem(KEY, JSON.stringify(all)); return true; } catch (e) { return false; }
+  async function rpc(name, args) {
+    var db = await client();
+    var result = await db.rpc(name, args);
+    if (result.error) throw result.error;
+    return result.data;
   }
-
-  function read() {
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw === null) { var d = demo(); write(d); return d; }
-      return JSON.parse(raw) || [];
-    } catch (e) { return []; }
+  function clockTime(starts) {
+    var h = Number(starts.slice(0,2));
+    return (h % 12 || 12) + starts.slice(2,5) + (h >= 12 ? ' PM' : ' AM');
   }
-
-  // Newest first
-  function list() {
-    return read().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+  function unpack(row) {
+    var b = row.tbl_booking || {};
+    var details = row.order_details || {};
+    var m = row.tbl_member || {};
+    var sched = b.tbl_schedule || {};
+    var id = String(row.paymentid);
+    var name = row.item_name || (sched.tbl_classes || {}).classesname ||
+      (row.tbl_subscriptionplan || {}).planname || ('Payment #' + id);
+    var enr = null;
+    if (row.item_kind === 'package') {
+      var booked = {};
+      (b.package_session || []).forEach(function (s) {
+        booked[s.day] = { type: s.session_type, level: s.difficulty, time: clockTime(s.starts), trainer: s.trainer };
+      });
+      enr = { id: id, paymentId: id, classKey: details.classKey, className: name, variantLabel: details.variant,
+        pkgLabel: row.package_label, total: b.session_limit, booked: booked };
+    }
+    return { id: id, memberId: row.memberid, member: [m.lastname,m.firstname].filter(Boolean).join(', ') || 'Member #' + row.memberid,
+      kind: row.item_kind === 'equipment' ? 'equipment' : 'class', className: name, category: row.package_label,
+      amount: Number(row.amountpaid), via: row.paymentmethod, reference: row.referenceno, email: row.contact_email,
+      createdAt: row.paymentdate, verifiedAt: row.checked_at, status: String(row.paymentstatus).toLowerCase(),
+      total: b.session_limit, taken: sched.scheduledate ? 1 : 0, enrollment: enr, day: sched.scheduledate, scheduleId: b.scheduleid };
   }
-
-  function get(id) {
-    return read().filter(function (p) { return p.id === id; })[0] || null;
+  async function refresh(owner) {
+    var version = ++revision;
+    var db = await client();
+    var memberId;
+    if (owner) {
+      var auth = await window.GTG_AUTH_READY;
+      if (!auth || auth.role !== 'owner') throw new Error('Sign in as the owner to review payments.');
+    } else {
+      memberId = await rpc('current_member_id');
+      if (!memberId) throw new Error('Sign in with a member account to view your payments.');
+    }
+    var loaded = [];
+    for (var start = 0; ; start += 500) {
+      var query = db.from('tbl_payment').select('paymentid,memberid,paymentstatus,paymentdate,checked_at,item_kind,item_name,package_label,amountpaid,paymentmethod,referenceno,contact_email,order_details,tbl_member(firstname,lastname),tbl_subscriptionplan(planname),tbl_booking(scheduleid,session_limit,tbl_schedule(scheduledate,tbl_classes(classesname)),package_session(day,starts,trainer,session_type,difficulty))')
+        .order('paymentid',{ascending:false}).range(start,start+499);
+      if (!owner) query = query.eq('memberid',memberId);
+      var result = await query;
+      if (result.error) throw result.error;
+      loaded = loaded.concat(result.data.map(unpack));
+      if (result.data.length < 500) break;
+    }
+    if (version === revision) records = loaded;
   }
-
-  // New payments always start as pending.
-  function add(o) {
-    var all = read();
-    var rec = {
-      id: 'p' + Date.now(),
-      member: o.member || MEMBER,
-      kind: o.kind || 'class',
-      className: o.className || 'Order',
-      category: o.category || '',
-      amount: Number(o.amount) || 0,
-      via: o.via || '',
-      reference: o.reference || '',
-      email: o.email || '',
-      createdAt: new Date().toISOString(),
-      status: 'pending',
-      verifiedAt: null,
-      taken: 0,
-      total: o.total === undefined ? null : o.total
-    };
-    all.push(rec);
-    return write(all) ? rec : rec;   // still usable by the popup even if storage is blocked
+  // Refresh open pages across devices without requiring a Realtime publication.
+  function watch(load, onError) {
+    var running = false;
+    async function run() {
+      if (running || document.hidden) return;
+      running = true;
+      try { await load(); } catch (err) { onError(err); } finally { running = false; }
+    }
+    window.addEventListener('focus',run);
+    document.addEventListener('visibilitychange',run);
+    window.addEventListener('pageshow',run);
+    setInterval(run,15000);
+    run();
   }
-
-  // Owner action: 'verified' or 'rejected' (or back to 'pending')
-  function setStatus(id, status) {
-    var all = read(), hit = null;
-    all.forEach(function (p) {
-      if (p.id === id) {
-        p.status = status;
-        p.verifiedAt = status === 'pending' ? null : new Date().toISOString();
-        hit = p;
-      }
-    });
-    return hit && write(all) ? hit : null;
-  }
-
+  function list() { return records; }
+  function get(id) { return records.find(function (p) { return p.id === String(id); }); }
   function counts() {
-    var c = { pending: 0, verified: 0, rejected: 0 };
-    read().forEach(function (p) { if (c[p.status] !== undefined) c[p.status]++; });
-    return c;
+    var totals = { pending: 0, verified: 0, rejected: 0 };
+    records.forEach(function (r) { if (Object.hasOwn(totals,r.status)) totals[r.status]++; });
+    return totals;
   }
-
   function fmtDate(iso) {
     var d = new Date(iso);
     return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -157,7 +147,7 @@
   }
 
   window.GTG_PAYMENTS = {
-    KEY: KEY, LABEL: LABEL, filters: filters,
-    list: list, get: get, add: add, setStatus: setStatus, counts: counts, fmtDate: fmtDate, fmtDateTime: fmtDateTime
+    refresh: refresh, rpc: rpc, watch: watch, clockTime: clockTime, LABEL: LABEL, filters: filters,
+    list: list, get: get, counts: counts, fmtDate: fmtDate, fmtDateTime: fmtDateTime
   };
 })();

@@ -79,11 +79,11 @@
     <div class="stat-row">
       <div class="stat-card">
         <p class="stat-card__label">Attendees Today</p>
-        <p class="stat-card__value" id="stat-attendees">0</p>
+        <p class="stat-card__value" id="stat-attendees">…</p>
       </div>
       <div class="stat-card">
         <p class="stat-card__label">Total Revenue Today</p>
-        <p class="stat-card__value"><span class="currency">₱</span> 1,300.00</p>
+        <p class="stat-card__value" id="today-revenue" aria-live="polite">…</p>
       </div>
     </div>
 
@@ -158,7 +158,10 @@
     });
   });
 </script>
+<script src="supabase-client.js"></script>
 <script src="auth.js"></script>
+<script src="payment-store.js?v=20"></script>
+<script src="dashboard-revenue.js"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>
 </body>

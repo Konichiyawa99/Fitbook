@@ -119,15 +119,20 @@
     });
   });
 
-  list.addEventListener('click', function (e) {
+  list.addEventListener('click', async function (e) {
     var b = e.target.closest('button[data-act]');
     if (!b) return;
-    P.setStatus(b.getAttribute('data-id'), b.getAttribute('data-act'));
-    render();
+    var id = b.getAttribute('data-id');
+    var current = P.get(id);
+    if (!current) return;
+    b.disabled = true;
+    try {
+      await P.rpc('review_payment',{p_id:Number(id),p_expected:current.status,p_status:b.getAttribute('data-act')});
+      await reload();
+    } catch (err) { window.alert(err.message || 'Payment status could not be updated.'); }
+    finally { b.disabled = false; }
   });
 
-  // A member sends a new payment in another tab: show it here
-  window.addEventListener('storage', function (e) { if (e.key === P.KEY) render(); });
-
-  render();
+  async function reload() { await P.refresh(true); render(); }
+  P.watch(reload,function (err) { list.textContent = err.message || 'Could not load payments.'; empty.hidden = true; });
 })();

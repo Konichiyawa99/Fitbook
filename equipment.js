@@ -129,6 +129,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     GTGCheckout.open({
       ref: 'EQUIPMENT',
+      purchase: { kind: 'equipment', equipment: Object.fromEntries(items.map(i => [i.id, qty[i.id]])) },
       kind: 'equipment',
       className: 'Equipment orders',
       category: count + (count === 1 ? ' equipment item' : ' equipment items'),

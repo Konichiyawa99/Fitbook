@@ -10,6 +10,10 @@ Then run `supabase-member-dashboard.sql`. This second script is repeatable and p
 
 Run `supabase-feedback-migration.sql` as well to add rating, target, and review-status fields to `tbl_feedback`. It is repeatable and preserves existing feedback.
 
+Run `supabase-booking-payments.sql` after the dashboard migration for member checkout, scheduling, owner review and staff revenue reports. It preserves existing payments and adds the default recurring calendar times for the starter classes. Dated schedules take precedence for that class and day. The single-session calendar price comes from the smallest session pack, divided by its session count.
+
+Members can reserve a place and pay at the desk, or submit a receipt reference for a payment already made. An owner verifies the receipt in Payment Management. Reports count verified amounts on the date of verification in Asia/Manila (older records use their payment date). Undoing verification removes that amount from revenue.
+
 ## 2. Configure the website
 
 In **Project Settings → API**, copy the Project URL and the public publishable key (or legacy `anon` key) into `supabase-config.js`:
@@ -22,6 +26,8 @@ window.GTG_SUPABASE_CONFIG = {
 ```
 
 Only use the public key in this browser file. Never put a `service_role` or secret key here.
+
+For self-service transfers, add an optional `paymentChannels` object to `GTG_SUPABASE_CONFIG`. Each of `gcash`, `maya`, and `bank` accepts `instructions` (public merchant payment details) and `qrImage` (the URL of the gym's official merchant QR image). Without merchant details the checkout directs the member to the front desk. Card payments use a terminal receipt reference.
 
 Serve the site over HTTP (for example, with VS Code Live Server); Supabase Auth will not work reliably from a `file://` URL. In **Authentication → URL Configuration**, set the site URL and add your local/deployed URLs to the redirect allow list.
 
