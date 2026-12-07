@@ -46,7 +46,13 @@ document.addEventListener('DOMContentLoaded', async function () {
       .select('class_key,class_name:categoryname,description,image_url,options')
       .order('categoryname');
     if (result.error) throw result.error;
-    classCatalog = result.data || [];
+    classCatalog = (result.data || []).slice().sort(function (a, b) {
+      // Gym use is always the first card; everything else keeps its A-Z order
+      var ag = a.class_key === 'gym' || /^gym\b/i.test(a.class_name || '') ? 0 : 1;
+      var bg = b.class_key === 'gym' || /^gym\b/i.test(b.class_name || '') ? 0 : 1;
+      if (ag !== bg) return ag - bg;
+      return String(a.class_name || '').localeCompare(String(b.class_name || ''));
+    });
     renderClassCatalog(classCatalog);
     catalogReady = true;
     catalogStatus.textContent = classCatalog.length ? '' : 'No classes are configured yet.';

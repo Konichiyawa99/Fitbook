@@ -10,6 +10,7 @@
  *   <div data-ongoing="edit"></div>   admin / owner: shows the class + the Edit button
  *   <div data-ongoing="view"></div>   member: shows the class only
  *   <p  data-ongoing-attendees></p>   (optional) today's check-ins for the on-going class
+ *   <ul data-today-classes></ul>      today's timetable (Done / Now / Upcoming) - on every dashboard
  *
  * Public API: GTG_SCHEDULE.list(), .ongoing(date), .next(date)
  */
@@ -102,7 +103,8 @@
 
   /* ---------- the card ---------- */
   var slots = Array.prototype.slice.call(document.querySelectorAll('[data-ongoing]'));
-  if (!slots.length) return;
+  var todaySlots = Array.prototype.slice.call(document.querySelectorAll('[data-today-classes]'));
+  if (!slots.length && !todaySlots.length) return;
 
   function attendeesFor(cls) {
     try {
@@ -115,10 +117,37 @@
     } catch (e) { return 0; }
   }
 
+  /* ---------- Today's Classes (schedule log) ---------- */
+  function renderToday(now) {
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    var rows = list().filter(function (r) { return classExists(r.cls) && runsToday(r, now); });
+    todaySlots.forEach(function (slot) {
+      slot.textContent = '';
+      if (!rows.length) {
+        var empty = el('li', 'sched-today__empty', 'Nothing scheduled today.');
+        slot.appendChild(empty);
+        return;
+      }
+      rows.forEach(function (r) {
+        var start = minutes(r.start), end = start + (r.dur || DEFAULT_DUR);
+        var state = nowMin >= end ? 'is-done' : (nowMin >= start ? 'is-now' : 'is-upcoming');
+        var li = el('li', 'sched-today__item ' + state);
+        li.appendChild(el('span', 'sched-today__time', label(start)));
+        var mid = el('span', 'sched-today__main');
+        mid.appendChild(el('strong', '', r.cls));
+        mid.appendChild(el('span', 'sched-today__meta', label(start) + ' \u2013 ' + label(end)));
+        li.appendChild(mid);
+        li.appendChild(el('span', 'sched-today__status', state === 'is-done' ? 'Done' : state === 'is-now' ? 'Now' : 'Upcoming'));
+        slot.appendChild(li);
+      });
+    });
+  }
+
   function render() {
     var now = new Date();
     var live = ongoing(now);
     var up = next(now);
+    renderToday(now);
 
     slots.forEach(function (slot) {
       slot.textContent = '';
