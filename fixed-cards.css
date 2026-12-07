@@ -1,0 +1,148 @@
+/* =========================================================================
+   Fixed-size cards (Classes + Trainers, every role: member, admin, owner)
+   -------------------------------------------------------------------------
+   This copies what the member "Book your Class now!" page already does:
+   every card is the same size and every picture is the same square,
+   at EVERY window width. The picture never stretches to fill the card;
+   when the window is narrow the cards simply wrap onto more rows.
+
+   Load this file LAST on the page (after app.css / classmodal.css /
+   admintrainermanagement.css / mobile-shell.css).
+   ========================================================================= */
+
+:root {
+  --fc-card-w: 15.9rem;   /* card width  (same as member class cards)   */
+  --fc-photo:  9.95rem;   /* picture size (same as member class cards) */
+  --fc-gap:    0.7rem;
+}
+
+/* ---------- grids: always wrapping rows of fixed-size cards ---------- */
+body .classes-grid,
+body .trainers-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--fc-gap);
+  grid-template-columns: none;
+}
+
+/* ---------- cards: one size ---------- */
+body .classes-grid .class-card,
+body .trainers-grid .trainer-card {
+  flex: 0 0 var(--fc-card-w);
+  width: var(--fc-card-w);
+  max-width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+}
+body .classes-grid .class-card { padding: 0.6rem 0.6rem 0.8rem; }
+body .trainers-grid .trainer-card { padding: 0.6rem 0.6rem 1.1rem; }
+
+/* ---------- pictures: one square size, cropped (never stretched) ---------- */
+body .classes-grid .class-card:not(.class-card--add) .class-card__img,
+body .trainers-grid .trainer-card__photo {
+  width: var(--fc-photo);
+  height: var(--fc-photo);
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  margin-left: auto;
+  margin-right: auto;
+  flex: none;
+}
+body .classes-grid .class-card:not(.class-card--add) .class-card__img { margin-bottom: 0.9rem; }
+body .trainers-grid .trainer-card__photo { margin-bottom: 0.9rem; }
+
+/* ---------- class cards: title / button keep the same size at every width ---------- */
+body .classes-grid .class-card { --cc-btn-w: 10.25rem; }
+body .classes-grid .class-card__desc { display: none; }
+body .classes-grid .class-card__title { font-size: 1.30rem; margin: 0 0 0.6rem; }
+body .classes-grid .class-card .btn {
+  width: auto;
+  min-width: var(--cc-btn-w);
+  max-width: 100%;
+  padding: 0.5rem 2rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  align-self: center;
+  margin-top: 0;
+  box-sizing: border-box;
+}
+
+/* ---------- trainer cards: same title size + tags centred ---------- */
+body .trainers-grid .trainer-card__name { font-size: 1.30rem; min-height: 1rem; margin: 0 0 0.6rem; }
+body .trainers-grid .tag-list { width: 100%; justify-content: center; }
+
+/* =========================================================================
+   Admin / Owner CLASS cards: arrow beside the picture, prices open to the right
+   ========================================================================= */
+body .classes-grid .cm-arrow {
+  top: 50%; bottom: auto; right: 8px;
+  transform: translateY(-50%);
+  background: transparent; box-shadow: none;
+}
+body .classes-grid .class-card.is-open {
+  flex: 0 0 calc(var(--fc-card-w) + var(--panel-w));
+  width: calc(var(--fc-card-w) + var(--panel-w));
+  max-width: 100%;
+  grid-column: auto;
+  padding-right: calc(var(--panel-w) + 0.6rem);
+}
+body .classes-grid .class-card.is-open .cm-arrow { right: calc(var(--panel-w) + 8px); }
+body .classes-grid .class-card.is-open .cm-arrow svg { transform: rotate(180deg); }
+body .classes-grid .class-card.is-open .cm-info {
+  display: block; position: absolute;
+  top: 0.6rem; bottom: 0.8rem; right: 0.6rem;
+  width: calc(var(--panel-w) - 10px);
+  margin: 0;
+}
+
+/* =========================================================================
+   Admin / Owner TRAINER cards: arrow beside the picture, details open to the right
+   ========================================================================= */
+body .tm-grid {
+  --tm-w: var(--fc-card-w);
+  --tm-col: var(--fc-photo);
+  --tm-inner: calc(var(--fc-card-w) - 1.2rem);
+}
+body .tm-card__main .trainer-card__name,
+body .tm-card__photo-wrap { left: -10px; }
+body .tm-card__main .trainer-card__name,
+body .tm-card__photo-wrap { width: var(--tm-col); }
+body .tm-card .tm-card__toggle {
+  left: calc(100% + 10px); right: auto;
+  background: transparent; box-shadow: none;
+}
+body .trainers-grid .trainer-card.tm-card.is-open {
+  flex: 0 0 min(100%, calc(var(--tm-w) * 2 + var(--fc-gap)));
+  width: min(100%, calc(var(--tm-w) * 2 + var(--fc-gap)));
+  grid-column: auto;
+}
+body .tm-card.is-open .tm-card__main { width: var(--tm-inner); }
+body .tm-card .tm-panel { left: calc(var(--tm-inner) + 10px); }
+
+/* "+" cards keep the same width as the real cards (height is synced by addcard-size.js) */
+body .trainers-grid .trainer-card.tm-add-card { padding: 0; }
+
+/* =========================================================================
+   Phones: an OPEN card takes the whole row and its details sit underneath
+   ========================================================================= */
+@media (max-width: 600px) {
+  body .classes-grid .class-card.is-open {
+    flex: 0 0 100%; width: 100%;
+    padding-right: 0.6rem;
+  }
+  body .classes-grid .class-card.is-open .cm-info {
+    position: static; width: 100%; margin: 0.6rem 0 0;
+  }
+  body .classes-grid .class-card.is-open .cm-arrow { top: 7.6rem; right: 8px; transform: none; }
+  body .classes-grid .class-card.is-open .cm-arrow svg { transform: rotate(90deg); }
+
+  body .trainers-grid .trainer-card.tm-card.is-open { flex: 0 0 100%; width: 100%; }
+  body .tm-card.is-open .tm-card__main { width: 100%; }
+  body .tm-card .tm-panel {
+    position: static; inset: auto;
+    width: 100%; margin-top: 0.8rem;
+  }
+}
