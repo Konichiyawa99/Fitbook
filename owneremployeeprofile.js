@@ -13,7 +13,7 @@
 
   var KEY = 'gtg_employees';
   var BACK = 'owneremployeemanagement.html';
-  var POSITIONS = ['Admin', 'Front Desk', 'Maintenance', 'Cleaner', 'Sales', 'Other'];
+  var POSITIONS = ['Front Desk', 'Admin'];   // the only two roles employees can have
   var STATUSES = ['Active', 'On leave', 'Inactive'];
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var DAY_NAMES_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -87,6 +87,7 @@
   } else {
     var wantedId = params.get('id');
     for (var i = 0; i < employees.length; i++) if (employees[i].id === wantedId) emp = employees[i];
+    if (emp && POSITIONS.indexOf(emp.position) === -1) emp.position = 'Front Desk';
   }
 
   function notFound(msg) { root.appendChild(h('p', { class: 'trainers-empty', text: msg })); }
@@ -101,7 +102,8 @@
 
   /* ---------- form (left) ---------- */
 
-  var firstIn, lastIn, posSel, statusSel, emailIn, phoneIn, startIn, endIn, hiredIn, dayBox, preview, nameLine, errorP;
+  var draftPhoto = emp.photo || '';
+  var firstIn, bioIn, fileIn, removeBtn, lastIn, posSel, statusSel, emailIn, phoneIn, startIn, endIn, hiredIn, dayBox, preview, nameLine, errorP;
 
   function current() {
     return {
@@ -112,7 +114,8 @@
   }
   function refresh() {
     var c = current();
-    preview.src = avatarSrc({ id: emp.id, first: c.first, last: c.last });
+    preview.src = draftPhoto || avatarSrc({ id: emp.id, first: c.first, last: c.last });
+    if (removeBtn) removeBtn.hidden = !draftPhoto;
     nameLine.textContent = (c.first || c.last) ? (c.first + ' ' + c.last).trim() : 'New employee';
     drawCalendar();
   }
@@ -143,7 +146,20 @@
       ]);
     }));
 
-    preview = h('img', { class: 'tp-preview', alt: '', src: avatarSrc(emp) });
+    bioIn = h('textarea', { class: 'tm-input', id: 'ep-bio', maxlength: '300', rows: '4', placeholder: 'A short line about them (shown on their card)', text: emp.bio || '' });
+
+    preview = h('img', { class: 'tp-preview', alt: '', src: draftPhoto || avatarSrc(emp) });
+    fileIn = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Choose a photo' });
+    fileIn.addEventListener('change', function () {
+      var file = fileIn.files && fileIn.files[0];
+      fileIn.value = '';
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { showError('Please choose an image file.'); return; }
+      if (file.size > 10 * 1024 * 1024) { showError('That picture is too big. Choose one under 10 MB.'); return; }
+      shrinkPhoto(file).then(function (url) { draftPhoto = url; errorP.hidden = true; refresh(); })
+        .catch(function () { showError('That picture could not be read. Try another one.'); });
+    });
+    removeBtn = h('button', { type: 'button', class: 'tm-btn tm-btn--ghost', text: 'Remove photo', onclick: function () { draftPhoto = ''; refresh(); } });
     nameLine = h('p', { class: 'ep-name', text: '' });
     errorP = h('p', { class: 'tm-popup__error', role: 'alert', hidden: true });
 
@@ -156,12 +172,20 @@
       h('h2', { class: 'tm-panel__title', text: 'Profile' }),
       h('div', { class: 'tp-photo' }, [
         preview,
-        h('div', { class: 'tp-photo__ctl' }, [nameLine, h('span', { class: 'ep-hint', text: 'The picture uses their initials.' })])
+        h('div', { class: 'tp-photo__ctl' }, [
+          nameLine,
+          h('div', { class: 'ep-photo-btns' }, [
+            h('button', { type: 'button', class: 'tm-btn tm-btn--ghost', text: 'Upload photo', onclick: function () { fileIn.click(); } }),
+            removeBtn
+          ]),
+          fileIn
+        ])
       ]),
       field('First name', firstIn, false, 'ep-first'),
       field('Last name', lastIn, false, 'ep-last'),
       field('Position', posSel, false, 'ep-position'),
       field('Status', statusSel, false, 'ep-status'),
+      field('Bio', bioIn, true, 'ep-bio'),
       field('Email', emailIn, false, 'ep-email'),
       field('Phone', phoneIn, false, 'ep-phone'),
       field('Shift starts', startIn, false, 'ep-start'),
@@ -198,7 +222,8 @@
 
     var values = {
       first: c.first, last: c.last, position: c.position, status: c.status, email: email, phone: phone,
-      start: c.start, end: c.end, hired: c.hired, days: c.days
+      start: c.start, end: c.end, hired: c.hired, days: c.days,
+      bio: bioIn.value.trim(), photo: draftPhoto
     };
     var list = load();
     if (isNew) {
@@ -210,6 +235,29 @@
     }
     if (!persist(list)) { showError('Could not save. Browser storage may be full.'); return; }
     window.location.href = BACK;
+  }
+
+  // resizes the chosen picture to a 400x400 square (centre-cropped) so it stays small in browser storage
+  function shrinkPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = reject;
+        img.onload = function () {
+          var size = Math.min(img.width, img.height), SIDE = 400;
+          var canvas = document.createElement('canvas');
+          canvas.width = SIDE; canvas.height = SIDE;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, SIDE, SIDE);
+          ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, SIDE, SIDE);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   /* ---------- delete ---------- */
