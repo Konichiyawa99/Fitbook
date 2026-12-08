@@ -278,6 +278,11 @@
     var demo = DEMO_MEAS[id] || null;
     if (d) return { goal: d.goal || (demo && demo.goal) || '', rows: GM.rows(d), updated: d.updated };
     if (demo) return { goal: demo.goal, rows: demo.rows, updated: '' };
+    // walk-ins: show what was entered at registration
+    if (m.height || m.weight) {
+      var row = function (label, v) { return [label, v || '\u2014', '\u2014', '\u2014']; };
+      return { goal: '', rows: [row('Height', m.height), row('Weight', m.weight), row('BMI', m.bmi)], updated: '' };
+    }
     return { goal: '', rows: [], updated: '' };
   }
 

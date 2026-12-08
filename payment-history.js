@@ -60,7 +60,7 @@
     var keep = filled ? select.value : '';   // first load: show the class with the newest payment
     filled = true;
     var seen = {}, names = [];
-    P.mine().filter(inHistory).forEach(function (p) {
+    P.list().filter(inHistory).forEach(function (p) {
       if (!seen[p.className]) { seen[p.className] = true; names.push(p.className); }
     });
     select.textContent = '';
@@ -117,15 +117,12 @@
 
   // The enrollment saved when this payment was made (gives sessions applied / remaining)
   function enrollmentOf(p) {
-    try {
-      var all = JSON.parse(localStorage.getItem('gtg_enrollments') || '[]');
-      return all.filter(function (e) { return e.paymentId === p.id; })[0] || null;
-    } catch (err) { return null; }
+    return p.enrollment;
   }
 
   // { applied, total (null = unlimited), left (null = unlimited), enr }
   function sessionInfo(p) {
-    if (p.kind !== 'class') return null;
+    if (p.kind !== 'class' || (!p.enrollment && p.total == null)) return null;
     var enr = enrollmentOf(p);
     var total = enr ? enr.total : p.total;
     var applied = enr ? Object.keys(enr.booked || {}).length : (p.taken || 0);
@@ -154,7 +151,7 @@
       : info.left > 0 ? info.left + (info.left === 1 ? ' session remaining' : ' sessions remaining') : 'All sessions applied'));
     if (hasLeft && info.enr) {
       var a = el('a', 'btn btn-navy status-sessions__btn', 'Add Session');
-      a.href = 'booking.html';
+      a.href = 'booking.html?pay=' + encodeURIComponent(p.id);
       a.setAttribute('data-enr', info.enr.id);
       foot.appendChild(a);
     }
@@ -172,7 +169,7 @@
   function renderStatus() {
     if (!statusCard) return;
     statusCard.textContent = '';
-    var notVerified = P.mine().filter(function (p) { return p.status !== 'verified'; });
+    var notVerified = P.list().filter(function (p) { return p.status !== 'verified'; });
     if (statusFilter) statusFilter.refresh(notVerified);
     var waiting = statusFilter ? notVerified.filter(statusFilter.match) : notVerified;
     if (!waiting.length) {
@@ -250,16 +247,9 @@
     });
   }
 
-  // "Add Session": make that enrollment the active one, then open the calendar
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('a[data-enr]');
-    if (!a) return;
-    try { localStorage.setItem('gtg_active_enrollment', a.getAttribute('data-enr')); } catch (err) { /* ignore */ }
-  });
-
   function render() {
     var cls = select.value;
-    var verified = P.mine().filter(function (p) { return inHistory(p) && p.className === cls; });
+    var verified = P.list().filter(function (p) { return inHistory(p) && p.className === cls; });
     if (historyFilter) historyFilter.refresh(verified);
     var items = historyFilter ? verified.filter(historyFilter.match) : verified;
 
@@ -287,26 +277,14 @@
 
   select.addEventListener('change', render);
 
-  // The owner verifies in another tab/page: refresh when the records change
-  // The signed-in member may only be known after Supabase answers: show their records once it has
-  window.addEventListener('load', function () {
-    if (window.GTG_MEMBER) window.GTG_MEMBER.ready.then(function () { fillSelect(); render(); });
-  });
-  window.addEventListener('storage', function (e) {
-    if (e.key === P.KEY) { fillSelect(); render(); }
-  });
-
-  fillSelect();
-  // a verified payment lives in Payment History under its class: pick that class
-  if (focusId) {
-    var fp = P.get(focusId);
-    if (fp && fp.status === 'verified') {
-      for (var i = 0; i < select.options.length; i++) if (select.options[i].value === fp.className) select.value = fp.className;
-    }
-  }
-  render();
-  if (focusId) {
-    var target = document.querySelector('[data-pay="' + focusId + '"]') || list;
-    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
-  }
+  var first = true;
+  P.watch(async function () {
+    await P.refresh(false);
+    fillSelect();
+    var p = first && focusId && P.get(focusId);
+    if (p && p.status === 'verified') select.value = p.className;
+    render();
+    if (first && p) (document.querySelector('[data-pay="' + p.id + '"]') || list).scrollIntoView({block:'center'});
+    first = false;
+  },function (err) { list.textContent = err.message || 'Could not load payments.'; if (statusCard) statusCard.textContent = list.textContent; });
 })();

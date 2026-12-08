@@ -178,5 +178,8 @@
     toast(name + ' added.');
   });
 
+  // Add Member saved someone: recount and redraw
+  document.addEventListener('gtg:members-changed', function () { classes = load(); render(); });
+
   render();
 })();

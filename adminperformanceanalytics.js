@@ -1,11 +1,11 @@
 /* GTG Fitness – Performance Analytics (owner only)
    KPI cards and charts drawn without any library.
-   Revenue, membership growth and attendance below are SAMPLE figures until real records exist.
-   "Members by class" is real: it reads the Classes list ("gtg_classes"). */
-(function () {
+   Revenue and paid class memberships come from verified payments. */
+(async function () {
   'use strict';
 
   // Fail closed: nothing is built unless the signed-in role is allowed
+  await window.GTG_AUTH_READY;
   if (!window.GTGAuth || !GTGAuth.guard({ page: 'Performance Analytics', min: 'owner' })) return;
   document.getElementById('op-skeleton').hidden = true;
   document.getElementById('op-content').hidden = false;
@@ -13,19 +13,8 @@
   function $(id) { return document.getElementById(id); }
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
-  /* ---------- sample data: the last 12 months, oldest first ---------- */
-  var REVENUE = [182000, 190500, 176200, 205800, 214300, 223900, 219500, 231800, 240100, 236700, 252400, 261000];
-  var MEMBERS = [210, 224, 231, 247, 262, 275, 283, 296, 310, 318, 331, 345];
-  var ATTENDANCE = [58, 61, 57, 66, 70, 73, 71, 76, 79, 77, 83, 86];       // average people per day
-  var WEEKDAY = [['Sun', 22], ['Mon', 74], ['Tue', 69], ['Wed', 71], ['Thu', 66], ['Fri', 58], ['Sat', 49]];
-  var STARTING_MEMBERS = 196;                                              // the month before the data begins
-
-  var now = new Date();
-  var MONTH_LABELS = REVENUE.map(function (_, i) {
-    return new Date(now.getFullYear(), now.getMonth() - (REVENUE.length - 1 - i), 1)
-      .toLocaleDateString('en-PH', { month: 'short' });
-  });
-  var NEW_MEMBERS = MEMBERS.map(function (m, i) { return m - (i === 0 ? STARTING_MEMBERS : MEMBERS[i - 1]); });
+  var REVENUE = [], MEMBERS = [], NEW_MEMBERS = [], ATTENDANCE = [], MONTH_LABELS = [];
+  var WEEKDAY = [], paidClasses = [], averageAttendance = 0;
 
   /* ---------- helpers ---------- */
   function el(tag, cls, text) {
@@ -40,7 +29,7 @@
     return n;
   }
   function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
-  function peso(n) { return '\u20B1' + Math.round(n).toLocaleString('en-PH'); }
+  function peso(n) { return '\u20B1' + Number(n).toLocaleString('en-PH', {minimumFractionDigits:2, maximumFractionDigits:2}); }
   function pesoShort(n) { return n >= 1000 ? '\u20B1' + Math.round(n / 1000) + 'k' : '\u20B1' + n; }
   function pct(a, b) { return b ? (a - b) / b * 100 : 0; }
 
@@ -118,18 +107,8 @@
   function classBars() {
     var list = $('chart-classes');
     var note = $('class-note');
-    var data = null;
-    try {
-      var raw = localStorage.getItem('gtg_classes');
-      if (raw) { var parsed = JSON.parse(raw); if (Array.isArray(parsed)) data = parsed; }
-    } catch (err) { /* use the sample counts below */ }
-    if (data) {
-      note.textContent = 'Live from your Classes page';
-    } else {
-      data = [{ name: 'Boxing', members: 11 }, { name: 'Muay Thai', members: 7 }, { name: 'Taekwondo', members: 12 },
-              { name: 'Yoga', members: 5 }, { name: 'Zumba', members: 15 }];
-      note.textContent = 'Sample counts until the Classes page has been opened';
-    }
+    var data = paidClasses;
+    note.textContent = 'Distinct paying members in this period';
     data = data.slice().sort(function (a, b) { return b.members - a.members; });
     var max = Math.max.apply(null, data.map(function (c) { return c.members; })) || 1;
 
@@ -158,7 +137,7 @@
     // KPI cards
     $('kpi-revenue').textContent = peso(sum(REVENUE.slice(from)));
     var rChange = pct(REVENUE[last], REVENUE[last - 1]);
-    setDelta('kpi-revenue-d', signed(rChange.toFixed(1), '%') + ' last month vs the month before', rChange);
+    setDelta('kpi-revenue-d', REVENUE[last - 1] ? signed(rChange.toFixed(1), '%') + ' this month vs last month' : 'No revenue last month', rChange);
 
     $('kpi-members').textContent = MEMBERS[last];
     var mGain = MEMBERS[last] - MEMBERS[last - 1];
@@ -167,10 +146,10 @@
     $('kpi-new').textContent = sum(NEW_MEMBERS.slice(from));
     setDelta('kpi-new-d', 'In the last ' + n + ' months', 0);
 
-    var avgAtt = sum(ATTENDANCE.slice(from)) / n;
+    var avgAtt = averageAttendance;
     $('kpi-att').textContent = Math.round(avgAtt);
     var aChange = pct(ATTENDANCE[last], ATTENDANCE[last - 1]);
-    setDelta('kpi-att-d', signed(aChange.toFixed(1), '%') + ' last month vs the month before', aChange);
+    setDelta('kpi-att-d', signed(aChange.toFixed(1), '%') + ' this month vs last month', aChange);
 
     // Charts
     var revData = MONTH_LABELS.slice(from).map(function (m, i) { return [m, REVENUE[from + i]]; });
@@ -186,7 +165,33 @@
     classBars();
   }
 
-  $('period').addEventListener('change', render);
+  let request = 0;
+  async function refreshReport() {
+    const version = ++request;
+    const n = +$('period').value;
+    try {
+      const result = await GTG_PAYMENTS.rpc('payment_report',{p_months:n});
+      if (version !== request) return;
+      const months = result.months;
+      REVENUE = months.map(row => Number(row.amount));
+      MEMBERS = months.map(row => row.members);
+      NEW_MEMBERS = months.map(row => row.new_members);
+      ATTENDANCE = months.map(row => Number(row.avg_attendance));
+      MONTH_LABELS = months.map(row => new Date(row.month+'T12:00:00').toLocaleDateString('en-PH',{month:'short'}));
+      averageAttendance = Number(result.avgAttendance);
+      WEEKDAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label, i) =>
+        [label, Math.round(Number(result.weekdays[i]) || 0)]);
+      paidClasses = result.classes;
+      render();
+    } catch (err) {
+      if (version !== request) return;
+      $('kpi-revenue').textContent = 'Unavailable';
+      $('kpi-revenue-d').textContent = '';
+      $('chart-revenue').textContent = err.message || 'Could not load revenue.';
+      $('chart-classes').textContent = 'Could not load paid memberships.';
+    }
+  }
+  $('period').addEventListener('change', refreshReport);
   document.addEventListener('click', function (ev) {
     document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
       if (!d.contains(ev.target)) d.removeAttribute('open');
@@ -208,5 +213,5 @@
   window.addEventListener('afterprint', function () { document.title = originalTitle; });
   $('print-report').addEventListener('click', function () { window.print(); });
 
-  render();
+  GTG_PAYMENTS.watch(refreshReport,function (err) { $('chart-revenue').textContent = err.message; });
 })();

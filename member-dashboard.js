@@ -74,7 +74,7 @@
 
   async function loadPayments(client, memberId) {
     var result = await client.from('tbl_payment')
-      .select('paymentid,paymentstatus,paymentmethod,referenceno,amountpaid,paymentdate,bookingid,subscriptionplanid')
+      .select('paymentid,paymentstatus,paymentmethod,referenceno,amountpaid,paymentdate,item_name,bookingid,subscriptionplanid')
       .eq('memberid', memberId)
       .order('paymentdate', { ascending: false });
     if (result.error) throw result.error;
@@ -149,7 +149,7 @@
         reference: payment.referenceno,
         amount: payment.amountpaid,
         date: payment.paymentdate,
-        className: classById[classId] || planById[payment.subscriptionplanid] || ('Payment #' + payment.paymentid)
+        className: payment.item_name || classById[classId] || planById[payment.subscriptionplanid] || ('Payment #' + payment.paymentid)
       };
     });
   }

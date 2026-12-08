@@ -1,28 +1,12 @@
-/* =========================================================
-   checkout.js — shared payment popup (payment channels).
-   Usage:
-     GTGCheckout.open({
-       ref:     'Boxing',                       // used in the QR code text
-       lines:   [{ label: 'Boxing · 2 Sessions', amount: 650 }, ...],
-       total:   780,
-       what:    '2 Sessions for Boxing + 3 equipment items',
-       doneLabel: 'Back to Classes',            // optional
-       kind: 'class',                           // optional: 'class' | 'equipment' (how it is filed in the payment records)
-       className: 'Boxing',                     // optional: group name shown on the Payment page
-       category: '5 Sessions',                  // optional: package / item name shown on the Payment page
-       sessions: 5,                             // optional: sessions included (null = unlimited)
-       onConfirm: function (payment) { ... }   // optional; payment = { id, status, channel, via, email, total, lines, what, reference }
-
-   Every payment is saved as PENDING (payment-store.js). The owner verifies it later.
-     });
-   ========================================================= */
+/* Shared front-desk and receipt checkout. The server prices the purchase and
+   returns its pending payment ID before the receipt or follow-up is shown. */
 (function () {
   'use strict';
 
   var CHANNELS = {
     gcash: 'GCash',
     maya:  'Maya',
-    card:  'Credit / Debit Card',
+    card:  'Card terminal',
     bank:  'Bank Transfer',
     cash:  'Pay at Front Desk'
   };
@@ -55,7 +39,7 @@
 '      <label class="channel-option"><input type="radio" name="co-method" value="maya" />',
 '        <span class="channel-option__text channel-option__text--maya">maya</span></label>',
 '      <label class="channel-option"><input type="radio" name="co-method" value="card" />',
-'        <span class="channel-option__text">Credit / Debit Card</span></label>',
+'        <span class="channel-option__text">Card at front desk</span></label>',
 '      <label class="channel-option"><input type="radio" name="co-method" value="bank" />',
 '        <span class="channel-option__text">Bank Transfer</span></label>',
 '      <label class="channel-option channel-option--wide"><input type="radio" name="co-method" value="cash" />',
@@ -65,53 +49,26 @@
 '  <label for="co-email" class="visually-hidden">Email</label>',
 '  <input type="email" id="co-email" class="input-native" placeholder="Email" autocomplete="email" />',
 '  <div id="co-gcash-panel">',
-'    <h3>Scan to Pay</h3>',
-'    <div class="qr-payment"><img id="co-gcash-qr" src="" alt="GCash payment QR code" />',
-'      <p class="qr-payment__caption">Scan with your GCash app to pay <strong id="co-gcash-amount">\u20B10</strong></p></div>',
-'    <input type="text" id="co-gcash-ref" class="input-native" placeholder="GCash reference number" inputmode="numeric" aria-label="GCash reference number" />',
-'    <p class="field-hint">After paying, enter the reference number so the owner can verify your payment.</p>',
+'    <p class="field-hint">Use the gym’s GCash details from the front desk, then enter your payment reference.</p>',
+'    <input type="text" id="co-gcash-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
 '  </div>',
 '  <div id="co-maya-panel" hidden>',
-'    <h3>Scan to Pay</h3>',
-'    <div class="qr-payment"><img id="co-maya-qr" src="" alt="Maya payment QR code" />',
-'      <p class="qr-payment__caption">Scan with your Maya app to pay <strong id="co-maya-amount">\u20B10</strong></p></div>',
-'    <input type="text" id="co-maya-ref" class="input-native" placeholder="Maya reference number" inputmode="numeric" aria-label="Maya reference number" />',
-'    <p class="field-hint">After paying, enter the reference number so the owner can verify your payment.</p>',
+'    <p class="field-hint">Use the gym’s Maya details from the front desk, then enter your payment reference.</p>',
+'    <input type="text" id="co-maya-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
 '  </div>',
 '  <div id="co-card-panel" hidden>',
-'    <h3>Payment Method</h3>',
-'    <input type="text" id="co-card-number" class="input-native" placeholder="1234 1234 1234 1234" inputmode="numeric" aria-label="Card number" />',
-'    <div class="input-row">',
-'      <div><input type="text" id="co-card-expiry" class="input-native" placeholder="MM / YY" aria-label="Expiry date" /></div>',
-'      <div><input type="text" id="co-card-cvc" class="input-native" placeholder="CVC" inputmode="numeric" aria-label="CVC" /></div>',
-'    </div>',
-'    <h3>Cardholder name</h3>',
-'    <input type="text" id="co-card-name" class="input-native" placeholder="Full name on card" aria-label="Cardholder name" />',
-'    <h3>Country or Region</h3>',
-'    <select id="co-country" class="input-native select-native" aria-label="Country or region">',
-'      <option>Philippines</option><option>United States</option><option>Singapore</option><option>Australia</option>',
-'    </select>',
+'    <p class="field-hint">Pay at the gym’s card terminal and enter the receipt reference.</p>',
+'    <input type="text" id="co-card-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
 '  </div>',
 '  <div id="co-bank-panel" hidden>',
-'    <h3>Bank Transfer Details</h3>',
-'    <select id="co-bank-name" class="input-native select-native" aria-label="Bank">',
-'      <option value="BDO">BDO</option><option value="BPI">BPI</option><option value="UnionBank">UnionBank</option><option value="Metrobank">Metrobank</option>',
-'    </select>',
-'    <div class="bank-details">',
-'      <p><span>Account name</span> <strong>GTG Fitness</strong></p>',
-'      <p><span>Account no.</span> <strong>0000 0000 0000</strong></p>',
-'      <p class="bank-details__note">Send the exact total, then enter your transfer reference number below.</p>',
-'    </div>',
-'    <input type="text" id="co-bank-ref" class="input-native" placeholder="Transfer reference number" aria-label="Transfer reference number" />',
+'    <p class="field-hint">Use the gym’s bank transfer details from the front desk, then enter your payment reference.</p>',
+'    <input type="text" id="co-bank-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
 '  </div>',
 '  <div id="co-cash-panel" hidden>',
 '    <h3>Pay at the Front Desk</h3>',
 '    <p class="cash-note">Your order is reserved as pending. Pay the total at the GTG Fitness front desk; the owner will mark it verified once the cash is received.</p>',
 '  </div>',
-'  <div class="checkbox-row">',
-'    <input type="checkbox" id="co-save-info" />',
-'    <label for="co-save-info">Save my Information for faster checkout</label>',
-'  </div>',
+'  <p id="co-error" role="alert"></p>',
 '  <div class="payment-modal__actions">',
 '    <button type="button" class="btn btn-navy booking-continue-btn" id="co-confirm-btn">Continue</button>',
 '  </div>',
@@ -129,9 +86,7 @@
 
     var ids = ['form-view', 'success-view', 'summary-list', 'summary-total', 'email',
                'gcash-panel', 'maya-panel', 'card-panel', 'bank-panel', 'cash-panel',
-               'gcash-qr', 'gcash-amount', 'gcash-ref', 'maya-qr', 'maya-amount', 'maya-ref',
-               'card-number', 'card-expiry', 'card-cvc', 'card-name',
-               'bank-name', 'bank-ref', 'save-info', 'confirm-btn',
+               'gcash-ref', 'maya-ref', 'card-ref', 'bank-ref', 'error', 'confirm-btn',
                'success-title', 'success-line', 'done-btn'];
     ids.forEach(function (id) { els[id] = document.getElementById('co-' + id); });
 
@@ -139,9 +94,10 @@
       r.addEventListener('change', function () { showChannel(selected()); });
     });
     dialog.querySelectorAll('[data-co-close]').forEach(function (b) {
-      b.addEventListener('click', function () { dialog.close(); });
+      b.addEventListener('click', function () { if (!els['confirm-btn'].disabled) dialog.close(); });
     });
-    dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog && !els['confirm-btn'].disabled) dialog.close(); });
+    dialog.addEventListener('cancel', function (e) { if (els['confirm-btn'].disabled) e.preventDefault(); });
     els['confirm-btn'].addEventListener('click', confirm);
   }
 
@@ -154,43 +110,46 @@
     ['gcash', 'maya', 'card', 'bank', 'cash'].forEach(function (k) {
       els[k + '-panel'].hidden = k !== channel;
     });
-  }
-
-  function qrUrl(channel) {
-    return 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' +
-      encodeURIComponent('GTGFITNESS-' + channel.toUpperCase() + '-' + (order.ref || 'ORDER') + '-' + order.total);
-  }
-
-  function confirm() {
-    if (!order) return;
-    if (!els.email.value.trim()) { els.email.focus(); return; }
-
-    var channel = selected();
-    if (channel === 'card') {
-      var req = ['card-number', 'card-expiry', 'card-cvc', 'card-name'];
-      for (var i = 0; i < req.length; i++) {
-        if (!els[req[i]].value.trim()) { els[req[i]].focus(); return; }
+    var settings = (window.GTG_SUPABASE_CONFIG || {}).paymentChannels || {};
+    var merchant = settings[channel];
+    if (merchant && ['gcash', 'maya', 'bank'].includes(channel)) {
+      var panel = els[channel + '-panel'];
+      if (merchant.instructions) panel.querySelector('.field-hint').textContent = merchant.instructions;
+      if (merchant.qrImage && !panel.querySelector('.qr-payment')) {
+        var box = document.createElement('div');
+        box.className = 'qr-payment';
+        var qr = document.createElement('img');
+        qr.src = merchant.qrImage;
+        qr.alt = CHANNELS[channel] + ' merchant QR code';
+        box.appendChild(qr);
+        panel.prepend(box);
       }
     }
-    if (channel === 'bank' && !els['bank-ref'].value.trim()) { els['bank-ref'].focus(); return; }
-    if ((channel === 'gcash' || channel === 'maya') && !els[channel + '-ref'].value.trim()) { els[channel + '-ref'].focus(); return; }
+  }
 
+  async function confirm() {
+    if (!order || els['confirm-btn'].disabled) return;
+    var channel = selected();
+    var email = els.email.value.trim();
+    if (!email || !els.email.reportValidity()) { els.email.focus(); return; }
+    var reference = channel === 'cash' ? '' : els[channel + '-ref'].value.trim();
+    if (channel !== 'cash' && !reference) { els[channel + '-ref'].focus(); return; }
+    var via = CHANNELS[channel];
     var what = order.what || 'Your order';
-    var via = channel === 'bank' ? 'Bank Transfer (' + els['bank-name'].value + ')' : CHANNELS[channel];
-
-    var reference = '';
-    if (channel === 'bank') reference = els['bank-ref'].value.trim();
-    if (channel === 'gcash' || channel === 'maya') reference = els[channel + '-ref'].value.trim();
-
-    // Save the payment. It always starts as PENDING until the owner verifies it.
-    // (Card details are never saved, only the channel, reference number and email.)
-    var record = null;
-    if (window.GTG_PAYMENTS) {
-      record = window.GTG_PAYMENTS.add({
-        kind: order.kind, className: order.className || order.ref, category: order.category || what,
-        amount: order.total, via: via, reference: reference, email: els.email.value.trim(),
-        total: order.sessions
+    var id;
+    els.error.textContent = '';
+    els['confirm-btn'].disabled = true;
+    try {
+      id = await window.GTG_PAYMENTS.rpc('submit_checkout', {
+        p_key: order.requestKey, p_order: order.purchase, p_total: order.total,
+        p_method: via, p_reference: reference, p_email: email
       });
+      if (!id) throw new Error('No payment receipt was returned.');
+    } catch (err) {
+      els.error.textContent = err.message || 'Payment could not be submitted. Please retry.';
+      return;
+    } finally {
+      els['confirm-btn'].disabled = false;
     }
 
     els['success-title'].textContent = 'Payment submitted!';
@@ -207,7 +166,7 @@
     if (typeof order.onConfirm === 'function') {
       // details of the payment, so the page can show its own follow-up message
       order.onConfirm({
-        id: record ? record.id : null, status: 'pending',
+        id: String(id), status: 'pending',
         channel: channel, via: via, email: els.email.value.trim(),
         total: order.total, lines: order.lines || [], what: what,
         reference: reference
@@ -220,6 +179,8 @@
     open: function (o) {
       if (!dialog) build();
       order = o;
+      order.requestKey = crypto.randomUUID();
+      els.error.textContent = '';
 
       els['form-view'].hidden = false;
       els['success-view'].hidden = true;
@@ -237,18 +198,12 @@
       });
       els['summary-total'].textContent = peso(o.total);
 
-      ['email', 'card-number', 'card-expiry', 'card-cvc', 'card-name', 'bank-ref', 'gcash-ref', 'maya-ref'].forEach(function (k) {
+      ['email', 'card-ref', 'bank-ref', 'gcash-ref', 'maya-ref'].forEach(function (k) {
         els[k].value = '';
       });
-      els['bank-name'].selectedIndex = 0;
-      els['save-info'].checked = false;
       dialog.querySelector('input[name="co-method"][value="gcash"]').checked = true;
       showChannel('gcash');
 
-      els['gcash-amount'].textContent = peso(o.total);
-      els['gcash-qr'].src = qrUrl('gcash');
-      els['maya-amount'].textContent = peso(o.total);
-      els['maya-qr'].src = qrUrl('maya');
 
       dialog.showModal();
     }

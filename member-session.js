@@ -21,6 +21,10 @@
   'use strict';
 
   var KEY = 'gtg-member-session';
+  var cacheKey = KEY + ':' + (function () {
+    try { var id = sessionStorage.getItem('gtg-tab-auth-id'); return id || 'page'; }
+    catch (e) { return 'page'; }
+  })();
   var AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#dcdcd8"/>' +
     '<circle cx="100" cy="78" r="36" fill="#a9a9a4"/><path d="M28 200c4-44 36-68 72-68s68 24 72 68z" fill="#a9a9a4"/></svg>');
@@ -29,14 +33,14 @@
 
   function readCache() {
     try {
-      var v = JSON.parse(localStorage.getItem(KEY));
+      var v = JSON.parse(localStorage.getItem(cacheKey));
       return v && typeof v === 'object' ? v : {};
     } catch (e) { return {}; }
   }
   function writeCache() {
     try {
-      if (state.userId || state.first || state.last) localStorage.setItem(KEY, JSON.stringify(state));
-      else localStorage.removeItem(KEY);
+      if (state.userId || state.first || state.last) localStorage.setItem(cacheKey, JSON.stringify(state));
+      else localStorage.removeItem(cacheKey);
     } catch (e) { /* storage blocked: values live for this page only */ }
   }
 
