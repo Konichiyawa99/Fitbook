@@ -37,7 +37,9 @@ body .trainers-grid .trainer-card {
   margin: 0;
 }
 body .classes-grid .class-card { padding: 0.6rem 0.6rem 0.8rem; }
-body .trainers-grid .trainer-card { padding: 0.6rem 0.6rem 1.1rem; }
+/* equal space above the name and below the tags, and the content sits in the middle of the white panel
+   (a card can be stretched taller than its content when a card beside it is taller) */
+body .trainers-grid .trainer-card { padding: 0.85rem 0.6rem; justify-content: center; }
 
 /* ---------- pictures: one square size, cropped (never stretched) ---------- */
 body .classes-grid .class-card:not(.class-card--add) .class-card__img,
