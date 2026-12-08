@@ -376,14 +376,6 @@
       return;
     }
 
-    function coachRow(t) {
-      var on = t.name === pickedTrainer;
-      var pic = t.photo ? '<img src="' + escapeHtml(t.photo) + '" alt="" />'
-        : '<span aria-hidden="true">' + escapeHtml(t.name.replace(/^Coach /, '').charAt(0)) + '</span>';
-      return '<button type="button" class="coach-row' + (on ? ' is-selected' : '') + '" aria-pressed="' + on + '" data-coach="' + escapeHtml(t.name) + '">' +
-        '<span class="coach-row__pic">' + pic + '</span><span>' + escapeHtml(t.name) + '</span></button>';
-    }
-
     aside.innerHTML =
       '<h2 class="sched-date-title">' + dateText + '</h2>' +
       '<div class="sched-form">' +
@@ -393,10 +385,7 @@
         '<p class="sched-left">' + counterText(enr) + '</p>' +
         (fixedType ? '' : selectHtml('sched-type', 'Session Type', sessionTypesFor(enr.classKey), chosenType)) +
         selectHtml('sched-level', 'Class Difficulty', LEVELS, existing ? existing.level : '') +
-        '<div class="coach-dd">' +
-          '<button type="button" class="select-native coach-dd__toggle" id="coach-toggle" aria-expanded="false" aria-controls="coach-list">' + escapeHtml(pickedTrainer || 'Trainer') + '</button>' +
-          '<div class="coach-list" id="coach-list" role="group" aria-label="Trainer" hidden>' + coachList.map(coachRow).join('') + '</div>' +
-        '</div>' +
+        selectHtml('sched-trainer', 'Trainer', coachList.map(function (t) { return escapeHtml(t.name); }), escapeHtml(pickedTrainer)) +
         '<p class="sched-label">Time Available:</p>' +
         '<div id="sched-times"></div>' +
         '<p class="sched-error" id="sched-error" hidden>Please choose a ' + (fixedType ? '' : 'session type, ') + 'difficulty, trainer and time.</p>' +
@@ -430,22 +419,10 @@
     }
     renderTimes();
 
-    var coachButtons = aside.querySelectorAll('.coach-row');
-    var coachBox = aside.querySelector('.coach-dd'), coachToggle = document.getElementById('coach-toggle'), coachMenu = document.getElementById('coach-list');
-    function openCoaches(open) { coachMenu.hidden = !open; coachToggle.setAttribute('aria-expanded', String(open)); }
-    coachToggle.addEventListener('click', function () { openCoaches(coachMenu.hidden); });
-    coachBox.addEventListener('keydown', function (e) { if (e.key === 'Escape') { openCoaches(false); coachToggle.focus(); } });
-    coachBox.addEventListener('focusout', function (e) { if (e.relatedTarget && !coachBox.contains(e.relatedTarget)) openCoaches(false); });
-    coachButtons.forEach(function (b) {
-      b.addEventListener('click', function () {
-        coachButtons.forEach(function (x) { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-        pickedTrainer = b.getAttribute('data-coach');
-        pickedTime = '';
-        coachToggle.textContent = pickedTrainer;
-        openCoaches(false);
-        coachToggle.focus();
-        renderTimes();
-      });
+    document.getElementById('sched-trainer').addEventListener('change', function (e) {
+      pickedTrainer = e.target.value;
+      pickedTime = '';
+      renderTimes();
     });
 
     document.getElementById('sched-apply').addEventListener('click', async function () {
@@ -552,11 +529,6 @@
   });
   document.addEventListener('click', function (e) { if (!menu.contains(e.target)) hideMenu(); });
   document.addEventListener('scroll', hideMenu, true);
-  // a click outside the trainer dropdown closes it
-  document.addEventListener('click', function (e) {
-    var list = document.getElementById('coach-list');
-    if (list && !e.target.closest('.coach-dd')) { list.hidden = true; document.getElementById('coach-toggle').setAttribute('aria-expanded', 'false'); }
-  });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideMenu(); });
 
   monthSelect.addEventListener('change', function () {
