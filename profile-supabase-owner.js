@@ -1,19 +1,24 @@
-/* profile-supabase-owner.js
+/* profile-supabase-owner.js (v3)
  * Connects edit-profile-owner.html to Supabase.
- * Chain: auth.uid() -> tbl_user.authid -> tbl_user.userid -> tbl_employee.userid
- * Business name comes from tbl_owner (by employeeid).
  *
- * Requires (before logout.js): supabase-js CDN, supabase-client.js, this file.
+ *   tbl_user   : login account + personal details (first/last name, username, email, phone,
+ *                age, sex, address, birthdate, height, weight, profile photo)
+ *   tbl_owner  : business name only, found via tbl_user.userid -> tbl_employee.userid
+ *                -> tbl_owner.employeeid
+ *
+ * Page bottom, in this order:
+ *   supabase-js CDN, supabase-client.js, auth.js, profile-supabase-owner.js
  * The page's inline editor must dispatch a "gtg:field-saved" event.
+ * Nothing is read from or kept in localStorage.
  */
 (function () {
   "use strict";
 
   const BUCKET = "profile-images";
   const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-
-  const sb = window.sb;
-  if (!sb) { console.error("Supabase client (window.sb) not found. Check script order."); return; }
+  const ACCOUNT_COLUMNS =
+    "userid,username,firstname,lastname,email,phonenumber,age,sex,address,birthdate," +
+    "height_feet,height_inches,weight_kg,profile_image_url";
 
   // ---------- DOM ----------
   const rows = {};
@@ -30,9 +35,11 @@
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#dcdcd8"/>' +
     '<circle cx="100" cy="78" r="36" fill="#a9a9a4"/><path d="M28 200c4-44 36-68 72-68s68 24 72 68z" fill="#a9a9a4"/></svg>');
 
-  let employee = null;   // row from tbl_employee
-  let ownerRow = null;   // row from tbl_owner (may not exist yet)
-  let authUser = null;
+  let sb = null;         // Supabase client
+  let authUser = null;   // logged-in Supabase Auth user
+  let account = null;    // row from tbl_user
+  let employee = null;   // row from tbl_employee (links the account to tbl_owner)
+  let ownerRow = null;   // row from tbl_owner
 
   // ---------- UI helpers ----------
   let toastTimer;
@@ -62,7 +69,7 @@
     out.classList.toggle("is-empty", !!empty);
   }
 
-  // Hide the demo data from the HTML and block editing until real data is loaded
+  // Hide the demo values in the HTML and block editing until real data is loaded
   function showLoading() {
     setEditing(false);
     Object.keys(rows).forEach(k => { if (k !== "password") setRowText(k, "Loading…", true); });
@@ -75,16 +82,25 @@
     notify(msg, true, true);
   }
 
-  // ---------- Parsing helpers ----------
-  function formatHeight(e) {
-    if (e.height_feet === null || e.height_feet === undefined) return "";
-    return `${e.height_feet}'${e.height_inches ?? 0}"`;
+  // ---------- Value helpers ----------
+  function formatHeight(a) {
+    if (a.height_feet === null || a.height_feet === undefined) return "";
+    return a.height_feet + "'" + (a.height_inches === null || a.height_inches === undefined ? 0 : a.height_inches) + '"';
   }
 
   function formatDate(iso) {
     const d = new Date(iso + "T00:00:00");
     if (isNaN(d)) return iso;
     return d.toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
+  }
+
+  function normalizeGender(v) {
+    if (!v) return "";
+    const s = String(v).trim().toLowerCase();
+    if (s === "f" || s === "female") return "Female";
+    if (s === "m" || s === "male") return "Male";
+    if (s === "prefer not to say") return "Prefer not to say";
+    return String(v);
   }
 
   function parseHeight(text) {
@@ -110,8 +126,32 @@
     return Math.round(kg * 10) / 10;
   }
 
-  // ---------- Load ----------
-  // Fills the text AND data-default (the page's editor prefills boxes from it)
+  // ---------- What the page shows (always built from the saved database values) ----------
+  function nameParts() {
+    const parts = String(account.username || "").trim().split(/\s+/).filter(Boolean);
+    return {
+      first: account.firstname || parts[0] || "",
+      last: account.lastname || parts.slice(1).join(" ")
+    };
+  }
+
+  function pageValues() {
+    const n = nameParts();
+    return {
+      name: n,
+      email: authUser.email || account.email || "",
+      phone: account.phonenumber || "",
+      age: account.age === null || account.age === undefined ? "" : String(account.age),
+      height: formatHeight(account),
+      weight: account.weight_kg === null || account.weight_kg === undefined ? "" : account.weight_kg + " kg",
+      gender: normalizeGender(account.sex),
+      birthdate: account.birthdate || "",
+      businessname: ownerRow && ownerRow.businessname ? ownerRow.businessname : "",
+      address: account.address || ""
+    };
+  }
+
+  // Fills the text AND data-default (the page's editor prefills its boxes from it)
   function fill(key, raw, shown) {
     const row = rows[key];
     if (!row) return;
@@ -121,75 +161,100 @@
     setRowText(key, text || "Not set", !text);
   }
 
+  function paintAll() {
+    const v = pageValues();
+    if (rows.name) {
+      rows.name.dataset.first = v.name.first;
+      rows.name.dataset.last = v.name.last;
+      const full = (v.name.first + " " + v.name.last).trim();
+      setRowText("name", full || "Not set", !full);
+    }
+    ["email", "phone", "age", "height", "weight", "gender", "address", "businessname"]
+      .forEach(k => fill(k, v[k]));
+    fill("birthdate", v.birthdate, v.birthdate ? formatDate(v.birthdate) : "");
+    setRowText("password", "••••••••", false);
+    if (settingsName) {
+      settingsName.textContent = (v.name.first && v.name.last)
+        ? v.name.last + ", " + v.name.first
+        : (v.name.first || v.name.last || "Owner");
+    }
+    return v;
+  }
+
+  // Re-draws the page from the database values and resets the page editor's own copy,
+  // so a failed save never leaves an unsaved value on screen.
+  function syncPage(data) {
+    const v = paintAll();
+    if (data) Object.assign(data, v);
+  }
+
+  // ---------- Connect + load ----------
+  async function getClient() {
+    let auth = null;
+    if (window.GTG_AUTH_READY) auth = await window.GTG_AUTH_READY;
+    if (auth && auth.client) return auth.client;
+    if (window.sb) return window.sb;
+    throw (auth && auth.error) ||
+      new Error("Cannot connect to the database. Make sure the Supabase script tag comes before supabase-client.js.");
+  }
+
   async function init() {
+    sb = await getClient();
+
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { window.location.href = "index.html"; return false; }
     authUser = session.user;
-
     sb.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") window.location.href = "index.html";
     });
 
-    const { data: userRow, error: userErr } = await sb
-      .from("tbl_user").select("userid").eq("authid", authUser.id).maybeSingle();
-    if (userErr || !userRow) {
-      console.error("tbl_user lookup failed:", userErr);
-      failLoading("Could not load your account.");
+    // Login account + personal details live in tbl_user
+    const { data: acc, error: accErr } = await sb
+      .from("tbl_user").select(ACCOUNT_COLUMNS).eq("authid", authUser.id).maybeSingle();
+    if (accErr || !acc) {
+      console.error("tbl_user lookup failed:", accErr);
+      failLoading("Could not load your account" + (accErr ? ": " + accErr.message : "."));
       return false;
     }
+    account = acc;
 
+    // keep the email copy on tbl_user in step with the login email (best effort)
+    if (authUser.email && account.email !== authUser.email) {
+      const { data: synced, error: syncErr } = await sb.from("tbl_user")
+        .update({ email: authUser.email }).eq("userid", account.userid).select("userid").maybeSingle();
+      if (syncErr || !synced) console.warn("tbl_user email copy not synced:", syncErr);
+      else account.email = authUser.email;
+    }
+
+    // Business name: tbl_user.userid -> tbl_employee.userid -> tbl_owner.employeeid
     const { data: emp, error: empErr } = await sb
-      .from("tbl_employee").select("*").eq("userid", userRow.userid).maybeSingle();
-    if (empErr) {
-      console.error("tbl_employee load failed:", empErr);
-      failLoading("Could not load your profile: " + empErr.message);
-      return false;
-    }
-    if (!emp) {
-      failLoading("No owner profile found for your account. Please set up your employee record first.");
-      return false;
-    }
-    employee = emp;
+      .from("tbl_employee").select("employeeid").eq("userid", account.userid).maybeSingle();
+    if (empErr) console.error("tbl_employee load failed:", empErr);
+    employee = emp || null;
 
-    // Business name from tbl_owner
-    const { data: ownerRows, error: owErr } = await sb
-      .from("tbl_owner").select("ownerid, businessname")
-      .eq("employeeid", employee.employeeid).order("ownerid").limit(1);
-    if (owErr) console.error("tbl_owner load failed:", owErr);
-    ownerRow = (ownerRows && ownerRows[0]) || null;
-
-    const first = employee.firstname || "";
-    const last = employee.lastname || "";
-    if (rows.name) {
-      rows.name.dataset.first = first;
-      rows.name.dataset.last = last;
-      const full = `${first} ${last}`.trim();
-      setRowText("name", full || "Not set", !full);
-    }
-    fill("email", authUser.email);
-    fill("phone", employee.phonenumber);
-    fill("age", employee.age);
-    fill("height", formatHeight(employee));
-    fill("weight", employee.weight_kg !== null && employee.weight_kg !== undefined ? `${employee.weight_kg} kg` : "");
-    fill("gender", employee.sex);
-    fill("birthdate", employee.birthdate, employee.birthdate ? formatDate(employee.birthdate) : "");
-    fill("businessname", ownerRow ? ownerRow.businessname : "");
-    fill("address", employee.address);
-    setRowText("password", "••••••••", false);
-
-    setPhoto(employee.profile_image_url);
-    if (settingsName) {
-      settingsName.textContent = (first && last) ? `${last}, ${first}` : (first || last || "Owner");
+    if (employee) {
+      const { data: ownerRows, error: owErr } = await sb
+        .from("tbl_owner").select("ownerid, businessname")
+        .eq("employeeid", employee.employeeid).order("ownerid").limit(1);
+      if (owErr) console.error("tbl_owner load failed:", owErr);
+      ownerRow = (ownerRows && ownerRows[0]) || null;
     }
 
+    paintAll();
+    setPhoto(account.profile_image_url);
     setEditing(true);
+
+    if (!employee) {
+      notify("No owner record is linked to your account yet, so the Business Name can’t be saved. " +
+        "Everything else works.", true, true);
+    }
     return true;
   }
 
-  // ---------- Save ----------
-  async function updateEmployee(fields) {
-    const { data, error } = await sb.from("tbl_employee")
-      .update(fields).eq("employeeid", employee.employeeid).select("employeeid");
+  // ---------- Saving ----------
+  async function updateAccount(fields) {
+    const { data, error } = await sb.from("tbl_user")
+      .update(fields).eq("userid", account.userid).select("userid");
     if (error) {
       console.error("Save failed:", error);
       notify("Could not save: " + error.message, true);
@@ -200,11 +265,15 @@
       notify("Could not save. You may not have permission to update this profile.", true);
       return false;
     }
-    Object.assign(employee, fields);
+    Object.assign(account, fields);
     return true;
   }
 
   async function saveBusinessName(name) {
+    if (!employee) {
+      notify("Could not save business name: no owner record is linked to this account.", true);
+      return;
+    }
     const value = name || null;
     if (ownerRow) {
       const { data, error } = await sb.from("tbl_owner")
@@ -224,60 +293,78 @@
     const { key, data, password } = detail || {};
     if (!key || !data) return;
 
-    switch (key) {
-      case "name": {
-        const n = data.name || {};
-        if (await updateEmployee({ firstname: n.first || null, lastname: n.last || null })) {
-          if (settingsName) settingsName.textContent = `${n.last}, ${n.first}`;
+    try {
+      switch (key) {
+        case "name": {
+          const n = data.name || {};
+          const full = ((n.first || "") + " " + (n.last || "")).trim();
+          // tbl_user holds first name, last name and the full name ("First Last") in username
+          if (await updateAccount({ firstname: n.first || null, lastname: n.last || null, username: full || null })) {
+            // keep the first/last copy on the employee row in step (best effort)
+            if (employee) {
+              const { error } = await sb.from("tbl_employee")
+                .update({ firstname: n.first || null, lastname: n.last || null })
+                .eq("employeeid", employee.employeeid);
+              if (error) console.warn("Employee name copy not updated:", error);
+            }
+          }
+          break;
         }
-        break;
+        case "email": {
+          const email = String(data.email || "").trim();
+          if (!email || email.toLowerCase() === String(authUser.email || "").toLowerCase()) break;
+          const { data: res, error } = await sb.auth.updateUser({ email });
+          if (error) { console.error(error); notify("Could not update email: " + error.message, true); break; }
+          const verified = res && res.user && res.user.email;
+          if (verified && verified.toLowerCase() === email.toLowerCase()) {
+            authUser.email = verified;                       // changed straight away
+            await updateAccount({ email: verified });
+          } else {
+            notify("Check your new email address to confirm the change.");
+          }
+          break;
+        }
+        case "password": {
+          if (!password) break;
+          const { error } = await sb.auth.updateUser({ password });
+          if (error) { console.error(error); notify("Could not update password: " + error.message, true); }
+          break;
+        }
+        case "phone":
+          await updateAccount({ phonenumber: data.phone || null });
+          break;
+        case "age": {
+          const age = parseInt(data.age, 10);
+          await updateAccount({ age: isFinite(age) ? age : null });
+          break;
+        }
+        case "height": {
+          const h = parseHeight(data.height);
+          if (!h) { notify("Could not read that height.", true); break; }
+          await updateAccount(h);
+          break;
+        }
+        case "weight": {
+          const kg = parseWeightKg(data.weight);
+          if (kg === undefined) { notify("Could not read that weight.", true); break; }
+          await updateAccount({ weight_kg: kg });
+          break;
+        }
+        case "gender":
+          await updateAccount({ sex: data.gender || null });
+          break;
+        case "birthdate":
+          await updateAccount({ birthdate: data.birthdate || null });
+          break;
+        case "businessname":
+          await saveBusinessName(data.businessname);
+          break;
+        case "address":
+          await updateAccount({ address: data.address || null });
+          break;
       }
-      case "email": {
-        const email = String(data.email || "").trim();
-        if (!email || email === authUser.email) break;
-        const { error } = await sb.auth.updateUser({ email });
-        if (error) { console.error(error); notify("Could not update email: " + error.message, true); }
-        else notify("Check your new email address to confirm the change.");
-        break;
-      }
-      case "password": {
-        if (!password) break;
-        const { error } = await sb.auth.updateUser({ password });
-        if (error) { console.error(error); notify("Could not update password: " + error.message, true); }
-        break;
-      }
-      case "phone":
-        await updateEmployee({ phonenumber: data.phone || null });
-        break;
-      case "age": {
-        const age = parseInt(data.age, 10);
-        await updateEmployee({ age: isFinite(age) ? age : null });
-        break;
-      }
-      case "height": {
-        const h = parseHeight(data.height);
-        if (!h) { notify("Could not read that height.", true); break; }
-        await updateEmployee(h);
-        break;
-      }
-      case "weight": {
-        const kg = parseWeightKg(data.weight);
-        if (kg === undefined) { notify("Could not read that weight.", true); break; }
-        await updateEmployee({ weight_kg: kg });
-        break;
-      }
-      case "gender":
-        await updateEmployee({ sex: data.gender || null });
-        break;
-      case "birthdate":
-        await updateEmployee({ birthdate: data.birthdate || null });
-        break;
-      case "businessname":
-        await saveBusinessName(data.businessname);
-        break;
-      case "address":
-        await updateEmployee({ address: data.address || null });
-        break;
+    } finally {
+      syncPage(data);
     }
   }
 
@@ -285,7 +372,7 @@
   showLoading();
   const ready = init().catch(err => {
     console.error("Profile init failed:", err);
-    failLoading("Something went wrong loading your profile.");
+    failLoading((err && err.message) || "Something went wrong loading your profile.");
     return false;
   });
 
@@ -306,26 +393,31 @@
       if (!/^image\/(jpeg|png)$/.test(file.type)) return;
       if (file.size > MAX_PHOTO_BYTES) return;
 
-      const path = `${authUser.id}/profile.jpg`;
+      const previous = account.profile_image_url;
+      const path = authUser.id + "/profile.jpg";
       const { error: upErr } = await sb.storage.from(BUCKET)
         .upload(path, file, { upsert: true, contentType: file.type });
       if (upErr) {
         console.error("Upload failed:", upErr);
         notify("Could not upload photo: " + upErr.message, true);
+        setPhoto(previous);                                    // the page already previewed the new file
         return;
       }
       const { data } = sb.storage.from(BUCKET).getPublicUrl(path);
-      const url = `${data.publicUrl}?v=${Date.now()}`;
-      if (await updateEmployee({ profile_image_url: url })) setPhoto(url);
+      const url = data.publicUrl + "?v=" + Date.now();
+      if (await updateAccount({ profile_image_url: url })) setPhoto(url);
+      else setPhoto(previous);
     });
   }
 
   if (removeBtn) {
     removeBtn.addEventListener("click", async () => {
       if (!(await ready)) return;
-      const { error: rmErr } = await sb.storage.from(BUCKET).remove([`${authUser.id}/profile.jpg`]);
+      const previous = account.profile_image_url;
+      const { error: rmErr } = await sb.storage.from(BUCKET).remove([authUser.id + "/profile.jpg"]);
       if (rmErr) console.error("Could not delete file:", rmErr);
-      if (await updateEmployee({ profile_image_url: null })) setPhoto(null);
+      if (await updateAccount({ profile_image_url: null })) setPhoto(null);
+      else setPhoto(previous);
     });
   }
 })();
