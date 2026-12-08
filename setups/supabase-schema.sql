@@ -372,7 +372,8 @@ $$;
 -- employee addresses, phone numbers, etc.
 create view public.vw_trainer_public as
   select t.trainerid, e.firstname, e.lastname, t.specialty,
-         t.specialties, e.profile_image_url as photo_url
+         t.specialties, e.profile_image_url as photo_url,
+         t.bio, t.rating, t.work_days, t.shift_start, t.shift_end
   from public.tbl_trainer t
   join public.tbl_employee e on e.employeeid = t.employeeid;
 

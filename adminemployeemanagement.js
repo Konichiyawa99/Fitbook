@@ -119,13 +119,10 @@
     panel.appendChild(dl);
 
     var actions = el('div', 'tm-details__actions');
-    var del = el('button', 'tm-btn tm-btn--danger', 'Delete');
-    del.type = 'button';
-    del.addEventListener('click', function () { confirmDelete(e); });
     var edit = el('button', 'tm-btn tm-btn--primary', 'Edit details');
     edit.type = 'button';
     edit.addEventListener('click', function () { openForm(e); });
-    actions.appendChild(del); actions.appendChild(edit);
+    actions.appendChild(edit);
     panel.appendChild(actions);
     return panel;
   }

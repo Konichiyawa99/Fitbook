@@ -19,6 +19,6 @@
 .tm-chip--warn { background: #fdf0d5; color: #8a5a00; }
 .tm-chip--ok { background: var(--tm-green-bg, #dff5e3); color: var(--tm-green-ink, #1b7a31); }
 .tm-chip--bad { background: var(--tm-red-bg, #fbe3e6); color: var(--tm-red-ink, #a11d31); }
-.emp-page .tm-details__actions { justify-content: space-between; }
 .emp-page .tm-btn--danger { margin-right: 0; }
 .emp-page a.tm-add-card { text-decoration: none; }
+.emp-page .tm-details__actions { justify-content: flex-end; }
