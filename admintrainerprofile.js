@@ -502,7 +502,7 @@
 
     var form = h('form', { class: 'tp-card tp-form', novalidate: true, 'aria-label': isNew ? 'Add trainer' : 'Edit ' + (t.first || 'trainer') }, [
       h('h2', { class: 'tm-panel__title', text: 'Profile' }),
-      h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [urlIn, uploadBtn, fileIn])]),
+      h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [uploadBtn, fileIn])   /* upload only: no image-link box */]),
       field('First name', firstIn),
       field('Last name', lastIn),
       CAN_RATE ? field('Rating', ratingIn) : null,

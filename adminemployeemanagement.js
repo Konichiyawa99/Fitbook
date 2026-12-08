@@ -110,14 +110,12 @@
   function fact(dl, label, value) { dl.appendChild(el('dt', '', label)); dl.appendChild(el('dd', '', value)); }
 
   function buildDetails(e) {
-    // identical layout to the trainer card: status on top, bio in the middle, Shift + Works at the bottom
+    // same structure as the trainer card: status chip top right, bio, facts, Edit details bottom right
     var panel = el('div', 'tm-panel tm-details');
     var top = el('div', 'tm-details__top');
-    top.appendChild(statusChip(e.status));
-    var edit = el('a', 'emp-edit-link', 'Edit');
-    edit.href = 'owneremployeeprofile.html?id=' + encodeURIComponent(e.id);
-    edit.setAttribute('aria-label', 'Edit details for ' + fullName(e));
-    top.appendChild(edit);
+    var chip = statusChip(e.status);
+    chip.style.marginLeft = 'auto';
+    top.appendChild(chip);
     panel.appendChild(top);
     panel.appendChild(el('p', 'tm-bio', e.bio || 'No bio yet.'));
 
@@ -127,7 +125,15 @@
     var dl = el('dl', 'tm-facts');
     fact(dl, 'Shift', e.start && e.end ? fmtTime(e.start) + ' \u2013 ' + fmtTime(e.end) : '\u2014');
     fact(dl, 'Works', works);
+    fact(dl, 'Email', e.email || '\u2014');
+    fact(dl, 'Phone', e.phone || '\u2014');
     panel.appendChild(dl);
+
+    var actions = el('div', 'tm-details__actions');
+    var edit = el('a', 'tm-btn tm-btn--primary', 'Edit details');
+    edit.href = 'owneremployeeprofile.html?id=' + encodeURIComponent(e.id);
+    actions.appendChild(edit);
+    panel.appendChild(actions);
     return panel;
   }
 
