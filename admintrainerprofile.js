@@ -515,17 +515,6 @@
       h('div', { class: 'tm-field tm-field--wide' }, [h('span', { class: 'tm-label', text: 'Usual working days' }), dayBox]),
       error,
       h('div', { class: 'tp-actions' }, [
-        isNew ? null : h('button', {
-          type: 'button', class: 'tm-btn tm-btn--danger',
-          onclick: function () {
-            if (!window.confirm('Delete ' + (t.first || 'this trainer') + '? This cannot be undone.')) return;
-            deleteTrainer(t).then(function () { window.location.href = BACK; })
-              .catch(function (err) {
-                console.error('Could not delete the trainer:', err);
-                showError(err && err.message ? err.message : 'Could not delete the trainer.');
-              });
-          }
-        }, ['Delete trainer']),
         h('a', { class: 'tm-btn tm-btn--ghost', href: BACK }, ['Cancel']),
         h('button', { type: 'submit', class: 'tm-btn tm-btn--primary' }, [isNew ? 'Add trainer' : 'Save changes'])
       ])

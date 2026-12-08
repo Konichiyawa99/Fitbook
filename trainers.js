@@ -1,6 +1,6 @@
 /* GTG Fitness - member Trainers page.
-   Reads the public view vw_trainer_public (name, photo, specialties only):
-   no private employee details are exposed. Run setups/supabase-trainer-migration.sql first. */
+   Reads the public view vw_trainer_public (name, photo, specialties, bio, rating, shift and working days):
+   no email, phone or other private employee details are exposed. Run setups/supabase-trainer-migration.sql first. */
 (function () {
   'use strict';
 
@@ -31,6 +31,44 @@
     return list.filter(function (k) { return LABELS[k]; });
   }
 
+  var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var openId = null;
+  var hasDetails = true;   // false if the view hasn't been updated yet (see setups/supabase-trainer-migration.sql)
+
+  function fmtTime(t) {
+    if (!t) return '';
+    var p = String(t).split(':'), hr = +p[0];
+    return (((hr + 11) % 12) + 1) + ':' + p[1] + ' ' + (hr < 12 ? 'AM' : 'PM');
+  }
+  function chevron() {
+    var s = mk('span');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
+    return s;
+  }
+  function stars(n) {
+    var w = mk('span', 'tm-stars');
+    w.setAttribute('role', 'img'); w.setAttribute('aria-label', n + ' out of 5 stars');
+    for (var i = 1; i <= 5; i++) w.appendChild(mk('span', i <= n ? '' : 'off', '\u2605'));
+    return w;
+  }
+  function fact(dl, label, value) { dl.appendChild(mk('dt', '', label)); dl.appendChild(mk('dd', '', value || '\u2014')); }
+
+  // read-only: members can look, not change anything. No email or phone is shown.
+  function buildDetails(row) {
+    var panel = mk('div', 'tm-panel tm-details');
+    var top = mk('div', 'tm-details__top');
+    top.appendChild(stars(Number(row.rating) || 0));
+    panel.appendChild(top);
+    panel.appendChild(mk('p', 'tm-bio', row.bio || (hasDetails ? 'No bio yet.' : 'Details are not available yet.')));
+    var days = Array.isArray(row.work_days) ? row.work_days.map(Number).sort() : [];
+    var dl = mk('dl', 'tm-facts');
+    fact(dl, 'Shift', row.shift_start && row.shift_end ? fmtTime(row.shift_start) + ' \u2013 ' + fmtTime(row.shift_end) : '');
+    fact(dl, 'Works', days.length === 7 ? 'Every day' : days.map(function (d) { return DAY_NAMES[d]; }).join(', '));
+    panel.appendChild(dl);
+    return panel;
+  }
+
   function render() {
     var selected = filter.value.trim().toLowerCase();
     grid.textContent = '';
@@ -41,17 +79,32 @@
       if (selected !== 'all categories' && labels.indexOf(selected) === -1) return;
       shown++;
 
+      var id = String(row.trainerid);
+      var isOpen = openId === id;
       var name = 'Coach ' + (row.firstname || '').trim();
-      var card = mk('article', 'trainer-card');
-      card.appendChild(mk('h2', 'trainer-card__name', name));
+      var card = mk('article', 'trainer-card tm-card' + (isOpen ? ' is-open' : ''));
+      var rowEl = mk('div', 'tm-card__row');
+      var main = mk('div', 'tm-card__main');
+      main.appendChild(mk('h2', 'trainer-card__name', name));
+      var wrap = mk('div', 'tm-card__photo-wrap');
       var img = mk('img', 'trainer-card__photo');
       img.alt = name;
       img.addEventListener('error', function () { if (img.src !== PLACEHOLDER) img.src = PLACEHOLDER; });
       img.src = row.photo_url || PLACEHOLDER;
-      card.appendChild(img);
+      var toggle = mk('button', 'tm-card__toggle');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      toggle.setAttribute('aria-label', (isOpen ? 'Hide details for ' : 'Show details for ') + name);
+      toggle.appendChild(chevron());
+      toggle.addEventListener('click', function () { openId = isOpen ? null : id; render(); });
+      wrap.appendChild(img); wrap.appendChild(toggle);
+      main.appendChild(wrap);
       var tags = mk('ul', 'tag-list');
       keys.forEach(function (k) { tags.appendChild(mk('li', 'tag tag--' + k, LABELS[k])); });
-      card.appendChild(tags);
+      main.appendChild(tags);
+      rowEl.appendChild(main);
+      if (isOpen) rowEl.appendChild(buildDetails(row));
+      card.appendChild(rowEl);
       grid.appendChild(card);
     });
     empty.hidden = shown !== 0;
@@ -61,10 +114,15 @@
 
   empty.textContent = 'Loading trainers…';
   empty.hidden = false;
+  var BASE = 'trainerid,firstname,lastname,specialty,specialties,photo_url';
   window.GTG_SUPABASE_READY.then(function (client) {
-    return client.from('vw_trainer_public')
-      .select('trainerid,firstname,lastname,specialty,specialties,photo_url')
-      .order('firstname');
+    // ask for the details too; if the view hasn't been updated yet, fall back to the basics
+    return client.from('vw_trainer_public').select(BASE + ',bio,rating,work_days,shift_start,shift_end').order('firstname')
+      .then(function (res) {
+        if (!res.error) return res;
+        hasDetails = false;
+        return client.from('vw_trainer_public').select(BASE).order('firstname');
+      });
   }).then(function (res) {
     if (res.error) throw res.error;
     trainers = res.data || [];

@@ -86,3 +86,18 @@ create policy "profile photos admin delete" on storage.objects
   for delete to authenticated using (
     bucket_id = 'profile-images' and public.is_admin() and (storage.foldername(name))[1] = 'trainers'
   );
+
+
+-- ---------------------------------------------------------------------
+-- Member Trainers page: show bio, rating, shift and working days when the arrow is opened.
+-- The new columns are added at the END of the view, so this works on the existing view.
+-- Still no email, phone, address or age.
+-- ---------------------------------------------------------------------
+create or replace view public.vw_trainer_public as
+  select t.trainerid, e.firstname, e.lastname, t.specialty,
+         t.specialties, e.profile_image_url as photo_url,
+         t.bio, t.rating, t.work_days, t.shift_start, t.shift_end
+  from public.tbl_trainer t
+  join public.tbl_employee e on e.employeeid = t.employeeid;
+
+grant select on public.vw_trainer_public to anon, authenticated;
