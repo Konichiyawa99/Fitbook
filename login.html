@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -106,7 +105,9 @@
         <h1 class="auth-title">LOG IN TO <span>GTG FITNESS</span></h1>
         <p class="auth-subtitle">Access the system by logging in here.</p>
 
-        <form class="auth-form" id="loginForm" novalidate>
+        <form class="auth-form" id="loginForm" novalidate
+              data-max-attempts="5"
+              data-lock-minutes="5">
 
           <div class="field">
             <svg class="field__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -173,7 +174,85 @@
 </div>
 
 <script>
-   document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+  // ---- Login attempt limiter (5 failed attempts = 5 minute lock) ----
+  // Limits are read from data-max-attempts and data-lock-minutes on the <form>,
+  // so you can change them in the HTML without touching this script.
+  var loginFormEl = document.getElementById('loginForm');
+  function readPositiveNumber(value, fallback) {
+    var n = parseFloat(value);
+    return isFinite(n) && n > 0 ? n : fallback;
+  }
+  var MAX_ATTEMPTS = Math.floor(readPositiveNumber(loginFormEl.dataset.maxAttempts, 5));
+  var LOCK_MINUTES = readPositiveNumber(loginFormEl.dataset.lockMinutes, 5);
+  var LOCK_MS = LOCK_MINUTES * 60 * 1000;
+  var LOCK_KEY = 'gtg_login_lock';
+
+  function getLockState() {
+    try {
+      return JSON.parse(localStorage.getItem(LOCK_KEY)) || { count: 0, lockedUntil: 0 };
+    } catch (e) { return { count: 0, lockedUntil: 0 }; }
+  }
+  function saveLockState(state) {
+    try { localStorage.setItem(LOCK_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function clearLockState() {
+    try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
+  }
+  function lockRemainingMs() {
+    return Math.max(0, getLockState().lockedUntil - Date.now());
+  }
+  function registerFailedAttempt() {
+    var state = getLockState();
+    // If an old lock already expired, start counting fresh
+    if (state.lockedUntil && state.lockedUntil <= Date.now()) {
+      state = { count: 0, lockedUntil: 0 };
+    }
+    state.count += 1;
+    if (state.count >= MAX_ATTEMPTS) {
+      state.lockedUntil = Date.now() + LOCK_MS;
+      state.count = 0;
+    }
+    saveLockState(state);
+  }
+
+  var submitBtn = document.querySelector('#loginForm button[type="submit"]');
+  var lockTimer = null;
+
+  function lockMessage() {
+    var mins = Math.ceil(lockRemainingMs() / 60000);
+    return 'Please wait for ' + mins + (mins === 1 ? ' min' : ' mins') + '.';
+  }
+
+  function applyLockUI() {
+    var err = document.getElementById('formError');
+    if (lockRemainingMs() > 0) {
+      submitBtn.disabled = true;
+      err.textContent = lockMessage();
+      err.classList.add('is-visible');
+      if (!lockTimer) {
+        lockTimer = setInterval(function () {
+          if (lockRemainingMs() <= 0) {
+            clearInterval(lockTimer);
+            lockTimer = null;
+            clearLockState();
+            submitBtn.disabled = false;
+            err.textContent = '';
+            err.classList.remove('is-visible');
+          } else {
+            err.textContent = lockMessage();
+          }
+        }, 1000);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // If the user is still locked when the page loads (or refreshes)
+  applyLockUI();
+
+  // ---- Password show/hide toggle ----
+  document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var input = document.getElementById(btn.getAttribute('data-toggle-password'));
       var showing = input.type === 'text';
@@ -182,74 +261,89 @@
     });
   });
 
-  
+  // ---- Login submit ----
   document.getElementById('loginForm').addEventListener('submit', async function (event) {
-  event.preventDefault();
-  document.getElementById('formError').classList.remove('is-visible');
-  document.querySelectorAll('.field').forEach(function (f) { f.classList.remove('has-error'); });
+    event.preventDefault();
 
-  const emailInput = document.getElementById('email').value.trim();
-  const passwordInput = document.getElementById('password').value;
+    // Block if currently locked
+    if (applyLockUI()) return;
 
-  
-  var err = document.getElementById('formError');
-  function showError(msg, inputs) {
-    err.textContent = msg;
-    err.classList.add('is-visible');
-    inputs.forEach(function (i) { i.closest('.field').classList.add('has-error'); });
-    inputs[0].focus();
-  }
-  var emailEl = document.getElementById('email');
-  var passEl  = document.getElementById('password');
+    document.getElementById('formError').classList.remove('is-visible');
+    document.querySelectorAll('.field').forEach(function (f) { f.classList.remove('has-error'); });
 
-  if (!emailInput)                  { return showError('Please enter your email first.', [emailEl]); }
-  if (!emailEl.checkValidity())     { return showError('That email doesn\u2019t look right. Please check it.', [emailEl]); }
-  if (!passwordInput)               { return showError('Please enter your password.', [passEl]); }
+    const emailInput = document.getElementById('email').value.trim();
+    const passwordInput = document.getElementById('password').value;
 
-  try {
-    var client = await window.GTG_SUPABASE_READY;
-    if (!client || !client.auth) {
-      throw new Error('Log in is unavailable right now (connection setup did not load).');
+    var err = document.getElementById('formError');
+    function showError(msg, inputs) {
+      err.textContent = msg;
+      err.classList.add('is-visible');
+      inputs.forEach(function (i) { i.closest('.field').classList.add('has-error'); });
+      inputs[0].focus();
     }
-    var result = await client.auth.signInWithPassword({ email: emailInput, password: passwordInput });
-    if (result.error) throw result.error;
+    var emailEl = document.getElementById('email');
+    var passEl  = document.getElementById('password');
 
-    var userResult = await client.from('tbl_user')
-      .select('usertypeid')
-      .eq('authid', result.data.user.id)
-      .maybeSingle();
-    if (userResult.error) throw userResult.error;
-    if (!userResult.data || !userResult.data.usertypeid) {
-      throw new Error('Your account profile is missing. Ask an administrator to check the Supabase user record.');
+    if (!emailInput)              { return showError('Please enter your email first.', [emailEl]); }
+    if (!emailEl.checkValidity()) { return showError('That email doesn\u2019t look right. Please check it.', [emailEl]); }
+    if (!passwordInput)           { return showError('Please enter your password.', [passEl]); }
+
+    try {
+      var client = await window.GTG_SUPABASE_READY;
+      if (!client || !client.auth) {
+        throw new Error('Log in is unavailable right now (connection setup did not load).');
+      }
+      var result = await client.auth.signInWithPassword({ email: emailInput, password: passwordInput });
+
+      if (result.error) {
+        // Count this as a failed attempt
+        registerFailedAttempt();
+        if (applyLockUI()) {
+          [emailEl, passEl].forEach(function (i) { i.closest('.field').classList.add('has-error'); });
+          return;
+        }
+        throw result.error;
+      }
+
+      // Successful login: reset the counter
+      clearLockState();
+
+      var userResult = await client.from('tbl_user')
+        .select('usertypeid')
+        .eq('authid', result.data.user.id)
+        .maybeSingle();
+      if (userResult.error) throw userResult.error;
+      if (!userResult.data || !userResult.data.usertypeid) {
+        throw new Error('Your account profile is missing. Ask an administrator to check the Supabase user record.');
+      }
+
+      var typeResult = await client.from('tbl_usertype')
+        .select('typename')
+        .eq('usertypeid', userResult.data.usertypeid)
+        .maybeSingle();
+      if (typeResult.error) throw typeResult.error;
+
+      var role = typeResult.data && String(typeResult.data.typename).toLowerCase();
+      // The database derives the actor and role from this authenticated session.
+      // A logging problem must not prevent a valid sign-in.
+      if (role === 'owner' || role === 'admin') {
+        try {
+          var auditResult = await client.rpc('record_sign_in');
+          if (auditResult.error) console.error('Could not record sign-in:', auditResult.error);
+        } catch (auditError) { console.error('Could not record sign-in:', auditError); }
+      }
+      var dashboards = {
+        owner: 'ownerdashboard.html',
+        admin: 'admindashboard.html',
+        trainer: 'trainerdashboard.html',
+        member: 'memberdashboard.html'
+      };
+      window.location.href = dashboards[role] || dashboards.member;
+    } catch (error) {
+      console.error('GTG sign-in failed:', error);
+      showError(error.message || 'Unable to log in. Please try again.', [emailEl, passEl]);
     }
-
-    var typeResult = await client.from('tbl_usertype')
-      .select('typename')
-      .eq('usertypeid', userResult.data.usertypeid)
-      .maybeSingle();
-    if (typeResult.error) throw typeResult.error;
-
-    var role = typeResult.data && String(typeResult.data.typename).toLowerCase();
-    // The database derives the actor and role from this authenticated session.
-    // A logging problem must not prevent a valid sign-in.
-    if (role === 'owner' || role === 'admin') {
-      try {
-        var auditResult = await client.rpc('record_sign_in');
-        if (auditResult.error) console.error('Could not record sign-in:', auditResult.error);
-      } catch (auditError) { console.error('Could not record sign-in:', auditError); }
-    }
-    var dashboards = {
-      owner: 'ownerdashboard.html',
-      admin: 'admindashboard.html',
-      trainer: 'trainerdashboard.html',
-      member: 'memberdashboard.html'
-    };
-    window.location.href = dashboards[role] || dashboards.member;
-  } catch (error) {
-    console.error('GTG sign-in failed:', error);
-    showError(error.message || 'Unable to log in. Please try again.', [emailEl, passEl]);
-  }
-});
+  });
 </script>
 
 <script src="supabase-client.js"></script>
