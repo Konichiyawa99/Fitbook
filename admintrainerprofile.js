@@ -306,6 +306,11 @@
   root.appendChild(h('div', { class: 'tp-layout' }, [buildForm(), calCard]));
   drawCalendar();
 
+  // Personal Check in and out Log (owner/admin only see it when editing an existing trainer)
+  if (!isNew && draft.employeeId && window.GTGProfileAttendance) {
+    GTGProfileAttendance.mount(root, { employeeId: draft.employeeId });
+  }
+
   /* ----- calendar ----- */
 
   function drawCalendar() {
