@@ -1,4 +1,4 @@
-/* profile-supabase-admin.js (v2)
+/* profile-supabase-admin.js (v3)
  * Connects edit-profile-admin.html to Supabase.
  *
  *   tbl_user   : login account + personal details (first/last name, username, email, phone,
@@ -31,7 +31,7 @@
   const settingsImg = document.querySelector(".settings-panel__profile img");
   const settingsName = document.querySelector(".settings-panel__profile-name");
 
-  // The positions an admin can pick come from the page's own data-options (read once, here)
+  // The positions an admin can pick: Owner / Admin, Front Desk Admin, Operations Manager
   const POSITIONS = String((rows.position && rows.position.dataset.options) ||
     "Owner / Admin|Front Desk Admin|Operations Manager").split("|").filter(Boolean);
 
@@ -142,7 +142,7 @@
 
   // The page builds its drop-down from data-options each time Edit is clicked. Make sure the
   // saved position is always one of the choices, so opening the editor never changes it by accident:
-  //  - a saved value that is not in the list (e.g. "Admin") is added as the first choice
+  //  - a saved value that is not in the list is added as the first choice
   //  - no saved position gives a blank first choice instead of silently picking "Owner / Admin"
   function refreshPositionOptions(current) {
     if (!rows.position) return;
@@ -217,12 +217,16 @@
 
   // ---------- Connect + load ----------
   async function getClient() {
+    // auth.js may finish after this file, so wait briefly for it instead of giving up
+    for (let i = 0; i < 50 && !window.GTG_AUTH_READY && !window.sb; i++) {
+      await new Promise(r => setTimeout(r, 100));
+    }
     let auth = null;
     if (window.GTG_AUTH_READY) auth = await window.GTG_AUTH_READY;
     if (auth && auth.client) return auth.client;
     if (window.sb) return window.sb;
     throw (auth && auth.error) ||
-      new Error("Cannot connect to the database. Make sure the Supabase script tag comes before supabase-client.js.");
+      new Error("Cannot connect to the database. Check that the Supabase script comes before supabase-client.js and auth.js.");
   }
 
   async function init() {
@@ -430,9 +434,10 @@
       if (file.size > MAX_PHOTO_BYTES) return;
 
       const previous = account.profile_image_url;
-      const path = authUser.id + "/profile.jpg";
+      const ext = file.type === "image/png" ? "png" : "jpg";
+      const path = authUser.id + "/profile." + ext;
       const { error: upErr } = await sb.storage.from(BUCKET)
-        .upload(path, file, { upsert: true, contentType: file.type });
+        .upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
       if (upErr) {
         console.error("Upload failed:", upErr);
         notify("Could not upload photo: " + upErr.message, true);
@@ -450,7 +455,8 @@
     removeBtn.addEventListener("click", async () => {
       if (!(await ready)) return;
       const previous = account.profile_image_url;
-      const { error: rmErr } = await sb.storage.from(BUCKET).remove([authUser.id + "/profile.jpg"]);
+      const { error: rmErr } = await sb.storage.from(BUCKET)
+        .remove([authUser.id + "/profile.jpg", authUser.id + "/profile.png"]);
       if (rmErr) console.error("Could not delete file:", rmErr);
       if (await updateAccount({ profile_image_url: null })) setPhoto(null);
       else setPhoto(previous);
