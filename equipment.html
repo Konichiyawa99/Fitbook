@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
 <link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="equipment.css?v=2" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 </head>
 <body>
@@ -29,9 +30,9 @@
       </summary>
       <div class="settings-panel">
         <div class="settings-panel__profile">
-          <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=100&q=80" alt="" />
+          <img alt="" />
           <div>
-            <p class="settings-panel__profile-name">Madriaga, Rafaela</p>
+            <p class="settings-panel__profile-name"></p>
             <p class="settings-panel__profile-sub">Member</p>
           </div>
         </div>
@@ -70,31 +71,50 @@
 
   <main class="app-main">
     <h1 class="page-title">Equipment</h1>
-    <p class="page-subtitle">Rent or buy gear for your next session.</p>
 
     <div class="equip-layout">
-      <section aria-label="Available equipment">
+      <section aria-label="Gym equipment">
         <div class="chip-row" id="equip-filters" role="group" aria-label="Filter by category"></div>
-        <div class="equip-grid" id="equip-grid"></div>
+        <div class="gym-grid" id="gym-grid"></div>
+        <p class="gym-empty" id="gym-empty" hidden>No equipment in this category yet.</p>
       </section>
 
-      <aside class="card equip-summary" aria-labelledby="equip-order-heading">
-        <h2 id="equip-order-heading" class="card-heading">Your Order <span class="badge-count" id="equip-count">0</span></h2>
-        <p class="equip-summary__empty" id="equip-empty">Add equipment with the + button.</p>
-        <ul class="order-summary__list" id="equip-order-list"></ul>
-        <p class="order-summary__total"><span>Total</span> <strong id="equip-total">&#8369;0</strong></p>
-        <button type="button" class="btn btn-navy btn-block" id="equip-checkout" disabled>Checkout</button>
+      <aside class="equip-aside" aria-label="Order equipment">
+        <section class="card equip-summary" aria-labelledby="equip-order-heading">
+          <h2 id="equip-order-heading" class="card-heading">Your Order <span class="badge-count" id="equip-count">0</span></h2>
+          <p class="equip-summary__empty" id="equip-empty">Add equipment with the + button.</p>
+          <ul class="order-summary__list" id="equip-order-list"></ul>
+          <p class="order-summary__total"><span>Total</span> <strong id="equip-total">&#8369;0</strong></p>
+          <button type="button" class="btn btn-navy btn-block" id="equip-checkout" disabled>Checkout</button>
+        </section>
+
+        <h2 class="equip-aside__title" id="equip-sale-heading">Equipments for sale</h2>
+        <div class="equip-sale" id="equip-sale" aria-labelledby="equip-sale-heading"></div>
       </aside>
     </div>
   </main>
 
 </div>
 
+<dialog class="gym-dialog" id="gym-dialog" aria-labelledby="gym-dialog-name">
+  <div class="gym-dialog__media" id="gym-dialog-media"></div>
+  <div class="gym-dialog__body">
+    <h2 class="gym-dialog__name" id="gym-dialog-name"></h2>
+    <span class="gym-status" id="gym-dialog-status"></span>
+    <p class="gym-dialog__meta" id="gym-dialog-meta"></p>
+    <h3 class="gym-dialog__label">Workout</h3>
+    <p class="gym-dialog__text" id="gym-dialog-text"></p>
+    <button type="button" class="btn btn-navy btn-block" id="gym-dialog-close">Close</button>
+  </div>
+</dialog>
+
 <script src="equipment-data.js"></script>
 <script src="payment-store.js?v=1"></script>
 <script src="checkout.js?v=5"></script>
 <script src="shell.js"></script>
-<script src="equipment.js"></script>
+<script src="supabase-client.js"></script>
+<script src="equipment.js?v=2"></script>
+<script src="member-session.js?v=1"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>
 </body>

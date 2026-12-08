@@ -1,6 +1,8 @@
 /* GTG Fitness – Equipment Management (owner only)
-   Card layout with add / edit / delete. Saved in this browser under "gtg_equipment"
-   until a real database is connected. Photos are resized before saving. */
+   Card layout with add / edit / delete. Saved in Supabase table tbl_equipment
+   (columns: equipmentname, status, category, quantity, price, image_url, description).
+   Photos are resized in the browser, then uploaded to the "equipment-images" bucket.
+   Run setups/supabase-equipment-migration.sql first. */
 (function () {
   'use strict';
 
@@ -11,7 +13,8 @@
 
   function $(id) { return document.getElementById(id); }
 
-  var KEY = 'gtg_equipment';
+  var BUCKET = 'equipment-images';
+  var client = null;
   var CATEGORIES = ['Cardio', 'Strength', 'Free weights', 'Boxing & martial arts', 'Yoga & studio', 'Other'];
   var STATUSES = {
     good:   'Good',
@@ -21,42 +24,82 @@
   var PLACEHOLDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"></path></svg>';
 
-  var items = load();
+  var items = [];
   var editingId = null;
   var deletingId = null;
   var formStatus = 'good';
-  var formImage = '';
+  var formImage = '';        // either a saved public URL or a fresh data: URL from the file picker
+  var loaded = false;
 
-  /* ---------- storage ---------- */
-  function newId() { return 'eq-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  /* ---------- database (Supabase: tbl_equipment) ---------- */
+  var COLUMNS = 'equipmentid,equipmentname,status,category,quantity,price,image_url,description';
 
-  function seed() {
-    return [
-      { id: newId(), name: 'Treadmill',         category: 'Cardio',                qty: 4,  condition: 'good',   price: 0,  image: '', description: 'Walking, jogging and running. Adjustable speed and incline for warm-ups and cardio.' },
-      { id: newId(), name: 'Dumbbell set',      category: 'Free weights',          qty: 12, condition: 'good',   price: 50, image: '', description: 'Free-weight strength work: curls, presses, rows and lunges for all levels.' },
-      { id: newId(), name: 'Punching bag',      category: 'Boxing & martial arts', qty: 6,  condition: 'repair', price: 30, image: '', description: 'Heavy bag for boxing and Muay Thai drills: punches, kicks and conditioning rounds.' },
-      { id: newId(), name: 'Boxing gloves',     category: 'Boxing & martial arts', qty: 20, condition: 'good',   price: 30, image: '', description: 'Protective gloves for bag work, pad work and sparring. Rentable for classes.' },
-      { id: newId(), name: 'Yoga mat',          category: 'Yoga & studio',         qty: 15, condition: 'good',   price: 20, image: '', description: 'Non-slip mat for yoga, stretching and floor exercises.' },
-      { id: newId(), name: 'Leg press machine', category: 'Strength',              qty: 1,  condition: 'out',    price: 0,  image: '', description: 'Seated machine for lower-body strength: quads, glutes and hamstrings.' }
-    ];
+  function fromRow(r) {
+    return {
+      id: r.equipmentid,
+      name: r.equipmentname || '',
+      category: r.category || 'Other',
+      qty: Number(r.quantity) || 0,
+      condition: r.status,
+      price: Number(r.price) || 0,
+      image: r.image_url || '',
+      description: r.description || ''
+    };
   }
 
-  function load() {
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) { /* use the starter list */ }
-    var starter = seed();
-    try { localStorage.setItem(KEY, JSON.stringify(starter)); } catch (e2) {}
-    return starter;
+  function toRow(item) {
+    return {
+      equipmentname: item.name,
+      status: item.condition,
+      category: item.category,
+      quantity: item.qty,
+      price: item.price,
+      image_url: item.image || null,
+      description: item.description || null
+    };
   }
 
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(items)); return true; }
-    catch (e) { toast('Could not save. Browser storage is full or unavailable.'); return false; }
+  function getClient() {
+    if (client) return Promise.resolve(client);
+    if (!window.GTG_SUPABASE_READY) return Promise.reject(new Error('supabase-client.js is not loaded on this page.'));
+    return window.GTG_SUPABASE_READY.then(function (c) { client = c; return c; });
+  }
+
+  function loadItems() {
+    return getClient().then(function (c) {
+      return c.from('tbl_equipment').select(COLUMNS).order('equipmentname');
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      items = (res.data || []).map(fromRow);
+      loaded = true;
+      render();
+    }).catch(function (err) {
+      console.error('Could not load equipment:', err);
+      toast('Could not load equipment from Supabase.');
+      render();
+    });
+  }
+
+  // data: URL (fresh photo) -> upload to storage and return its public URL.
+  // Anything else (already a URL, or empty) is returned unchanged.
+  function uploadPhoto(c, image) {
+    if (!image || image.indexOf('data:') !== 0) return Promise.resolve(image || '');
+    var path = 'equipment/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.jpg';
+    return fetch(image).then(function (r) { return r.blob(); }).then(function (blob) {
+      return c.storage.from(BUCKET).upload(path, blob, { cacheControl: '3600', contentType: 'image/jpeg', upsert: false });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return c.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    });
+  }
+
+  // Best-effort cleanup of an old photo file (ignored if it isn't in our bucket).
+  function removePhoto(c, url) {
+    var marker = '/' + BUCKET + '/';
+    var i = url ? String(url).indexOf(marker) : -1;
+    if (i === -1) return Promise.resolve();
+    var path = decodeURIComponent(String(url).slice(i + marker.length).split('?')[0]);
+    return c.storage.from(BUCKET).remove([path]).catch(function () {});
   }
 
   /* ---------- helpers ---------- */
@@ -138,8 +181,10 @@
     grid.replaceChildren(frag);
 
     var empty = $('eq-empty');
-    empty.textContent = 'No equipment matches your search.';
-    empty.hidden = shown.length !== 0 || !items.length;
+    empty.textContent = !loaded ? 'Loading equipment\u2026'
+      : items.length ? 'No equipment matches your search.'
+      : 'No equipment yet. Use \u201CAdd equipment\u201D to create the first one.';
+    empty.hidden = shown.length !== 0;
 
     $('kpi-types').textContent = items.length;
     $('kpi-units').textContent = items.reduce(function (s, i) { return s + i.qty; }, 0);
@@ -261,16 +306,36 @@
     });
     if (duplicate) return fail('That equipment is already in this category. Edit it instead.', 'eq-name');
 
-    if (editingId) {
-      var item = find(editingId);
-      item.name = name; item.category = category; item.qty = qty;
-      item.condition = formStatus; item.price = price; item.image = formImage; item.description = description;
-      toast('Changes saved');
-    } else {
-      items.push({ id: newId(), name: name, category: category, qty: qty, condition: formStatus, price: price, image: formImage, description: description });
-      toast('Equipment added');
-    }
-    if (save()) { closeForm(); render(); }
+    var existing = editingId ? find(editingId) : null;
+    var draft = { name: name, category: category, qty: qty, condition: formStatus, price: price, image: formImage, description: description };
+    var saveBtn = $('eq-save');
+    saveBtn.disabled = true;
+
+    getClient().then(function (c) {
+      return uploadPhoto(c, draft.image).then(function (url) {
+        draft.image = url;
+        var q = existing
+          ? c.from('tbl_equipment').update(toRow(draft)).eq('equipmentid', existing.id).select(COLUMNS).single()
+          : c.from('tbl_equipment').insert(toRow(draft)).select(COLUMNS).single();
+        return q.then(function (res) {
+          if (res.error) throw res.error;
+          var saved = fromRow(res.data);
+          if (existing) {
+            items = items.map(function (i) { return i.id === saved.id ? saved : i; });
+            // the old photo is no longer used once it was replaced or removed
+            if (existing.image && existing.image !== saved.image) removePhoto(c, existing.image);
+          } else {
+            items.push(saved);
+          }
+          toast(existing ? 'Changes saved' : 'Equipment added');
+          closeForm();
+          render();
+        });
+      });
+    }).catch(function (err) {
+      console.error('Could not save equipment:', err);
+      $('eq-error').textContent = 'Could not save: ' + (err && err.message ? err.message : 'unknown error') + '. (Only Owner or Admin accounts can edit equipment.)';
+    }).then(function () { saveBtn.disabled = false; });
   });
 
   /* ---------- delete ---------- */
@@ -285,11 +350,26 @@
   });
 
   $('eq-delete-confirm').addEventListener('click', function () {
-    items = items.filter(function (i) { return i.id !== deletingId; });
-    deletingId = null;
-    if (save()) toast('Equipment deleted');
-    $('eq-delete-dialog').close();
-    render();
+    var item = find(deletingId);
+    if (!item) { $('eq-delete-dialog').close(); return; }
+    var btn = $('eq-delete-confirm');
+    btn.disabled = true;
+    getClient().then(function (c) {
+      return c.from('tbl_equipment').delete().eq('equipmentid', item.id).select('equipmentid').then(function (res) {
+        if (res.error) throw res.error;
+        // RLS hides rows you may not delete: nothing returned means nothing was deleted
+        if (!res.data || !res.data.length) throw new Error('Not allowed, or already deleted.');
+        items = items.filter(function (i) { return i.id !== item.id; });
+        deletingId = null;
+        removePhoto(c, item.image);
+        toast('Equipment deleted');
+        $('eq-delete-dialog').close();
+        render();
+      });
+    }).catch(function (err) {
+      console.error('Could not delete equipment:', err);
+      toast('Could not delete: ' + (err && err.message ? err.message : 'unknown error'));
+    }).then(function () { btn.disabled = false; });
   });
   $('eq-delete-cancel').addEventListener('click', function () { $('eq-delete-dialog').close(); });
 
@@ -312,4 +392,5 @@
   });
 
   render();
+  loadItems();
 })();

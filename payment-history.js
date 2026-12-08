@@ -60,7 +60,7 @@
     var keep = filled ? select.value : '';   // first load: show the class with the newest payment
     filled = true;
     var seen = {}, names = [];
-    P.list().filter(inHistory).forEach(function (p) {
+    P.mine().filter(inHistory).forEach(function (p) {
       if (!seen[p.className]) { seen[p.className] = true; names.push(p.className); }
     });
     select.textContent = '';
@@ -172,7 +172,7 @@
   function renderStatus() {
     if (!statusCard) return;
     statusCard.textContent = '';
-    var notVerified = P.list().filter(function (p) { return p.status !== 'verified'; });
+    var notVerified = P.mine().filter(function (p) { return p.status !== 'verified'; });
     if (statusFilter) statusFilter.refresh(notVerified);
     var waiting = statusFilter ? notVerified.filter(statusFilter.match) : notVerified;
     if (!waiting.length) {
@@ -259,7 +259,7 @@
 
   function render() {
     var cls = select.value;
-    var verified = P.list().filter(function (p) { return inHistory(p) && p.className === cls; });
+    var verified = P.mine().filter(function (p) { return inHistory(p) && p.className === cls; });
     if (historyFilter) historyFilter.refresh(verified);
     var items = historyFilter ? verified.filter(historyFilter.match) : verified;
 
@@ -288,6 +288,10 @@
   select.addEventListener('change', render);
 
   // The owner verifies in another tab/page: refresh when the records change
+  // The signed-in member may only be known after Supabase answers: show their records once it has
+  window.addEventListener('load', function () {
+    if (window.GTG_MEMBER) window.GTG_MEMBER.ready.then(function () { fillSelect(); render(); });
+  });
   window.addEventListener('storage', function (e) {
     if (e.key === P.KEY) { fillSelect(); render(); }
   });

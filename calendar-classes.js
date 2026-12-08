@@ -57,7 +57,8 @@
   function writeBookings(b) {
     try { localStorage.setItem(BOOKINGS_KEY, JSON.stringify(b)); } catch (e) { /* storage blocked */ }
   }
-  var MEMBER = 'Madriaga, Rafaela';   // demo member (same one payment-store.js uses)
+  // The signed-in member, "Last, First" (member-session.js) - same name payment-store.js uses
+  function memberName() { return (window.GTG_MEMBER && window.GTG_MEMBER.name) || 'Member'; }
 
   // Same slot count for the same class and date every time you look (until real bookings come from the backend)
   function seeded(str) {
@@ -171,7 +172,7 @@
       var filled = filledSlots(row, key, info.cap);
       var full = filled >= info.cap;
       var over = endOfClass(date, row) <= now;
-      var mine = bookings.filter(function (b) { return b.key === slotKey && b.member === MEMBER; })[0];
+      var mine = bookings.filter(function (b) { return b.key === slotKey && b.member === memberName(); })[0];
 
       var card = el('article', 'cls-card');
       var time = window.GTG_SCHEDULE.label(parseInt(row.start.split(':')[0], 10) * 60 + parseInt(row.start.split(':')[1], 10));
@@ -221,7 +222,7 @@
       doneLabel: 'Done',
       onConfirm: function (payment) {
         var list = readBookings();
-        list.push({ id: 'b' + Date.now(), key: slotKey, paymentId: payment.id, member: MEMBER, cls: row.cls, date: dateKey(date.getFullYear(), date.getMonth(), date.getDate()) });
+        list.push({ id: 'b' + Date.now(), key: slotKey, paymentId: payment.id, member: memberName(), cls: row.cls, date: dateKey(date.getFullYear(), date.getMonth(), date.getDate()) });
         writeBookings(list);
         // when the receipt closes, the card turns into the status button
         var d = document.getElementById('checkout-modal');
@@ -239,7 +240,7 @@
     var y = currentYear(), m = parseInt(monthSelect.value, 10);
     var days = {};
     readBookings().forEach(function (b) {
-      if (b.member !== MEMBER) return;
+      if (b.member !== memberName()) return;
       var p = String(b.date).split('-');
       if (+p[0] === y && +p[1] - 1 === m) days[+p[2]] = true;
     });
@@ -279,6 +280,10 @@
     render();
     markBookedDays();
   }
+  // once Supabase says who is signed in, show that member's bookings
+  window.addEventListener('load', function () {
+    if (window.GTG_MEMBER) window.GTG_MEMBER.ready.then(function () { render(); markBookedDays(); });
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); });
   else setTimeout(start, 0);
 })();

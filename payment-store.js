@@ -17,19 +17,23 @@
   'use strict';
 
   var KEY = 'gtg_payments';
-  // Demo member. When the backend is ready, use the logged-in member here.
-  var MEMBER = 'Madriaga, Rafaela';
+  // Sample records below belong to this made-up member only. Real orders use the signed-in member.
+  var DEMO_MEMBER = 'Madriaga, Rafaela';
+  // The signed-in member, "Last, First" (member-session.js). Keep in step with calendar-classes.js.
+  function currentMember() {
+    return (window.GTG_MEMBER && window.GTG_MEMBER.name) || 'Member';
+  }
   var LABEL = { pending: 'Pending verification', verified: 'Verified', rejected: 'Rejected' };
 
   // First run only: a few sample records so the Payment page and the owner page are not empty.
   // Delete this block once real records come from the backend.
   function demo() {
     return [
-      { id: 'demo-1', member: MEMBER, kind: 'class', className: 'Muay Thai', category: '4-Session Pack', amount: 500, via: 'GCash',
+      { id: 'demo-1', member: DEMO_MEMBER, kind: 'class', className: 'Muay Thai', category: '4-Session Pack', amount: 500, via: 'GCash',
         reference: '1234 5678 9012', email: '', createdAt: '2026-11-03T09:00:00.000Z', status: 'verified', verifiedAt: '2026-11-03T11:30:00.000Z', taken: 2, total: 4 },
-      { id: 'demo-2', member: MEMBER, kind: 'class', className: 'Muay Thai', category: 'Single Session', amount: 150, via: 'GCash',
+      { id: 'demo-2', member: DEMO_MEMBER, kind: 'class', className: 'Muay Thai', category: 'Single Session', amount: 150, via: 'GCash',
         reference: '5555 4444 3333', email: '', createdAt: '2026-10-12T09:00:00.000Z', status: 'verified', verifiedAt: '2026-10-12T10:00:00.000Z', taken: 1, total: 1 },
-      { id: 'demo-3', member: MEMBER, kind: 'class', className: 'Taekwondo', category: '4-Session Pack', amount: 500, via: 'GCash',
+      { id: 'demo-3', member: DEMO_MEMBER, kind: 'class', className: 'Taekwondo', category: '4-Session Pack', amount: 500, via: 'GCash',
         reference: '9876 5432 1098', email: '', createdAt: '2026-11-10T09:00:00.000Z', status: 'pending', verifiedAt: null, taken: 0, total: 4 }
     ];
   }
@@ -51,6 +55,12 @@
     return read().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
   }
 
+  // Only the signed-in member's own records (the member pages use this; the owner page uses list())
+  function mine() {
+    var me = currentMember();
+    return list().filter(function (p) { return p.member === me; });
+  }
+
   function get(id) {
     return read().filter(function (p) { return p.id === id; })[0] || null;
   }
@@ -60,7 +70,7 @@
     var all = read();
     var rec = {
       id: 'p' + Date.now(),
-      member: o.member || MEMBER,
+      member: o.member || currentMember(),
       kind: o.kind || 'class',
       className: o.className || 'Order',
       category: o.category || '',
@@ -158,6 +168,6 @@
 
   window.GTG_PAYMENTS = {
     KEY: KEY, LABEL: LABEL, filters: filters,
-    list: list, get: get, add: add, setStatus: setStatus, counts: counts, fmtDate: fmtDate, fmtDateTime: fmtDateTime
+    list: list, mine: mine, currentMember: currentMember, get: get, add: add, setStatus: setStatus, counts: counts, fmtDate: fmtDate, fmtDateTime: fmtDateTime
   };
 })();

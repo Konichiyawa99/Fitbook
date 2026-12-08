@@ -255,7 +255,11 @@ CREATE TABLE tbl_Equipment (
     Status VARCHAR(20),
     Description TEXT,
     Quantity INT,
-    FOREIGN KEY (AdminID) REFERENCES tbl_Admin(AdminID)
+    Category VARCHAR(50),
+    Price NUMERIC(10,2) NOT NULL DEFAULT 0,
+    Image_URL TEXT,
+    FOREIGN KEY (AdminID) REFERENCES tbl_Admin(AdminID),
+    CONSTRAINT tbl_equipment_status_check CHECK (Status IS NULL OR Status IN ('good','repair','out'))
 );
 
 
