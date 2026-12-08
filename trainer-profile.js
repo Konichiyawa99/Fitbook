@@ -1,8 +1,8 @@
 /* GTG Fitness - trainer Edit Profile page.
-   Reads and writes the signed-in trainer's own row in tbl_employee (name, phone, age, sex,
-   address, birthdate, height, weight, photo) and their login email in tbl_user.
-   Specialties come from tbl_trainer and are read-only here (an admin assigns them).
-   Run setups/supabase-trainer-migration.sql first. Nothing is stored in localStorage. */
+   Reads and writes the signed-in trainer's own row in tbl_trainer (name, phone, age, sex,
+   address, birthdate, height, weight, photo, email copy) and their login email in tbl_user.
+   Specialties also come from tbl_trainer and are read-only here (an admin assigns them).
+   Run setups/supabase-trainer-profile-migration.sql first. Nothing is stored in localStorage. */
 (function () {
   'use strict';
 
@@ -282,17 +282,11 @@
         var first = inputs[0].value.trim(), last = inputs[1].value.trim();
         if (!first) return fail('Please enter your first name.', inputs[0]);
         if (!last) return fail('Please enter your last name.', inputs[1]);
-        if (!profileClient || !currentProfile || !currentProfile.employee) {
-          return fail('Your trainer profile could not be found. Please reload and try again.', inputs[0]);
+        if (!profileClient || !currentProfile || !currentProfile.trainer) {
+          return fail('Your trainer profile is not linked to this account yet. Please contact an admin.', inputs[0]);
         }
         try {
-          var nameResult = await profileClient.from('tbl_employee')
-            .update({ firstname: first, lastname: last })
-            .eq('userid', currentProfile.account.userid)
-            .select('employeeid')
-            .maybeSingle();
-          if (nameResult.error) throw nameResult.error;
-          if (!nameResult.data) throw new Error('Your trainer profile was not updated.');
+          await trainerUpdate({ firstname: first, lastname: last });
         } catch (error) {
           console.error('Could not update the trainer name:', error);
           return fail(error.message || 'Could not update your name.', inputs[0]);
@@ -335,6 +329,11 @@
                 if (!accountResult.data) throw new Error('Your account email was not updated.');
                 currentProfile.email = val;
                 data.email = val;
+                // keep the copy on the trainer row in step (best effort)
+                if (currentProfile.trainer) {
+                  try { await trainerUpdate({ email: val }); }
+                  catch (syncError) { console.warn('Trainer email copy not updated:', syncError); }
+                }
               } else {
                 closeEditor(row);
                 showToast('Check your email to confirm the address change.');
@@ -357,10 +356,10 @@
       }
 
       if (type !== 'name' && type !== 'email' && type !== 'password') {
-        var patch = employeePatch(key, data[key]);
+        var patch = trainerPatch(key, data[key]);
         if (patch) {
           saveBtn.disabled = true;
-          try { await employeeUpdate(patch); }
+          try { await trainerUpdate(patch); }
           catch (error) {
             console.error('Could not save trainer profile details:', error);
             saveBtn.disabled = false;
@@ -398,30 +397,33 @@
     if (n) n.textContent = last ? last + ', ' + first : first;
   }
 
-  function employeeUpdate(values) {
-    return profileClient.from('tbl_employee').update(values)
-      .eq('userid', currentProfile.account.userid).select('employeeid').maybeSingle()
+  /* Updates the signed-in trainer's own row in tbl_trainer */
+  function trainerUpdate(values) {
+    if (!profileClient || !currentProfile || !currentProfile.trainer) {
+      return Promise.reject(new Error('Your trainer profile is not linked to this account yet. Please contact an admin.'));
+    }
+    return profileClient.from('tbl_trainer').update(values)
+      .eq('userid', currentProfile.account.userid).select('trainerid').maybeSingle()
       .then(function (result) {
         if (result.error) throw result.error;
         if (!result.data) throw new Error('Your trainer profile was not updated.');
-        if (!currentProfile.employee) currentProfile.employee = {};
-        Object.assign(currentProfile.employee, values);
+        Object.assign(currentProfile.trainer, values);
       });
   }
 
-  function profileValueForRow(row, employee) {
+  function profileValueForRow(row, trainer) {
     var key = row.dataset.key;
-    if (!employee) return;
-    if (key === 'phone') return employee.phonenumber || '';
-    if (key === 'age') return employee.age == null ? '' : String(employee.age);
-    if (key === 'gender') return employee.sex || '';
-    if (key === 'address') return employee.address || '';
-    if (key === 'birthdate') return employee.birthdate || '';
-    if (key === 'height') return employee.height_feet == null ? '' : employee.height_feet + "'" + (employee.height_inches || 0) + '"';
-    if (key === 'weight') return employee.weight_kg == null ? '' : employee.weight_kg + ' kg';
+    if (!trainer) return;
+    if (key === 'phone') return trainer.phonenumber || '';
+    if (key === 'age') return trainer.age == null ? '' : String(trainer.age);
+    if (key === 'gender') return trainer.sex || '';
+    if (key === 'address') return trainer.address || '';
+    if (key === 'birthdate') return trainer.birthdate || '';
+    if (key === 'height') return trainer.height_feet == null ? '' : trainer.height_feet + "'" + (trainer.height_inches || 0) + '"';
+    if (key === 'weight') return trainer.weight_kg == null ? '' : trainer.weight_kg + ' kg';
   }
 
-  function employeePatch(key, value) {
+  function trainerPatch(key, value) {
     if (key === 'phone') return { phonenumber: value || null };
     if (key === 'age') return { age: value ? Number(value) : null };
     if (key === 'gender') return { sex: value || null };
@@ -442,7 +444,7 @@
     if (key === 'weight') {
       var kg = parseFloat(value);
       if (/\blb\b/i.test(String(value))) kg = kg / 2.20462;
-      return { weight_kg: isFinite(kg) ? kg : null };
+      return { weight_kg: isFinite(kg) ? Math.round(kg * 10) / 10 : null };
     }
     return null;
   }
@@ -457,7 +459,8 @@
     if (!list) return;
     var keys = trainer && Array.isArray(trainer.specialties) && trainer.specialties.length ? trainer.specialties
       : (trainer && trainer.specialty ? [String(trainer.specialty).toLowerCase().replace(/\s+/g, '')] : []);
-    keys = keys.filter(function (k) { return SPECIALTY_LABELS[k]; });
+    keys = keys.map(function (k) { return String(k).toLowerCase().replace(/\s+/g, ''); })
+      .filter(function (k) { return SPECIALTY_LABELS[k]; });
     list.textContent = '';
     if (!keys.length) {
       list.appendChild(el('li', { 'class': 'info-row__value is-empty' }, 'No specialties assigned yet'));
@@ -495,34 +498,35 @@
       accountResult.data.email = email;
     }
 
-    var employeeResult = await profileClient.from('tbl_employee')
-      .select('employeeid,firstname,lastname,age,sex,address,phonenumber,height_feet,height_inches,weight_kg,birthdate,profile_image_url')
+    // The trainer's profile row, linked to the login account by tbl_trainer.userid.
+    var trainerResult = await profileClient.from('tbl_trainer')
+      .select('trainerid,employeeid,firstname,lastname,email,age,sex,address,phonenumber,height_feet,height_inches,weight_kg,birthdate,profile_image_url,specialty,specialties')
       .eq('userid', accountResult.data.userid)
       .maybeSingle();
-    if (employeeResult.error) throw employeeResult.error;
+    if (trainerResult.error) throw trainerResult.error;
+    var trainer = trainerResult.data;
 
-    // Specialties are assigned by an admin: shown here, never edited here.
-    if (employeeResult.data) {
-      var trainerResult = await profileClient.from('tbl_trainer')
-        .select('specialty,specialties')
-        .eq('employeeid', employeeResult.data.employeeid)
-        .maybeSingle();
-      if (trainerResult.error) throw trainerResult.error;
-      renderSpecialties(trainerResult.data);
-    } else {
-      renderSpecialties(null);
+    if (!trainer) {
+      showToast('No trainer profile is linked to this account yet. Please contact an admin.', true);
     }
+    // Specialties are assigned by an admin: shown here, never edited here.
+    renderSpecialties(trainer);
 
     var metadata = user.user_metadata || {};
     var nameParts = String(accountResult.data.username || '').trim().split(/\s+/);
-    var first = (employeeResult.data && employeeResult.data.firstname) || metadata.first_name || nameParts[0] || '';
-    var last = (employeeResult.data && employeeResult.data.lastname) || metadata.last_name || nameParts.slice(1).join(' ');
+    var first = (trainer && trainer.firstname) || metadata.first_name || nameParts[0] || '';
+    var last = (trainer && trainer.lastname) || metadata.last_name || nameParts.slice(1).join(' ');
     currentProfile = {
       account: accountResult.data,
-      employee: employeeResult.data,
+      trainer: trainer,
       email: email,
       userId: user.id
     };
+
+    // keep the email copy on the trainer row in step with the login email (best effort)
+    if (trainer && email && trainer.email !== email) {
+      trainerUpdate({ email: email }).catch(function (err) { console.warn('Trainer email copy not synced:', err); });
+    }
 
     document.querySelectorAll('.info-list[data-store]').forEach(function (list) {
       var store = list.dataset.store;
@@ -533,9 +537,9 @@
         currentAccountStore = store;
         syncHeaderName(first, last);
       }
-      if (employeeResult.data) {   // phone is in the account list, the rest in the personal list
+      if (trainer) {   // phone is in the account list, the rest in the personal list
         list.querySelectorAll('.info-row').forEach(function (row) {
-          var value = profileValueForRow(row, employeeResult.data);
+          var value = profileValueForRow(row, trainer);
           if (value !== undefined) data[row.dataset.key] = value;
         });
       }
@@ -549,7 +553,7 @@
         });
       });
     });
-    var savedPhoto = employeeResult.data && employeeResult.data.profile_image_url;
+    var savedPhoto = trainer && trainer.profile_image_url;
     if (savedPhoto) {
       var profilePhoto = document.getElementById('avatar-preview');
       var menuPhoto = document.querySelector('.settings-panel__profile img');
@@ -603,7 +607,7 @@
       return;
     }
     var reader = new FileReader();
-    var previousPhoto = currentProfile && currentProfile.employee && currentProfile.employee.profile_image_url;
+    var previousPhoto = currentProfile && currentProfile.trainer && currentProfile.trainer.profile_image_url;
     reader.onload = function (ev) {
       preview.src = ev.target.result;
       setHint('', false);
@@ -644,7 +648,7 @@
       if (result.error) throw result.error;
       var publicResult = profileClient.storage.from('profile-images').getPublicUrl(path);
       var url = publicResult.data.publicUrl + '?v=' + Date.now();
-      await employeeUpdate({ profile_image_url: url });
+      await trainerUpdate({ profile_image_url: url });
       var header = document.querySelector('.settings-panel__profile img');
       if (header) header.src = url;
       showToast('Profile photo saved.');
@@ -654,7 +658,7 @@
   async function removePhoto() {
     await profileReady;
     if (!profileClient || !currentProfile) throw new Error('Your account is still loading. Try again.');
-    await employeeUpdate({ profile_image_url: null });
+    await trainerUpdate({ profile_image_url: null });
     var header = document.querySelector('.settings-panel__profile img');
     if (header) header.src = placeholder;
   }
