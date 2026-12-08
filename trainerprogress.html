@@ -155,6 +155,18 @@
   .mm-avatar--xl { width: 112px; height: 112px; font-size: 2.2rem; }
   .mm-profile__top { flex-direction: column; text-align: center; }
 }
+
+/* class list */
+.cl-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.cl-head .mm-title { margin-bottom: 0.15rem; }
+.cl-summary { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+.cl-head .mm-search { flex: 0 1 280px; }
+.cl-icon { width: 40px; height: 40px; flex: none; border-radius: 8px; background: var(--navy-deep); color: #fff; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+.cl-icon img { width: 100%; height: 100%; object-fit: cover; }
+.cl-count { text-align: center; font-size: 0.75rem; font-weight: 500; color: var(--text-muted); line-height: 1.2; }
+.cl-count strong { display: block; font-size: 1.1rem; color: var(--text-dark); }
+.cl-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cl-text small { display: block; font-size: 0.78rem; font-weight: 500; color: var(--text-muted); }
 </style>
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 <link rel="stylesheet" href="commission.css?v=1" />
@@ -223,26 +235,22 @@
 
   <main class="app-main" id="main">
 
-    <!-- ===== VIEW 1: member list ===== -->
+    <!-- ===== VIEW 1: the trainer's classes, then the members of one class ===== -->
     <section id="view-list" aria-labelledby="mm-title">
-      <h1 class="page-title mm-title" id="mm-title">Member&rsquo;s Management</h1>
-
-      <form class="mm-toolbar" id="mm-form" role="search" autocomplete="off">
+      <a href="#list" class="mm-back" id="cl-back" hidden><span aria-hidden="true">&lsaquo;</span> Back</a>
+      <div class="cl-head">
+        <div>
+          <h1 class="page-title mm-title" id="mm-title">Classes</h1>
+          <p class="cl-summary" id="cl-summary" aria-live="polite"></p>
+        </div>
         <div class="mm-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
-          <input type="search" id="mm-search" placeholder="Search members" aria-label="Search members" />
+          <input type="search" id="mm-search" autocomplete="off" />
         </div>
-        <button type="submit" class="mm-search-btn">Search</button>
-        <label class="mm-select mm-toolbar__cat">
-          <span class="visually-hidden">Category</span>
-          <select id="mm-cat"></select>
-        </label>
-      </form>
-
-      <div class="card mm-list-card">
-        <ul class="mm-list" id="mm-list"></ul>
-        <p class="mm-empty" id="mm-empty" hidden>No members match your search.</p>
       </div>
+
+      <ul class="mm-list" id="mm-list"></ul>
+      <p class="mm-empty" id="mm-empty" hidden></p>
     </section>
 
     <!-- ===== VIEW 2: one member ===== -->
@@ -333,7 +341,8 @@
 </dialog>
 
 <script src="shell.js"></script>
-<script src="trainer-availability.js?v=2"></script>
+<script src="class-catalog.js?v=1"></script>
+<script src="memberdata.js?v=7"></script>
 <script src="measurement.js"></script>
 <script src="pwa.js"></script>
 <script src="supabase-client.js"></script>
@@ -343,11 +352,11 @@
 (function () {
   'use strict';
 
-  var AV = window.GTG_AVAILABILITY || {};
-  var COACH = 'Coach Irene';
-  var SPECS = ((AV.specializations && AV.specializations[COACH]) || ['yoga', 'zumba', 'taekwondo', 'gym']).slice();
-  var LABEL = AV.classLabels || { yoga: 'Yoga', zumba: 'Zumba', taekwondo: 'Taekwondo', gym: 'Gym', boxing: 'Boxing', muaythai: 'Muay Thai' };
-  var PACKAGE = 10;   // sessions per enrolment
+  var M = window.GTG_MEMBERS;
+  var LABEL = {};          // class key -> name
+  var CLASSES = [];        // the classes in this trainer's specialization
+  var MEMBERS = [];        // everyone subscribed to one of them
+  var state = 'loading';   // 'loading' | 'ready' | 'error'
 
   function $(id) { return document.getElementById(id); }
   function esc(t) { var e = document.createElement('span'); e.textContent = t == null ? '' : t; return e.innerHTML; }
@@ -355,7 +364,7 @@
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
   function toast(msg) { if (window.GTG_toast) window.GTG_toast(msg); }
 
-  /* ---------- SAMPLE DATA (replace with your backend) ---------- */
+  /* ---------- Session plan per class ---------- */
   var FOCUS = {
     taekwondo: ['Basic stance, posture, and balance', 'Fundamental kicks (front, side)', 'Basic punches and blocks', 'Coordination drills and movement flow', 'Combination techniques (kick + punch)', 'Sparring fundamentals and distance control', 'Power generation and speed', 'Form practice (Taegeuk 1 or equivalent)', 'Controlled sparring and strategy', 'Evaluation and belt-level readiness'],
     yoga:      ['Breathing basics and gentle warm-up', 'Sun salutation flow', 'Standing poses and alignment', 'Balance poses and core focus', 'Hip openers and flexibility', 'Backbends and spine mobility', 'Arm balances introduction', 'Longer holds and endurance', 'Full flow sequencing', 'Evaluation and personal practice plan'],
@@ -363,65 +372,8 @@
     gym:       ['Orientation and safe machine use', 'Form basics: squat and hinge', 'Upper body push and pull', 'Core and stability work', 'Progressive overload basics', 'Lower body strength', 'Conditioning circuits', 'Compound lift technique', 'Program self-management', 'Evaluation and next-phase plan']
   };
 
-  var TIMES = [['7:15 AM', '8:05 AM'], ['9:30 AM', '10:20 AM'], ['11:10 AM', '12:00 PM'], ['1:45 PM', '2:35 PM'], ['3:20 PM', '4:15 PM'], ['6:10 PM', '7:00 PM']];
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function fmt(d) { return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.getFullYear(); }
-
-  // auto: { class: attendedCount } -> generates a believable log, newest sessions in the last weeks
-  function autoLogs(auto, seed) {
-    var out = [], base = new Date(2026, 10, 14 - (seed % 4));
-    Object.keys(auto).forEach(function (cls, ci) {
-      for (var k = 0; k < auto[cls]; k++) {
-        var d = new Date(base.getTime() - ((auto[cls] - 1 - k) * 7 + ci * 2 + (k % 2)) * 86400000);
-        var t = TIMES[(seed + k + ci) % TIMES.length];
-        out.push({ cls: cls, type: (k + seed) % 3 === 0 ? 'Solo' : 'Group', date: d, tin: t[0], tout: t[1] });
-      }
-    });
-    return out;
-  }
-  function L(cls, type, y, m, d, tin, tout) { return { cls: cls, type: type, date: new Date(y, m - 1, d), tin: tin, tout: tout }; }
-
-  var MEMBERS = [
-    { id: 'guevarra-lienna', goal: 'Cutting', last: 'Guevarra', first: 'Lienna', age: 22, gender: 'Female', contact: '0917 555 0142', email: 'lienna.guevarra@email.com',
-      classes: ['yoga'], logs: autoLogs({ yoga: 5 }, 1),
-      meas: [['Height', "5'4", '—', '—'], ['Weight', '54kg', '52kg', '-1kg'], ['BMI', '20.8', '20.0', '-0.4'], ['Muscle Mass', '40kg', '42kg', '+1kg']] },
-    { id: 'canlas-john-theo', goal: 'Bulking', last: 'Canlas', first: 'John Theo', age: 19, gender: 'Male', contact: '0928 410 7731', email: 'johntheo.canlas@email.com',
-      classes: ['taekwondo'], logs: autoLogs({ taekwondo: 7 }, 2),
-      meas: [['Height', "5'9", '—', '—'], ['Weight', '68kg', '70kg', '+2kg'], ['BMI', '22.1', '22.7', '+0.6'], ['Muscle Mass', '52kg', '54kg', '+2kg']] },
-    { id: 'villanueva-stella-ashley', goal: 'Cutting', last: 'Villanueva', first: 'Stella Ashley', age: 24, gender: 'Female', contact: '0945 118 2096', email: 'stella.villanueva@email.com',
-      classes: ['zumba'], logs: autoLogs({ zumba: 4 }, 3),
-      meas: [['Height', "5'5", '—', '—'], ['Weight', '60kg', '57kg', '-2kg'], ['BMI', '22.0', '21.0', '-0.7'], ['Muscle Mass', '41kg', '43kg', '+1kg']] },
-    { id: 'hombre-riza-marie', goal: 'Bulking', last: 'Hombre', first: 'Riza Marie', age: 21, gender: 'Female', contact: '1234567890', email: 'Tobreeron@gmail.com',
-      classes: ['taekwondo', 'yoga'],
-      logs: [L('taekwondo', 'Group', 2026, 4, 25, '7:15 AM', '8:05 AM'), L('yoga', 'Solo', 2026, 4, 17, '9:30 AM', '10:20 AM'),
-             L('yoga', 'Group', 2026, 4, 6, '11:10 AM', '12:00 PM'), L('taekwondo', 'Group', 2026, 3, 29, '1:45 PM', '2:35 PM'),
-             L('yoga', null, 2026, 3, 18, '3:20 PM', '4:15 PM'), L('taekwondo', 'Solo', 2026, 3, 5, '6:10 PM', '7:00 PM')],
-      meas: [['Height', "6'3", '—', '—'], ['Weight', '52kg', '55kg', '+2kg'], ['BMI', '20.3', '21.0', '+0.8'], ['Muscle Mass', '44kg', '46kg', '+2kg']] },
-    { id: 'panginitan-marcus', goal: 'Bulking', last: 'Panginitan', first: 'Marcus', age: 26, gender: 'Male', contact: '0917 802 3350', email: 'marcus.panginitan@email.com',
-      classes: ['gym'], logs: autoLogs({ gym: 8 }, 5),
-      meas: [['Height', "5'10", '—', '—'], ['Weight', '74kg', '78kg', '+3kg'], ['BMI', '23.6', '24.9', '+1.0'], ['Muscle Mass', '58kg', '62kg', '+3kg']] },
-    { id: 'morales-adrian', goal: 'Bulking', last: 'Morales', first: 'Adrian', age: 20, gender: 'Male', contact: '0966 270 9184', email: 'adrian.morales@email.com',
-      classes: ['taekwondo', 'gym'], logs: autoLogs({ taekwondo: 6, gym: 2 }, 6),
-      meas: [['Height', "5'8", '—', '—'], ['Weight', '63kg', '66kg', '+2kg'], ['BMI', '21.4', '22.4', '+0.7'], ['Muscle Mass', '49kg', '52kg', '+2kg']] },
-    { id: 'fernandez-sofia-isabel', goal: 'Maintain', last: 'Fernandez', first: 'Sofia Isabel', age: 23, gender: 'Female', contact: '0935 664 1207', email: 'sofia.fernandez@email.com',
-      classes: ['yoga', 'zumba'], logs: autoLogs({ yoga: 3, zumba: 2 }, 7),
-      meas: [['Height', "5'3", '—', '—'], ['Weight', '51kg', '51kg', '0kg'], ['BMI', '19.9', '19.9', '0.0'], ['Muscle Mass', '38kg', '40kg', '+1kg']] }
-    // Fills in her own measurements on memberdashboard.html (nothing is pre-filled here)
-    ,{ id: 'madriaga-rafaela', last: 'Madriaga', first: 'Rafaela', age: 17, gender: 'Female', contact: '\u2014', email: 'member1@gmail.com',
-      classes: ['yoga', 'zumba'], logs: autoLogs({ yoga: 2, zumba: 1 }, 8), meas: null }
-  ].filter(function (m) {            // a trainer only sees members in classes they teach
-    m.classes = m.classes.filter(function (c) { return SPECS.indexOf(c) !== -1; });
-    return m.classes.length > 0;
-  });
-
-  // number each member's sessions per class (oldest = 1), then show newest first
-  MEMBERS.forEach(function (m) {
-    m.logs.sort(function (a, b) { return a.date - b.date; });
-    var count = {};
-    m.logs.forEach(function (l) { count[l.cls] = (count[l.cls] || 0) + 1; l.n = count[l.cls]; });
-    m.logs.reverse();
-    m.attended = count;
-  });
 
   /* ---------- Avatars ---------- */
   var COLORS = ['#c4553d', '#3962a7', '#2f8f5b', '#8a5cc2', '#c98a14', '#2a8d9c', '#b83b6e'];
@@ -435,7 +387,7 @@
   var GM = window.GTG_MEASUREMENTS;
   function goalOf(m) {
     var d = GM && GM.get(m.id);
-    return (d && d.goal) || m.goal || '';
+    return (d && d.goal) || '';
   }
   function goalBadge(goal) {
     return goal ? '<span class="goal-badge goal-badge--' + esc(goal.toLowerCase()) + '">' + esc(goal) + '</span>'
@@ -443,30 +395,63 @@
   }
   function measRowsOf(m) {
     var d = GM && GM.get(m.id);
-    return d ? GM.rows(d) : (m.meas || []);
+    return d ? GM.rows(d) : [];
   }
 
-  /* ---------- List view ---------- */
-  var listEl = $('mm-list'), searchEl = $('mm-search'), catEl = $('mm-cat');
-  catEl.innerHTML = '<option value="all">All Categories</option>' +
-    SPECS.map(function (c) { return '<option value="' + c + '">' + esc(LABEL[c] || c) + '</option>'; }).join('');
+  /* ---------- List view: classes, or the members of the open class ---------- */
+  var listEl = $('mm-list'), searchEl = $('mm-search'), openClass = '';
+  var CHEV = '<span class="mm-row__chev" aria-hidden="true">&rsaquo;</span>';
+  function count(n, word, many) { return n + ' ' + (n === 1 ? word : many || word + 's'); }
+  function membersOf(key) { return MEMBERS.filter(function (m) { return m.entries[key]; }); }
+
+  function planText(m) {
+    var e = m.entries[openClass];
+    if (e.pending) return 'Payment pending';
+    var s = M.subscription(e, openClass);
+    if (s.note) return s.note;
+    if (s.sessions !== null) return s.done + '/' + s.sessions + ' sessions attended';
+    return s.end ? 'Ends ' + M.shortDate(s.end) : s.label;
+  }
 
   function renderList() {
-    var q = searchEl.value.trim().toLowerCase(), cat = catEl.value;
-    var rows = MEMBERS.filter(function (m) {
-      return (cat === 'all' || m.classes.indexOf(cat) !== -1) &&
-        (!q || (m.last + ', ' + m.first + ' ' + m.first + ' ' + m.last).toLowerCase().indexOf(q) !== -1);
-    });
-    listEl.innerHTML = rows.map(function (m) {
-      return '<li><a class="mm-row" href="#member/' + m.id + '">' + avatar(m, 'sm') +
-        '<span class="mm-row__name">' + esc(m.last + ', ' + m.first) + '</span>' + goalBadge(goalOf(m)) +
-        '<span class="mm-row__chev" aria-hidden="true">&rsaquo;</span></a></li>';
-    }).join('');
-    $('mm-empty').hidden = rows.length > 0;
+    var q = searchEl.value.trim().toLowerCase(), name = LABEL[openClass] || '';
+    var rows, total;
+    $('cl-back').hidden = !openClass;
+    $('mm-title').textContent = openClass ? 'Subscribed to ' + name : 'Classes';
+    searchEl.placeholder = openClass ? 'Search members' : 'Search classes';
+    searchEl.setAttribute('aria-label', searchEl.placeholder);
+
+    if (openClass) {
+      var all = membersOf(openClass);
+      total = all.length;
+      rows = all.filter(function (m) { return !q || (m.last + ', ' + m.first + ' ' + m.first + ' ' + m.last).toLowerCase().indexOf(q) !== -1; })
+        .sort(function (a, b) { return M.fullName(a).localeCompare(M.fullName(b)); });
+      listEl.innerHTML = rows.map(function (m) {
+        return '<li><a class="mm-row" href="#member/' + openClass + '/' + m.id + '">' + avatar(m, 'sm') +
+          '<span class="cl-text">' + esc(M.fullName(m)) + '<small>' + esc(planText(m)) + '</small></span>' + goalBadge(goalOf(m)) + CHEV + '</a></li>';
+      }).join('');
+      $('cl-summary').textContent = state === 'ready' ? count(total, 'member') : '';
+    } else {
+      total = CLASSES.length;
+      rows = CLASSES.filter(function (c) { return !q || c.name.toLowerCase().indexOf(q) !== -1; });
+      listEl.innerHTML = rows.map(function (c) {
+        var n = membersOf(c.key).length;
+        return '<li><a class="mm-row" href="#class/' + encodeURIComponent(c.key) + '"><span class="cl-icon">' +
+          (c.photo ? '<img src="' + esc(c.photo).replace(/"/g, '&quot;') + '" alt="" />' : esc(c.name.charAt(0))) +
+          '</span><span class="mm-row__name">' + esc(c.name) + '</span><span class="cl-count"><strong>' + n + '</strong>' + (n === 1 ? 'member' : 'members') + '</span>' + CHEV + '</a></li>';
+      }).join('');
+      var seats = CLASSES.reduce(function (sum, c) { return sum + membersOf(c.key).length; }, 0);
+      $('cl-summary').textContent = state === 'ready' ? count(total, 'class', 'classes') + ' \u00B7 ' + count(seats, 'member') : '';
+    }
+
+    var empty = $('mm-empty');
+    empty.hidden = rows.length > 0;
+    empty.textContent = state === 'loading' ? 'Loading\u2026'
+      : state === 'error' ? 'This list could not be loaded. Check that supabase-class-subscribers.sql has been run, then reload.'
+      : total ? 'Nothing matches your search.'
+      : openClass ? 'No one is subscribed to ' + name + ' yet.' : 'No specialization is assigned to you yet. Ask the owner or admin to add one.';
   }
-  $('mm-form').addEventListener('submit', function (e) { e.preventDefault(); renderList(); });
   searchEl.addEventListener('input', renderList);
-  catEl.addEventListener('change', renderList);
 
   /* ---------- Detail view ---------- */
   var current = null;
@@ -490,12 +475,13 @@
 
   function renderAside() {
     var m = current, cls = asideClass.value;
-    var done = m.attended[cls] || 0;
-    $('mm-enrolled').textContent = 'Enrolled ' + PACKAGE + ' Sessions';
-    $('focus-body').innerHTML = (FOCUS[cls] || []).map(function (f, i) {
+    var entry = m.entries[cls], done = m.attended[cls] || 0;
+    var total = entry.sessions;   // null = monthly pass
+    $('mm-enrolled').textContent = total === null ? (entry.plan || 'Subscription') : 'Enrolled ' + total + (total === 1 ? ' Session' : ' Sessions');
+    $('focus-body').innerHTML = (FOCUS[cls] || []).slice(0, total === null ? undefined : total).map(function (f, i) {
       return '<tr class="' + (i < done ? 'is-done' : '') + '"><th scope="row">' + ordinal(i + 1) + (i < done ? '<span class="visually-hidden"> (attended)</span>' : '') + '</th><td>' + esc(f) + '</td></tr>';
     }).join('');
-    $('mm-attended').textContent = done + '/' + PACKAGE;
+    $('mm-attended').textContent = total === null ? String(done) : done + '/' + total;
   }
 
   function renderMeasurements() {
@@ -520,16 +506,17 @@
     current = m;
     document.title = m.last + ', ' + m.first + ' · Member Progress · GTG Fitness Trainer';
     $('mm-name').textContent = m.last + ', ' + m.first;
-    $('mm-age').textContent = m.age;
-    $('mm-gender').textContent = m.gender;
-    $('mm-contact').textContent = m.contact;
-    $('mm-email').textContent = m.email;
+    $('mm-age').textContent = m.age || '\u2014';
+    $('mm-gender').textContent = m.gender || '\u2014';
+    $('mm-contact').textContent = m.contact || '\u2014';
+    $('mm-email').textContent = m.email || '\u2014';
     $('mm-photo').outerHTML = avatar(m, 'xl').replace('<span ', '<span id="mm-photo" ');
 
     var opts = m.classes.map(function (c) { return '<option value="' + c + '">' + esc(LABEL[c] || c) + '</option>'; }).join('');
     logClass.innerHTML = '<option value="all">All Classes</option>' + opts;
     logType.value = 'all';
     asideClass.innerHTML = opts;
+    if (m.entries[openClass]) asideClass.value = openClass;
 
     renderMeasurements();
 
@@ -559,25 +546,66 @@
     toast('Note added');
   });
 
-  /* ---------- Routing: #list or #member/<id> ---------- */
+  /* ---------- Routing: #list, #class/<key> or #member/<key>/<id> ---------- */
   var shell = document.querySelector('.app-shell');
   function route() {
-    var m = /^#member\/(.+)$/.exec(location.hash);
-    var member = m && MEMBERS.filter(function (x) { return x.id === m[1]; })[0];
+    var c = /^#class\/(.+)$/.exec(location.hash), p = /^#member\/([^\/]+)\/(.+)$/.exec(location.hash);
+    var key = c ? decodeURIComponent(c[1]) : p ? p[1] : '';
+    openClass = CLASSES.some(function (x) { return x.key === key; }) ? key : '';
+    var member = p && openClass && membersOf(openClass).filter(function (x) { return x.id === p[2]; })[0];
     $('view-list').hidden = !!member;
     $('view-detail').hidden = !member;
     $('mm-aside').hidden = !member;
     shell.classList.toggle('app-shell--with-aside', !!member);
-    if (member) showDetail(member);
-    else { document.title = 'Member Progress · GTG Fitness Trainer'; renderList(); }
+    if (member) { $('mm-back').href = '#class/' + openClass; showDetail(member); }
+    else { current = null; document.title = 'Member Progress \u00B7 GTG Fitness Trainer'; searchEl.value = ''; renderList(); }
     window.scrollTo(0, 0);
     $('main').scrollTop = 0;
   }
   window.addEventListener('storage', function (e) {
-    if (GM && e.key === GM.KEY) { if (current && !$('view-detail').hidden) renderMeasurements(); else renderList(); }
+    if (GM && e.key === GM.KEY) { if (current) renderMeasurements(); else renderList(); }
   });
   window.addEventListener('hashchange', route);
   route();
+
+  /* ---------- Load: specialization, class names, subscribers (all from Supabase) ---------- */
+  function checked(res) { if (res.error) throw res.error; return res.data || []; }
+  window.GTG_SUPABASE_READY.then(function (db) {
+    return Promise.all([
+      db.rpc('my_trainer_classes').then(checked),
+      db.from('tbl_classcategory').select('class_key,class_name:categoryname,image_url').then(checked),
+      M.fetchSubscribers()
+    ]);
+  }).then(function (out) {
+    var specs = out[0], store = out[2], byId = {};
+    CLASSES = window.GTG_CLASSES.sort(out[1]).filter(function (r) { return specs.indexOf(r.class_key) !== -1; })
+      .map(function (r) { return { key: r.class_key, name: window.GTG_CLASSES.nameOf(r), photo: r.image_url || '' }; });
+    CLASSES.forEach(function (c) {
+      LABEL[c.key] = c.name;
+      (store[c.key] || []).forEach(function (e) {
+        var m = byId[e.memberId];
+        if (!m) {
+          m = byId[e.memberId] = { id: M.slug(e), first: e.first, last: e.last, photo: e.photo, age: e.age, gender: e.gender,
+            contact: e.contact, email: e.email, classes: [], entries: {}, logs: [], attended: {} };
+          MEMBERS.push(m);
+        }
+        m.classes.push(c.key);
+        m.entries[c.key] = e;
+        // number the sessions per class (oldest = 1)
+        e.attended.slice().sort(function (a, b) { return (a.date + a.from).localeCompare(b.date + b.from); }).forEach(function (a, i) {
+          m.logs.push({ cls: c.key, n: i + 1, type: a.type, date: M.parseISO(a.date), tin: M.fmtTime(a.from), tout: a.to ? M.fmtTime(a.to) : '--' });
+        });
+        m.attended[c.key] = e.attended.length;
+      });
+    });
+    MEMBERS.forEach(function (m) { m.logs.sort(function (a, b) { return b.date - a.date; }); });
+    state = 'ready';
+    route();
+  }).catch(function (err) {
+    console.error('Could not load member progress:', err);
+    state = 'error';
+    route();
+  });
 })();
 </script>
 <script src="logout.js?v=1"></script>
