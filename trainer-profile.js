@@ -1,7 +1,7 @@
 /* GTG Fitness - trainer Edit Profile page.
-   Reads and writes the signed-in trainer's own row in tbl_user (phone, age, sex, address,
-   birthdate, height, weight, photo, login email, full name) and their row in tbl_trainer
-   (first/last name and the email copy).
+   Reads and writes the signed-in trainer's own row in tbl_user (first/last name, phone, age,
+   sex, address, birthdate, height, weight, photo, login email, full name) and keeps the
+   first/last name and email copy on their tbl_trainer row in step.
    Specialties come from tbl_trainer and are read-only here (an admin assigns them).
    Run the tbl_user / tbl_trainer column migration first. Nothing is stored in localStorage. */
 (function () {
@@ -283,21 +283,18 @@
         var first = inputs[0].value.trim(), last = inputs[1].value.trim();
         if (!first) return fail('Please enter your first name.', inputs[0]);
         if (!last) return fail('Please enter your last name.', inputs[1]);
-        if (!profileClient || !currentProfile || !currentProfile.trainer) {
-          return fail('Your trainer profile is not linked to this account yet. Please contact an admin.', inputs[0]);
+        if (!profileClient || !currentProfile) {
+          return fail('Your account could not be loaded. Please reload and try again.', inputs[0]);
         }
         try {
-          await trainerUpdate({ firstname: first, lastname: last });
-          // tbl_user.username holds the full name ("First Last")
+          // tbl_user holds first name, last name and the full name ("First Last") in username
           var fullName = (first + ' ' + last).trim();
-          var userNameResult = await profileClient.from('tbl_user')
-            .update({ username: fullName })
-            .eq('userid', currentProfile.account.userid)
-            .select('userid')
-            .maybeSingle();
-          if (userNameResult.error) throw userNameResult.error;
-          if (!userNameResult.data) throw new Error('Your account name was not updated.');
-          currentProfile.account.username = fullName;
+          await userUpdate({ firstname: first, lastname: last, username: fullName });
+          // keep the copy on the trainer row in step (best effort)
+          if (currentProfile.trainer) {
+            try { await trainerUpdate({ firstname: first, lastname: last }); }
+            catch (syncError) { console.warn('Trainer name copy not updated:', syncError); }
+          }
         } catch (error) {
           console.error('Could not update the trainer name:', error);
           return fail(error.message || 'Could not update your name.', inputs[0]);
@@ -507,7 +504,7 @@
 
     // Login account + personal details live in tbl_user.
     var accountResult = await profileClient.from('tbl_user')
-      .select('userid,username,email,phonenumber,age,sex,address,birthdate,height_feet,height_inches,weight_kg,profile_image_url')
+      .select('userid,username,firstname,lastname,email,phonenumber,age,sex,address,birthdate,height_feet,height_inches,weight_kg,profile_image_url')
       .eq('authid', user.id)
       .maybeSingle();
     if (accountResult.error) throw accountResult.error;
@@ -541,8 +538,8 @@
 
     var metadata = user.user_metadata || {};
     var nameParts = String(accountResult.data.username || '').trim().split(/\s+/);
-    var first = (trainer && trainer.firstname) || metadata.first_name || nameParts[0] || '';
-    var last = (trainer && trainer.lastname) || metadata.last_name || nameParts.slice(1).join(' ');
+    var first = accountResult.data.firstname || (trainer && trainer.firstname) || metadata.first_name || nameParts[0] || '';
+    var last = accountResult.data.lastname || (trainer && trainer.lastname) || metadata.last_name || nameParts.slice(1).join(' ');
     currentProfile = {
       account: accountResult.data,
       trainer: trainer,
