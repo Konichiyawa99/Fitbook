@@ -22,12 +22,31 @@
     const item = document.createElement('option');
     item.value = value; item.textContent = title; select.appendChild(item);
   }
+  const key = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  function matchingTrainers() {
+    const selected = classes.find(row => String(row.classesid) === classSelect.value);
+    if (!selected) return trainers;
+    const specialty = key(selected.tbl_classcategory?.class_key || selected.classesname);
+    return trainers.filter(row => {
+      const assigned = row.specialties?.length ? row.specialties : [row.specialty];
+      return assigned.some(value => key(value) === specialty);
+    });
+  }
+  function filterTrainers(preferred) {
+    const keep = preferred == null ? trainerSelect.value : String(preferred);
+    trainerSelect.replaceChildren();
+    option(trainerSelect, '', 'Select a trainer');
+    matchingTrainers().forEach(row => option(trainerSelect, row.trainerid,
+      [row.firstname, row.lastname].filter(Boolean).join(' ')));
+    trainerSelect.value = keep;
+    if (trainerSelect.value !== keep) trainerSelect.value = '';
+  }
   function status(message) {
     list.replaceChildren();
     const p = document.createElement('p'); p.textContent = message; list.appendChild(p);
   }
   function resetForm() {
-    classSelect.value = ''; trainerSelect.value = ''; $('repeat').value = '0';
+    classSelect.value = ''; filterTrainers(''); $('repeat').value = '0';
     $('start-time').value = ''; $('end-time').value = '';
     list.replaceChildren();
     setEditing(null);
@@ -56,7 +75,7 @@
     if (result.error || !result.data) { window.alert('Could not load this class: ' + (result.error ? result.error.message : 'not found')); return; }
     const row = result.data, start = time(row.time), mins = Number(row.duration_minutes) || 60;
     const end = Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + mins;
-    classSelect.value = String(row.classesid); trainerSelect.value = String(row.trainerid || '');
+    classSelect.value = String(row.classesid); filterTrainers(row.trainerid || '');
     $('start-time').value = start;
     $('end-time').value = String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
     list.replaceChildren();
@@ -185,6 +204,7 @@
     const start = $('start-time').value, end = $('end-time').value;
     const classesid = Number(classSelect.value), trainerid = Number(trainerSelect.value);
     if (!classesid || !trainerid) { window.alert(!classesid ? 'Select a class.' : 'Select a trainer.'); return; }
+    if (!matchingTrainers().some(row => row.trainerid === trainerid)) { window.alert('Select a trainer assigned to this class specialty.'); return; }
     if (!start || !end || end <= start) { window.alert('Choose a start and end time on the same day.'); return; }
     const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
     if (editingId) {
@@ -227,6 +247,7 @@
     months.forEach((name, i) => option(monthSelect, i, name));
     monthSelect.value = now.getMonth();
     monthSelect.addEventListener('change', () => { renderCalendar(); loadMonth().catch(e => status(e.message)); });
+    classSelect.addEventListener('change', () => filterTrainers());
     saveButton.addEventListener('click', save);
     renderCalendar();
     try {
@@ -235,7 +256,7 @@
       db = auth.client;
       const [c, t] = await Promise.all([
         db.from('tbl_classes').select('classesid,classesname,status,tbl_classcategory(class_key)').order('classesname'),
-        db.from('vw_trainer_public').select('trainerid,firstname,lastname').order('firstname')
+        db.from('vw_trainer_public').select('trainerid,firstname,lastname,specialty,specialties').order('firstname')
       ]);
       if (c.error) throw c.error;
       if (t.error) throw t.error;
@@ -244,7 +265,7 @@
         row.tbl_classcategory?.class_key !== 'gym');
       trainers = t.data || [];
       classes.forEach(row => option(classSelect, row.classesid, row.classesname));
-      trainers.forEach(row => option(trainerSelect, row.trainerid, [row.firstname, row.lastname].filter(Boolean).join(' ')));
+      filterTrainers('');
       await loadMonth();
       window.addEventListener('focus', () => loadMonth().catch(e => status(e.message)));
       document.addEventListener('visibilitychange', () => {
