@@ -7,21 +7,22 @@
    (.app-main > .sched-today-card in schedule.css stops matching once the card is inside this row,
    so its margin-top and 640px max width are repeated here.) */
 .dash-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; margin-top: 1.25rem; }
-.dash-row > .sched-today-card { margin-top: 0; max-width: 640px; flex: 100 1 400px; min-width: 0; }
-.dash-row > .audit-card { flex: 1 1 240px; max-width: 460px; min-width: 0; }
+.dash-row > .sched-today-card { margin-top: 0; max-width: 640px; flex: 2 1 380px; min-width: 0; }
+/* Audit Logs: wider, and as tall as Today's Classes (the log list fills the height and scrolls) */
+.dash-row > .audit-card { flex: 1 1 300px; min-width: 0; align-self: stretch; display: flex; flex-direction: column; }
 
 /* audit card */
 .audit-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0 0 0.9rem; }
 .audit-filters > * { margin: 0; min-width: 0; }
-.audit-filters .audit-search,
-.audit-filters .audit-clear { grid-column: 1 / -1; }
+.audit-filters .audit-search { grid-column: 1 / -1; }
+.audit-filters .audit-clear { align-self: center; }
 .audit-filters .select-native { padding: 0.55rem 2rem 0.55rem 0.75rem; font-size: 0.85rem; }
 .audit-filters .input-native { padding: 0.6rem 0.8rem; font-size: 0.85rem; }
 .audit-clear, .audit-more { padding: 0.4rem 1rem; font-size: 0.82rem; }
-.audit-clear { justify-self: end; }
+.audit-clear { justify-self: end; white-space: nowrap; }
 .audit-more { display: flex; margin: 0.8rem auto 0; }
 .audit-more[hidden] { display: none; }
-.audit-list { max-height: 430px; overflow-y: auto; }
+.audit-list { flex: 1 1 0; min-height: 260px; overflow-y: auto; }
 .audit-list .sched-today__item { grid-template-columns: minmax(0, 1fr) auto; }
 .audit-list .sched-today__main strong,
 .audit-list .sched-today__meta { overflow-wrap: anywhere; }
