@@ -30,6 +30,7 @@
   const toast = document.getElementById("info-toast");
   const settingsImg = document.querySelector(".settings-panel__profile img");
   const settingsName = document.querySelector(".settings-panel__profile-name");
+  const settingsSub = document.querySelector(".settings-panel__profile-sub");   // shows the Position
 
   // The positions an admin can pick: Owner / Admin, Front Desk Admin, Operations Manager
   const POSITIONS = String((rows.position && rows.position.dataset.options) ||
@@ -79,6 +80,7 @@
     Object.keys(rows).forEach(k => { if (k !== "password") setRowText(k, "Loading…", true); });
     setPhoto(null);
     if (settingsName) settingsName.textContent = "";
+    if (settingsSub) settingsSub.textContent = "";
   }
 
   function failLoading(msg) {
@@ -205,6 +207,7 @@
         ? v.name.last + ", " + v.name.first
         : (v.name.first || v.name.last || "Admin");
     }
+    if (settingsSub) settingsSub.textContent = v.position || "Admin";
     return v;
   }
 
@@ -258,10 +261,11 @@
     }
 
     // Position: tbl_user.userid -> tbl_employee.userid -> tbl_admin.employeeid
-    const { data: emp, error: empErr } = await sb
-      .from("tbl_employee").select("employeeid").eq("userid", account.userid).maybeSingle();
+    const { data: empRows, error: empErr } = await sb
+      .from("tbl_employee").select("employeeid").eq("userid", account.userid)
+      .order("employeeid").limit(1);
     if (empErr) console.error("tbl_employee load failed:", empErr);
-    employee = emp || null;
+    employee = (empRows && empRows[0]) || null;
 
     if (employee) {
       const { data: adminRows, error: adErr } = await sb
