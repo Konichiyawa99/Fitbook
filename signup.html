@@ -12,6 +12,88 @@
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
 <link rel="stylesheet" href="style.css" />
+
+<style>
+  /* Mobile fix (same as the login page): on phones the page was locked to one screen
+     height, so content got cut off. Here the page scrolls normally, the header stays at
+     the top without covering anything, and the photo becomes a banner under the form. */
+  @media (max-width: 768px) {
+    html,
+    body.fixed-page.signup-page {
+      height: auto !important;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto !important;
+    }
+
+    .signup-page .page {
+      display: flex;
+      flex-direction: column;
+      height: auto !important;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: visible !important;
+    }
+
+    .signup-page .site-header {
+      position: sticky !important;
+      top: 0;
+      z-index: 20;
+      flex: 0 0 auto;
+    }
+
+    .signup-page .auth-layout {
+      display: flex !important;
+      flex-direction: column;
+      flex: 1 0 auto;
+      height: auto !important;
+      min-height: 0;
+      overflow: visible !important;
+    }
+
+    .signup-page .auth-panel {
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 28px 20px 32px !important;
+      overflow: visible !important;
+    }
+
+    .signup-page .auth-form-wrap {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+    }
+
+    .signup-page .auth-title {
+      font-size: clamp(1.9rem, 9vw, 2.6rem);
+      line-height: 1.1;
+    }
+
+    .signup-page .auth-visual {
+      position: relative;
+      flex: 0 0 auto;
+      height: 220px !important;
+      min-height: 220px;
+      overflow: hidden;
+    }
+
+    .signup-page .auth-visual img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  /* first and last name stack on small phones so each box stays readable */
+  @media (max-width: 480px) {
+    .signup-page .name-row {
+      display: grid !important;
+      grid-template-columns: 1fr !important;
+    }
+  }
+</style>
 </head>
 <body class="fixed-page signup-page">
 
@@ -119,10 +201,6 @@
           09175462414
         </li>
       </ul>
-
-      <span class="visual-eye" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-      </span>
     </aside>
 
   </div>
@@ -174,6 +252,9 @@
     }
     try {
       var client = await window.GTG_SUPABASE_READY;
+      if (!client || !client.auth) {
+        throw new Error('Sign up is unavailable right now (connection setup did not load).');
+      }
       var result = await client.auth.signUp({
         email: email.value.trim(),
         password: pw.value,
@@ -203,11 +284,25 @@
 
 <script src="supabase-client.js"></script>
 <script>
-  window.GTG_SUPABASE_READY.catch(function (error) {
+  (function () {
     var message = document.getElementById('formError');
-    message.textContent = error.message || 'Supabase is not configured.';
-    message.classList.add('is-visible');
-  });
+    function showSetupError(text) {
+      message.textContent = text;
+      message.classList.add('is-visible');
+    }
+
+    // supabase-client.js is supposed to create window.GTG_SUPABASE_READY.
+    // If it is missing, the file didn't load or stopped before it got there.
+    if (!window.GTG_SUPABASE_READY || typeof window.GTG_SUPABASE_READY.catch !== 'function') {
+      console.error('GTG_SUPABASE_READY was not created. Check that supabase-client.js loads (Network tab) and has no errors above this one.');
+      showSetupError('Sign up is unavailable right now (connection setup did not load). Please try again later.');
+      return;
+    }
+
+    window.GTG_SUPABASE_READY.catch(function (error) {
+      showSetupError((error && error.message) || 'Supabase is not configured.');
+    });
+  })();
 </script>
 </body>
 </html>
