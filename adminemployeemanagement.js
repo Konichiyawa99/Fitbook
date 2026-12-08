@@ -1,7 +1,7 @@
 /* GTG Fitness – Employee Management (owner only)
-   Add, edit and delete employees; search and filter the list.
-   Adding happens in a popup (Admins also get an account, see accounts.js); editing is on the profile page.
-   Employees are stored in localStorage under "gtg_employees". */
+   Lists every employee from Supabase (no sample data, nothing in localStorage); search and filter the list.
+   Employees only (Admin and Front Desk); trainers are managed on the Trainer Management page.
+   Adding and editing happen on owneremployeeprofile.html. */
 (function () {
   'use strict';
 
@@ -10,14 +10,12 @@
   document.getElementById('op-skeleton').hidden = true;
   document.getElementById('op-content').hidden = false;
 
-  var KEY = 'gtg_employees';
-  var POSITIONS = ['Front Desk', 'Admin', 'Trainer'];   // the roles employees can have
+  var POSITIONS = ['Front Desk', 'Admin'];   // employees only; trainers are in Trainer Management
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function $(id) { return document.getElementById(id); }
   var emptyEl = $('emp-empty'), toastEl = $('op-toast');
   var searchEl = $('emp-search'), posFilter = $('emp-position-filter'), statusFilter = $('emp-status-filter');
-  var confirmModal = $('confirm-modal');
 
   /* ---------- helpers ---------- */
   function el(tag, cls, text) {
@@ -47,40 +45,52 @@
     toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
   }
 
-  /* ---------- data ---------- */
-  function seed() {
-    function e(id, last, first, position, start, end, hired, status) {
-      return { id: id, last: last, first: first, position: position, email: '', phone: '',
-               start: start, end: end, hired: hired, status: status };
-    }
-    // Sample staff so the page isn't empty. Edit or delete them freely.
-    return [
-      e('e1', 'Santos', 'Rue', 'Admin', '08:00', '17:00', '2025-01-06', 'Active'),
-      e('e2', 'Reyes', 'Marco', 'Front Desk', '06:00', '14:00', '2025-03-17', 'Active'),
-      e('e3', 'Dela Cruz', 'Anna', 'Front Desk', '14:00', '22:00', '2025-06-02', 'Active'),
-      e('e4', 'Bautista', 'Joel', 'Front Desk', '09:00', '18:00', '2025-08-11', 'On leave'),
-      e('e5', 'Lim', 'Carla', 'Front Desk', '05:00', '13:00', '2026-01-12', 'Active')
-    ];
+  /* ---------- data (Supabase) ----------
+     tbl_employee + its login (tbl_user) + role rows (tbl_trainer / tbl_admin / tbl_owner).
+     Owners are not listed. Run setups/supabase-employee-management.sql once first. */
+  var COLS = 'employeeid,userid,firstname,lastname,phonenumber,profile_image_url,position,status,bio,' +
+    'shift_start,shift_end,work_days,hire_date,tbl_user(email),' +
+    'tbl_trainer(trainerid),tbl_admin(adminid),tbl_owner(ownerid)';
+
+  function one(x) { return Array.isArray(x) ? x[0] : x; }
+  function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
+
+  function fromRow(r) {
+    var ad = one(r.tbl_admin), user = one(r.tbl_user) || {};
+    var position = ad ? 'Admin' : (r.position || 'Front Desk');
+    var src = r;
+    return {
+      id: String(r.employeeid), employeeId: r.employeeid, isTrainer: !!one(r.tbl_trainer),
+      first: r.firstname || '', last: r.lastname || '', position: position,
+      status: r.status || 'Active', email: user.email || '', phone: r.phonenumber || '',
+      photo: r.profile_image_url || '', bio: r.bio || '',
+      start: hhmm(src.shift_start), end: hhmm(src.shift_end),
+      days: Array.isArray(src.work_days) ? src.work_days : [1, 2, 3, 4, 5], hired: r.hire_date || '',
+      isOwner: !!one(r.tbl_owner)
+    };
   }
-  function load() {
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw !== null) {
-        var list = JSON.parse(raw);
-        if (Array.isArray(list)) {
-          // older records may use roles that no longer exist: they become Front Desk
-          list.forEach(function (x) { if (POSITIONS.indexOf(x.position) === -1) x.position = 'Front Desk'; });
-          return list;
-        }
-      }
-    } catch (err) { /* use the sample staff */ }
-    return seed();
+
+  function client() {
+    return Promise.resolve(window.GTG_AUTH_READY).then(function (a) {
+      if (a && a.client) return a.client;
+      if (window.GTG_SUPABASE_READY) return window.GTG_SUPABASE_READY;
+      throw new Error('The Supabase client is not loaded on this page.');
+    });
   }
-  function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify(employees)); return true; } catch (err) { return false; }
+
+  function loadEmployees() {
+    return client().then(function (c) {
+      return c.from('tbl_employee').select(COLS).order('lastname', { ascending: true });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      // Employees only: owners and trainers are not listed here
+      return (res.data || []).map(fromRow).filter(function (e) {
+        return !e.isOwner && !e.isTrainer && e.position !== 'Trainer';
+      });
+    });
   }
-  var employees = load();
-  if (localStorage.getItem(KEY) === null) persist();   // save the sample staff so the profile page can open them
+
+  var employees = [];
 
   /* ---------- rendering (same card + arrow design as Trainer Management) ---------- */
   var grid = $('emp-grid');
@@ -132,7 +142,7 @@
 
     var actions = el('div', 'tm-details__actions');
     var edit = el('a', 'tm-btn tm-btn--primary', 'Edit details');
-    edit.href = 'owneremployeeprofile.html?id=' + encodeURIComponent(e.id);
+    edit.href = 'owneremployeeprofile.html?id=' + encodeURIComponent(e.employeeId);
     actions.appendChild(edit);
     panel.appendChild(actions);
     return panel;
@@ -169,9 +179,8 @@
 
   function buildAddCard() {
     var a = el('a', 'trainer-card tm-card tm-add-card');
-    a.href = '#'; a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Add a new employee');
+    a.href = 'owneremployeeprofile.html?new=1'; a.setAttribute('aria-label', 'Add a new employee');
     a.appendChild(el('span', 'tm-add-card__plus', '+'));
-    a.addEventListener('click', function (ev) { ev.preventDefault(); openForm(); });
     return a;
   }
 
@@ -192,126 +201,32 @@
     if (!shown.length && employees.length) emptyEl.textContent = 'No employees match your search or filters.';
   }
 
-  /* ---------- add (popup) ---------- */
-  var LOGIN_POSITIONS = ['Admin', 'Trainer'];   // positions that get an employee account
-  var modal = $('emp-modal'), form = $('emp-form'), errorEl = $('emp-error'), saveBtn = $('emp-save');
-  var position = $('emp-position');
-
-  POSITIONS.forEach(function (p) {
-    posFilter.appendChild(el('option', '', p));
-    position.appendChild(el('option', '', p));
-  });
-
-  function showError(msg, id) { errorEl.textContent = msg; errorEl.hidden = false; if (id) $(id).focus(); }
-  function val(id) { return $(id).value.trim().replace(/\s+/g, ' '); }
-  function needsAccount() { return LOGIN_POSITIONS.indexOf(position.value) !== -1; }
-  function setPasswordType(type) { $('emp-pass').type = type; $('emp-pass2').type = type; }
-
-  function showAccountSection() {
-    var show = needsAccount();
-    Array.prototype.forEach.call(form.querySelectorAll('[data-login]'), function (n) { n.style.display = show ? '' : 'none'; });
-  }
-
-  function openForm() {
-    form.reset();
-    errorEl.hidden = true;
-    saveBtn.disabled = false;
-    setPasswordType('password');
-    position.value = 'Admin';
-    $('emp-login-hint').textContent = 'The employee will sign in with this email and password.';
-    showAccountSection();
-    modal.showModal();
-    $('emp-first').focus();
-  }
-
-  position.addEventListener('change', showAccountSection);
-  // numbers only: anything else typed or pasted is removed
-  $('emp-phone').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
-  $('emp-show').addEventListener('change', function () { setPasswordType(this.checked ? 'text' : 'password'); });
-  $('emp-close').addEventListener('click', function () { modal.close(); });
-  $('emp-cancel').addEventListener('click', function () { modal.close(); });
-
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    if (saveBtn.disabled) return;
-    if (!window.GTG_ACCOUNTS) { showError('accounts.js did not load. Put it in the same folder as this page.'); return; }
-
-    var account = needsAccount();
-    var pass = $('emp-pass').value;
-    var values = {
-      first: val('emp-first'), middle: val('emp-middle'), last: val('emp-last'), phone: val('emp-phone'),
-      address: val('emp-address'), credentials: val('emp-creds'), position: position.value, status: $('emp-status').value,
-      email: account ? val('emp-email') : '', start: $('emp-start').value, end: $('emp-end').value, hired: $('emp-hired').value
-    };
-
-    if (!values.first) return showError('Please enter a first name.', 'emp-first');
-    if (!values.last) return showError('Please enter a last name.', 'emp-last');
-    if (values.phone && !/^\d{7,15}$/.test(values.phone)) return showError('Phone number must be 7 to 15 digits.', 'emp-phone');
-    if ((values.start || values.end) && (!values.start || !values.end || values.start === values.end)) {
-      return showError('Set both shift times, and make them different.', 'emp-start');
-    }
-    if (account) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return showError('Enter a valid email address.', 'emp-email');
-      if (pass.length < 8) return showError('Password must be at least 8 characters.', 'emp-pass');
-      if (pass !== $('emp-pass2').value) return showError('Passwords do not match.', 'emp-pass2');
-    }
-
-    errorEl.hidden = true;
-    saveBtn.disabled = true;
-    var work = account ? GTG_ACCOUNTS.create({
-      role: values.position.toLowerCase(), first: values.first, middle: values.middle, last: values.last,
-      email: values.email, phone: values.phone, active: values.status !== 'Inactive'
-    }, pass) : Promise.resolve(null);
-
-    work.then(function (saved) {
-      var fresh = Object.assign({ id: 'e' + Date.now() }, values);
-      if (saved) fresh.accountId = saved.id;
-      employees.push(fresh);
-      if (!persist()) {
-        employees.pop();
-        if (saved) GTG_ACCOUNTS.remove(saved.id);
-        throw new Error('Could not save. Browser storage may be full.');
-      }
-      // clear the filters so the new card is visible
-      searchEl.value = ''; posFilter.value = ''; statusFilter.value = '';
-      modal.close();
-      render();
-      toast(fullName(fresh) + ' added');
-    }).catch(function (err) {
-      showError(err.message);
-      saveBtn.disabled = false;
-    });
-  });
-
-  /* ---------- delete ---------- */
-  var pendingConfirm = null;
-  function confirmDelete(e) {
-    $('confirm-title').textContent = 'Delete ' + fullName(e) + '?';
-    $('confirm-msg').textContent = 'This removes them from the employee list. This can\u2019t be undone.';
-    pendingConfirm = function () {
-      employees = employees.filter(function (x) { return x.id !== e.id; });
-      persist();
-      if (openId === e.id) openId = null;
-      render();
-      toast(fullName(e) + ' deleted');
-    };
-    confirmModal.showModal();
-  }
-  $('confirm-ok').addEventListener('click', function () {
-    var run = pendingConfirm; pendingConfirm = null; confirmModal.close(); if (run) run();
-  });
-  $('confirm-cancel').addEventListener('click', function () { pendingConfirm = null; confirmModal.close(); });
+  POSITIONS.forEach(function (p) { posFilter.appendChild(el('option', '', p)); });
 
   /* ---------- wiring ---------- */
   [searchEl, posFilter, statusFilter].forEach(function (c) { c.addEventListener('input', render); });
-  [modal, confirmModal].forEach(function (d) {
-    d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
-  });
   document.addEventListener('click', function (ev) {
     document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
       if (!d.contains(ev.target)) d.removeAttribute('open');
     });
   });
 
-  render();
+  function showLoading(msg) {
+    grid.innerHTML = '';
+    emptyEl.hidden = false;
+    emptyEl.textContent = msg;
+  }
+
+  showLoading('Loading employees\u2026');
+  loadEmployees().then(function (list) {
+    employees = list;
+    render();
+    if (!employees.length) { emptyEl.hidden = false; emptyEl.textContent = 'No employees yet. Press + to add one.'; }
+  }).catch(function (err) {
+    console.error('Could not load employees:', err);
+    var msg = err && /column|position|status|hire_date|work_days/i.test(err.message || '')
+      ? 'Employees could not be loaded. Run setups/supabase-employee-management.sql in Supabase, then reload.'
+      : 'Employees could not be loaded right now. Please try again later.';
+    showLoading(msg);
+  });
 })();

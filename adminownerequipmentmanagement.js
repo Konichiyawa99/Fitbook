@@ -173,7 +173,8 @@
     var addCard = el('article', 'eq-card eq-card--add');
     var addBtn = el('button', 'eq-add-btn');
     addBtn.type = 'button';
-    addBtn.innerHTML = '<span class="eq-add-btn__plus" aria-hidden="true">+</span><span>Add equipment</span>';
+    addBtn.setAttribute('aria-label', 'Add equipment');
+    addBtn.innerHTML = '<span class="eq-add-btn__plus" aria-hidden="true">+</span>';   // plain "+" only, like the trainer page
     addBtn.addEventListener('click', function () { openForm(null); });
     addCard.appendChild(addBtn);
     frag.appendChild(addCard);

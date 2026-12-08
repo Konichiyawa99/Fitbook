@@ -99,8 +99,13 @@
     host = el('div', 'day-classes');
     host.id = 'day-classes';
     var body = aside.querySelector('.schedule-card__body');
+    var form = aside.querySelector('#event-form');
     if (CAN_BOOK && body) {
       body.appendChild(host);
+    } else if (form) {
+      // admin / owner: the Event form (Event Type, Class, Trainer, times, Save Event) comes first,
+      // the available classes for the picked day go underneath it
+      form.insertAdjacentElement('afterend', host);
     } else {
       var title = aside.querySelector('.schedule-card__title');
       if (title && title.nextSibling) aside.insertBefore(host, title.nextSibling);
@@ -179,6 +184,7 @@
       card.appendChild(el('h3', 'cls-card__title', time + ' \u2013 ' + row.cls));
       card.appendChild(el('p', 'cls-card__meta', 'Trainer: ' + info.trainer));
       card.appendChild(el('p', 'cls-card__meta', 'Difficulty: ' + info.level));
+      if (window.GTG_CLASS_IMAGES) card.appendChild(window.GTG_CLASS_IMAGES.element(row.cls, row.cls));
 
       var slots = el('div', 'cls-card__slots');
       slots.appendChild(el('span', 'cls-card__meta', filled + '/' + info.cap + ' slots filled'));

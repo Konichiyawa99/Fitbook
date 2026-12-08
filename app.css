@@ -132,6 +132,15 @@ summary:focus-visible {
   color: #fff;
   text-decoration: none;
 }
+/* brand in the top bar: logo + "FITBOOK" - plain text, not a link */
+.app-topbar__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: default;
+  user-select: none;
+}
+.app-topbar__mark { height: 2rem; width: auto; display: block; flex: none; }
 
 .app-topbar__settings {
   background: none;

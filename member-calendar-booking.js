@@ -8,6 +8,8 @@
   function dateOf(cell) {
     return [year.textContent, String(+month.value + 1).padStart(2,'0'), cell.textContent.padStart(2,'0')].join('-');
   }
+  // today in Manila (YYYY-MM-DD): members can only book from the NEXT day on, never the same day
+  function manilaToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date()); }
   function node(tag, css, text) {
     const element = document.createElement(tag);
     element.className = css;
@@ -32,19 +34,29 @@
       slots.forEach(slot => {
         const time = P.clockTime(slot.starts);
         const card = node('article','cls-card','');
+        const coach = /^to be assigned$/i.test(slot.trainer || '') ? 'To be assigned' : 'Coach ' + String(slot.trainer || '').trim().split(/\s+/)[0];
+        const pct = slot.capacity ? Math.min(100, Math.round(slot.filled / slot.capacity * 100)) : 0;
+        const bar = node('span','cls-card__bar',''), fill = node('span','cls-card__bar-fill','');
+        fill.style.width = pct + '%'; bar.append(fill);
+        const slotsRow = node('div','cls-card__slots','');
+        slotsRow.append(node('span','cls-card__meta',slot.filled + '/' + slot.capacity + ' slots filled'), bar);
         card.append(node('h3','cls-card__title',time + ' – ' + slot.class_name),
-          node('p','cls-card__meta',slot.trainer + ' · ' + slot.difficulty),
-          node('p','cls-card__meta',slot.filled + '/' + slot.capacity + ' slots filled'));
+          node('p','cls-card__meta','Trainer: ' + coach),
+          node('p','cls-card__meta','Difficulty: ' + slot.difficulty),
+          window.GTG_CLASS_IMAGES ? window.GTG_CLASS_IMAGES.element(slot.class_key || slot.class_name, slot.class_name) : document.createComment(''),
+          slotsRow);
         const mine = slot.schedule_id && P.list().find(p => p.scheduleId === slot.schedule_id && p.status !== 'rejected');
         if (mine) {
           const link = node('a','cls-card__status cls-card__status--' + mine.status,P.LABEL[mine.status]);
           link.href = 'payments.html?pay=' + encodeURIComponent(mine.id);
           card.append(link);
         } else {
-          const started = Date.parse(day + 'T' + slot.starts + '+08:00') <= Date.now();
+          const today = manilaToday();
+          const past = day < today, sameDay = day === today;
           const full = slot.filled >= slot.capacity;
-          const button = node('button','cls-card__book',started ? 'Class started' : full ? 'Full' : 'Book Class');
-          button.disabled = started || full;
+          const button = node('button','cls-card__book',past ? 'Class ended' : sameDay ? 'Same-day booking closed' : full ? 'Full' : 'Book Class');
+          button.disabled = past || sameDay || full;
+          if (sameDay) button.title = 'Classes can be booked starting the next day.';
           button.onclick = () => GTGCheckout.open({
             purchase: {kind:'calendar',classId:slot.class_id,scheduleId:slot.schedule_id,day:day,starts:slot.starts},
             total:Number(slot.price), what:slot.class_name + ' on ' + day + ' at ' + time,

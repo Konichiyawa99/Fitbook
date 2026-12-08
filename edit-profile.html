@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#14304a" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-<link rel="stylesheet" href="app.css?v=34" />
+<link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="profile-view.css" />
 </head>
@@ -25,7 +25,7 @@
 
   <header class="app-topbar">
 <link rel="icon" type="image/png" href="favicon.png" />
-    <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -139,7 +139,7 @@
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="gender" data-label="Gender" data-type="select" data-options="Female|Male|Other">
+          <li class="info-row" data-key="gender" data-label="Gender" data-type="select" data-options="Female|Male|Prefer not to say">
             <span class="info-row__label">Gender</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
@@ -156,15 +156,6 @@
           </li>
         </ul>
 
-        <h3 class="info-group-title">Welcome Form</h3>
-        <ul class="info-list" aria-label="Your welcome form answers">
-          <li class="info-row"><span class="info-row__label">BMI</span><span class="info-row__value" id="profile-bmi">Not set</span></li>
-          <li class="info-row"><span class="info-row__label">Fitness goal</span><span class="info-row__value" id="profile-goal">Not set</span></li>
-          <li class="info-row"><span class="info-row__label">Current condition</span><span class="info-row__value" id="profile-illness">Not set</span></li>
-          <li class="info-row"><span class="info-row__label">Condition details</span><span class="info-row__value" id="profile-illness-notes">Not set</span></li>
-          <li class="info-row"><span class="info-row__label">Gym rules accepted</span><span class="info-row__value" id="profile-rules">Not set</span></li>
-        </ul>
-
         <p class="edit-profile-photo__hint">Your enrolled classes and payments are on your <a href="memberdashboard.html">dashboard</a>.</p>
 
         <div class="info-footer">
@@ -178,7 +169,7 @@
 </div>
 
 <script src="auth.js"></script>
-<script src="profile-view.js?v=2"></script>
+<script src="profile-view.js"></script>
 <script src="member-session.js?v=1"></script>
 <script>
   document.addEventListener('click', function (e) {
