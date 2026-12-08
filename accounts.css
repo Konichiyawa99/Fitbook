@@ -1,0 +1,13 @@
+/* Extra layout for the account forms. Load after the page CSS. */
+.mm-tools { flex-wrap: wrap; }
+.mm-modal--member { width: min(560px, calc(100vw - 24px)); max-height: 90vh; overflow-y: auto; }
+.acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.acc-grid > * { min-width: 0; margin: 0; }
+.acc-grid .mm-input { width: 100%; box-sizing: border-box; }
+.acc-full { grid-column: 1 / -1; }
+.acc-heading { margin: 16px 0 8px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+.acc-grid .acc-heading { margin: 8px 0 0; }
+.acc-show { display: flex; align-items: center; gap: 8px; font-size: .85rem; cursor: pointer; }
+.acc-bmi { margin: 10px 0; font-weight: 600; }
+#emp-form .op-form__body { max-height: 65vh; overflow-y: auto; }
+@media (max-width: 520px) { .acc-grid { grid-template-columns: 1fr; } }

@@ -4,7 +4,14 @@
   'use strict';
 
   var openBtn = document.getElementById('add-member-btn');
-  if (!openBtn || !window.GTG_ACCOUNTS || !window.GTG_MEMBERS) return;
+  if (!openBtn) return;
+  if (!window.GTG_ACCOUNTS || !window.GTG_MEMBERS) {
+    openBtn.addEventListener('click', function () {
+      alert('Add Member can\u2019t open because ' + (window.GTG_ACCOUNTS ? 'memberdata.js' : 'accounts.js') +
+            ' did not load. Check that it is in the same folder as this page.');
+    });
+    return;
+  }
   var GM = window.GTG_MEMBERS;
 
   function field(id, label, type, attrs, full) {
