@@ -13,6 +13,7 @@
 
 <link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="ownerpages.css" />
+<link rel="stylesheet" href="attendance-channel.css?v=1" />
 <style>
 /* GTG Fitness – Employee profile page (owner). Same design as the trainer profile page. */
 .tm-page {
@@ -301,7 +302,7 @@ button.ab-cell:hover { filter: brightness(.97); }
         <div class="settings-panel__profile">
           <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
           <div>
-            <p class="settings-panel__profile-name">Santos, Rue</p>
+            <p class="settings-panel__profile-name"></p>
             <p class="settings-panel__profile-sub">Owner</p>
           </div>
         </div>
@@ -371,8 +372,11 @@ button.ab-cell:hover { filter: brightness(.97); }
   </div>
 </dialog>
 
+<script src="supabase-client.js"></script>
 <script src="auth.js"></script>
-<script src="owneremployeeprofile.js?v=2"></script>
+<script src="owner-shell-profile.js?v=1"></script>
+<script src="profile-attendance.js?v=1"></script>
+<script src="owneremployeeprofile.js?v=3"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
 </body>

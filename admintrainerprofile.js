@@ -206,7 +206,7 @@
   function blankDraft() {
     return {
       id: 'new', first: '', last: '', name: '', photo: '', bio: '', rating: 0, categories: [],
-      email: '', linkedEmail: '', phone: '', weekly: [1, 2, 3, 4, 5], shift: { start: '09:00', end: '17:00' }, overrides: {}
+      email: '', linkedEmail: '', phone: '', weekly: [], shift: { start: '', end: '' }, overrides: {}   // new trainer: nothing filled in yet
     };
   }
 
@@ -306,6 +306,11 @@
   root.appendChild(h('div', { class: 'tp-layout' }, [buildForm(), calCard]));
   drawCalendar();
 
+  // this trainer's own Check in and out Log (existing trainers only; a new one has no records yet)
+  if (!isNew && draft.employeeId && window.GTGProfileAttendance) {
+    GTGProfileAttendance.mount(root, { employeeId: draft.employeeId });
+  }
+
   /* ----- calendar ----- */
 
   function drawCalendar() {
@@ -342,10 +347,11 @@
         var key = y + '-' + pad(m + 1) + '-' + pad(day);
         var list = absencesOn(key);
         var working = isWorkingDay(key);
-        var cls = 'ab-cell' + (list.length ? ' is-absent' : (working ? ' is-free' : ' is-off')) +
+        var cls = 'ab-cell' + (isNew ? '' : (list.length ? ' is-absent' : (working ? ' is-free' : ' is-off'))) +
           (key === state.selected ? ' is-selected' : '') + (key === todayKey ? ' is-today' : '');
         var kids = [h('span', { class: 'ab-num', text: String(day) })];
-        if (list.length) {
+        if (isNew) { /* new trainer: no availability yet, leave the day blank */ }
+        else if (list.length) {
           var whole = list.some(function (a) { return a.allDay !== false; });
           kids.push(h('span', { class: 'ab-badge', text: whole ? 'Absent' : 'Part-day' }));
         } else if (!working) {
@@ -375,6 +381,11 @@
     var list = absencesOn(key);
     var label = parseKey(key).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     detailHost.appendChild(h('h3', { class: 'ab-detail__date', text: label }));
+
+    if (isNew) {
+      detailHost.appendChild(h('p', { class: 'ab-detail__none', text: 'No availability yet. It will show here after the trainer is saved.' }));
+      return;
+    }
 
     if (!list.length) {
       detailHost.appendChild(h('p', { class: 'ab-detail__none',

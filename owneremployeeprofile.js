@@ -172,7 +172,7 @@
 
   if (isNew) {
     emp = { id: null, employeeId: null, hasLogin: false, first: '', last: '', position: 'Front Desk', status: 'Active',
-            email: '', phone: '', start: '09:00', end: '17:00', hired: todayKey, days: [1, 2, 3, 4, 5], bio: '', photo: '' };
+            email: '', phone: '', start: '', end: '', hired: '', days: [], bio: '', photo: '' };   // new employee: nothing filled in yet
     start();
   } else {
     var wantedId = parseInt(params.get('id'), 10);
@@ -198,7 +198,7 @@
   title.textContent = isNew ? 'Add Employee' : 'Edit Employee Profile';
   document.title = title.textContent + ' · GTG Fitness';
 
-  var startDays = Array.isArray(emp.days) ? emp.days : [1, 2, 3, 4, 5];   // older records have no working days yet
+  var startDays = Array.isArray(emp.days) ? emp.days : (isNew ? [] : [1, 2, 3, 4, 5]);   // older records have no working days yet
   var state = { year: today.getFullYear(), month: today.getMonth(), selected: todayKey };
 
   /* ---------- form (left) ---------- */
@@ -429,6 +429,8 @@
   function dayInfo(key, c) {
     var p = key.split('-');
     var dow = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+    // new employee with no hire date and no working days picked yet: leave the calendar blank
+    if (isNew && !c.hired && !c.days.length) return { kind: 'none', label: '', note: 'No availability yet. Pick the working days and the date hired.' };
     if (c.hired && key < c.hired) return { kind: 'off', label: 'Not hired', note: 'Not hired yet on this day.' };
     if (c.days.indexOf(dow) === -1) return { kind: 'off', label: 'Day off', note: 'Usual day off.' };
     if (c.status !== 'Active' && key >= todayKey) return { kind: 'away', label: c.status, note: c.status + ' — not available to work.' };
@@ -469,7 +471,7 @@
       (function (day) {
         var key = y + '-' + pad(m + 1) + '-' + pad(day);
         var info = dayInfo(key, c);
-        var cls = 'ab-cell' + (info.kind === 'away' ? ' is-absent' : info.kind === 'free' ? ' is-free' : ' is-off') +
+        var cls = 'ab-cell' + (info.kind === 'none' ? '' : info.kind === 'away' ? ' is-absent' : info.kind === 'free' ? ' is-free' : ' is-off') +
           (key === state.selected ? ' is-selected' : '') + (key === todayKey ? ' is-today' : '');
         var kids = [h('span', { class: 'ab-num', text: String(day) })];
         if (info.kind === 'away') kids.push(h('span', { class: 'ab-badge', text: info.label }));
