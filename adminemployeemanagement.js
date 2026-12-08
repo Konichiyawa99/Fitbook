@@ -1,6 +1,6 @@
 /* GTG Fitness – Employee Management (owner only)
-   Add, edit and delete employees; search and filter the list.
-   Employees are stored in localStorage under "gtg_employees". */
+   Add, edit and delete employees and their login accounts; search and filter the list.
+   Employees are stored in localStorage under "gtg_employees", logins in "gtg_accounts" (accounts.js). */
 (function () {
   'use strict';
 
@@ -10,16 +10,21 @@
   document.getElementById('op-content').hidden = false;
 
   var KEY = 'gtg_employees';
-  var POSITIONS = ['Admin', 'Front Desk', 'Trainer'];
+  var POSITIONS = ['Admin', 'Front Desk', 'Trainer', 'Cleaner'];
+  var ROLES = { 'Admin': 'admin', 'Trainer': 'trainer' };
+  var LOGIN_POSITIONS = ['Trainer', 'Admin'];   // only these get a login account
   var DEFAULT_POSITION = 'Front Desk';   // used for new employees and for old saved entries with a removed position
 
   function $(id) { return document.getElementById(id); }
   var body = $('emp-body'), emptyEl = $('emp-empty'), toastEl = $('op-toast');
   var searchEl = $('emp-search'), posFilter = $('emp-position-filter'), statusFilter = $('emp-status-filter');
   var modal = $('emp-modal'), form = $('emp-form'), errorEl = $('emp-error'), confirmModal = $('confirm-modal');
+  var saveBtn = $('emp-save');
   var f = {
-    last: $('emp-last'), first: $('emp-first'), position: $('emp-position'), status: $('emp-status'),
-    email: $('emp-email'), phone: $('emp-phone'), start: $('emp-start'), end: $('emp-end'), hired: $('emp-hired')
+    last: $('emp-last'), first: $('emp-first'), middle: $('emp-middle'),
+    address: $('emp-address'), creds: $('emp-creds'), position: $('emp-position'), status: $('emp-status'),
+    email: $('emp-email'), phone: $('emp-phone'), start: $('emp-start'), end: $('emp-end'), hired: $('emp-hired'),
+    pass: $('emp-pass'), pass2: $('emp-pass2')
   };
 
   /* ---------- helpers ---------- */
@@ -30,17 +35,18 @@
     return n;
   }
   function fmtTime(t) {
-    if (!t) return '\u2014';
+    if (!t) return '—';
     var p = t.split(':'), h = +p[0];
     return (((h + 11) % 12) + 1) + ':' + p[1] + ' ' + (h < 12 ? 'AM' : 'PM');
   }
   function fmtDate(iso) {
-    if (!iso) return '\u2014';
+    if (!iso) return '—';
     var p = iso.split('-');
     return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
   }
-  function fullName(e) { return e.last + ', ' + e.first; }
+  function fullName(e) { return e.last + ', ' + e.first + (e.middle ? ' ' + e.middle.charAt(0).toUpperCase() + '.' : ''); }
   function initials(e) { return ((e.first || '').charAt(0) + (e.last || '').charAt(0)).toUpperCase() || '?'; }
+  function accountOf(e) { return e && e.accountId ? GTG_ACCOUNTS.findById(e.accountId) : null; }
 
   var toastTimer;
   function toast(msg) {
@@ -66,7 +72,7 @@
     ];
   }
 
-  // Old saved lists may still use positions that no longer exist (Maintenance, Cleaner, Sales, Other).
+  // Old saved lists may still use positions that no longer exist (Maintenance, Sales, Other).
   // Those are moved to the default position so every employee matches the dropdown and the filter.
   function fixPositions(list) {
     var changed = false;
@@ -113,15 +119,15 @@
     av.setAttribute('aria-hidden', 'true');
     var txt = el('div');
     txt.appendChild(el('strong', '', fullName(e)));
-    txt.appendChild(el('span', '', e.email || 'No email'));
+    txt.appendChild(el('span', '', (e.email || 'No email') + (e.accountId ? ' · has login' : '')));
     person.appendChild(av);
     person.appendChild(txt);
     who.appendChild(person);
     tr.appendChild(who);
 
     var pos = el('td'); pos.appendChild(el('span', 'op-chip', e.position)); tr.appendChild(pos);
-    tr.appendChild(el('td', '', e.start && e.end ? fmtTime(e.start) + ' \u2013 ' + fmtTime(e.end) : '\u2014'));
-    tr.appendChild(el('td', '', e.phone || '\u2014'));
+    tr.appendChild(el('td', '', e.start && e.end ? fmtTime(e.start) + ' – ' + fmtTime(e.end) : '—'));
+    tr.appendChild(el('td', '', e.phone || '—'));
     tr.appendChild(el('td', '', fmtDate(e.hired)));
     var st = el('td'); st.appendChild(statusChip(e.status)); tr.appendChild(st);
 
@@ -160,7 +166,7 @@
     emptyEl.hidden = shown.length !== 0;
     if (!shown.length) {
       emptyEl.textContent = employees.length ? 'No employees match your search or filters.'
-                                              : 'No employees yet. Click \u201CAdd Employee\u201D to add the first one.';
+                                              : 'No employees yet. Click “Add Employee” to add the first one.';
     }
   }
 
@@ -172,71 +178,119 @@
 
   var editing = null;
   function showError(msg, focusEl) { errorEl.textContent = msg; errorEl.hidden = false; if (focusEl) focusEl.focus(); }
+  function setPasswordType(type) { f.pass.type = type; f.pass2.type = type; }
+
+  // The login section only appears for positions that get an account
+  function showLoginSection() {
+    var show = LOGIN_POSITIONS.indexOf(f.position.value) !== -1;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-login]'), function (n) { n.style.display = show ? '' : 'none'; });
+    $('emp-login-hint').textContent = accountOf(editing) ? 'Leave the password blank to keep the current one.'
+      : editing ? 'No login yet. Enter an email and password to create one.'
+      : 'The employee will sign in with this email and password.';
+  }
 
   function openForm(e) {
     editing = e || null;
     form.reset();
     errorEl.hidden = true;
+    saveBtn.disabled = false;
+    setPasswordType('password');
     $('emp-modal-title').textContent = e ? 'Edit Employee' : 'Add Employee';
-    $('emp-save').textContent = e ? 'Save changes' : 'Add employee';
+    saveBtn.textContent = e ? 'Save changes' : 'Add employee';
     if (e) {
-      f.last.value = e.last; f.first.value = e.first; f.position.value = e.position; f.status.value = e.status;
-      f.email.value = e.email; f.phone.value = e.phone; f.start.value = e.start; f.end.value = e.end; f.hired.value = e.hired;
+      ['last', 'first', 'middle', 'address', 'position', 'status', 'email', 'phone', 'start', 'end', 'hired']
+        .forEach(function (k) { f[k].value = e[k] || ''; });
+      f.creds.value = e.credentials || '';
     } else {
-      f.position.value = DEFAULT_POSITION; f.status.value = 'Active';
+      f.position.value = 'Trainer'; f.status.value = 'Active';
     }
+    showLoginSection();
     modal.showModal();
-    f.last.focus();
+    f.first.focus();
   }
 
   $('add-employee-btn').addEventListener('click', function () { openForm(null); });
   $('emp-close').addEventListener('click', function () { modal.close(); });
   $('emp-cancel').addEventListener('click', function () { modal.close(); });
+  $('emp-show').addEventListener('change', function () { setPasswordType(this.checked ? 'text' : 'password'); });
+  f.position.addEventListener('change', showLoginSection);
+
+  function tidy(input) { return input.value.trim().replace(/\s+/g, ' '); }
 
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var last = f.last.value.trim().replace(/\s+/g, ' ');
-    var first = f.first.value.trim().replace(/\s+/g, ' ');
-    var email = f.email.value.trim();
-    var phone = f.phone.value.trim();
+    if (saveBtn.disabled) return;
+    if (!window.GTG_ACCOUNTS) { showError('accounts.js did not load. Put it in the same folder as this page.'); return; }
+    var target = editing;
+    var account = accountOf(target);
+    var pass = f.pass.value;
+    var values = {
+      first: tidy(f.first), middle: tidy(f.middle), last: tidy(f.last), phone: f.phone.value.trim(),
+      address: tidy(f.address), credentials: tidy(f.creds),
+      position: f.position.value, status: f.status.value, email: f.email.value.trim(),
+      start: f.start.value, end: f.end.value, hired: f.hired.value
+    };
+    var loginAllowed = LOGIN_POSITIONS.indexOf(values.position) !== -1;
+    if (!loginAllowed) values.email = (target && target.email) || '';   // ignore anything left in the hidden field
+    // Moving someone out of Trainer/Admin removes their login
+    var dropLogin = !!account && !loginAllowed;
+    var needsLogin = loginAllowed && (!target || !!account || !!pass || !!f.pass2.value);
 
-    if (!last) { showError('Please enter a last name.', f.last); return; }
-    if (!first) { showError('Please enter a first name.', f.first); return; }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('That email address doesn\u2019t look right.', f.email); return; }
-    if (phone && !/^[0-9+()\-\s]{7,20}$/.test(phone)) { showError('Phone numbers can only use digits, spaces, + ( ) and -.', f.phone); return; }
-    if ((f.start.value || f.end.value) && (!f.start.value || !f.end.value || f.start.value === f.end.value)) {
+    if (!values.first) { showError('Please enter a first name.', f.first); return; }
+    if (!values.last) { showError('Please enter a last name.', f.last); return; }
+    if (values.phone && !/^[0-9+()\-\s]{7,20}$/.test(values.phone)) { showError('Phone numbers can only use digits, spaces, + ( ) and -.', f.phone); return; }
+    if ((values.start || values.end) && (!values.start || !values.end || values.start === values.end)) {
       showError('Set both shift times, and make them different.', f.start); return;
     }
-
-    var values = {
-      last: last, first: first, position: f.position.value, status: f.status.value,
-      email: email, phone: phone, start: f.start.value, end: f.end.value, hired: f.hired.value
-    };
-
-    if (editing) {
-      var before = {};
-      Object.keys(values).forEach(function (k) { before[k] = editing[k]; });
-      Object.assign(editing, values);
-      if (!persist()) { Object.assign(editing, before); showError('Could not save. Browser storage may be full.'); return; }
-      toast('Changes saved');
-    } else {
-      var fresh = Object.assign({ id: 'e' + Date.now() }, values);
-      employees.push(fresh);
-      if (!persist()) { employees.pop(); showError('Could not save. Browser storage may be full.'); return; }
-      toast(fullName(fresh) + ' added');
+    if (needsLogin && !values.email) { showError('Enter an email for the login account.', f.email); return; }
+    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) { showError('That email address doesn’t look right.', f.email); return; }
+    if (needsLogin && (!account || pass || f.pass2.value)) {
+      if (pass.length < 8) { showError('Password must be at least 8 characters.', f.pass); return; }
+      if (pass !== f.pass2.value) { showError('Passwords do not match.', f.pass2); return; }
     }
-    modal.close();
-    render();
+
+    errorEl.hidden = true;
+    saveBtn.disabled = true;
+
+    var login = {
+      role: ROLES[values.position], first: values.first, middle: values.middle, last: values.last,
+      email: values.email, phone: values.phone, active: values.status !== 'Inactive'
+    };
+    var work = !needsLogin ? Promise.resolve(null)
+      : account ? GTG_ACCOUNTS.update(account.id, login, pass)
+      : GTG_ACCOUNTS.create(login, pass);
+
+    work.then(function (saved) {
+      var record = Object.assign({ id: 'e' + Date.now() }, target, values);
+      if (saved) record.accountId = saved.id;
+      if (dropLogin) delete record.accountId;
+
+      var previous = employees;
+      employees = target ? employees.map(function (x) { return x.id === target.id ? record : x; })
+                         : employees.concat(record);
+      if (!persist()) {
+        employees = previous;
+        if (saved && !account) GTG_ACCOUNTS.remove(saved.id);
+        throw new Error('Could not save. Browser storage may be full.');
+      }
+      if (dropLogin) GTG_ACCOUNTS.remove(account.id);
+      modal.close();
+      render();
+      toast(target ? 'Changes saved' : fullName(record) + ' added');
+    }).catch(function (err) {
+      showError(err.message);
+      saveBtn.disabled = false;
+    });
   });
 
   /* ---------- delete ---------- */
   var pendingConfirm = null;
   function confirmDelete(e) {
     $('confirm-title').textContent = 'Delete ' + fullName(e) + '?';
-    $('confirm-msg').textContent = 'This removes them from the employee list. This can\u2019t be undone.';
+    $('confirm-msg').textContent = 'This removes them from the employee list' + (e.accountId ? ' and deletes their login' : '') + '. This can’t be undone.';
     pendingConfirm = function () {
       employees = employees.filter(function (x) { return x.id !== e.id; });
-      persist();
+      if (persist() && e.accountId) GTG_ACCOUNTS.remove(e.accountId);
       render();
       toast(fullName(e) + ' deleted');
     };

@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/png" href="favicon.png" />
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Employee Management · GTG Fitness</title>
@@ -24,7 +23,6 @@
 <div class="app-shell">
 
   <header class="app-topbar">
-<link rel="icon" type="image/png" href="favicon.png" />
     <a href="ownerdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
@@ -175,12 +173,12 @@
         <div class="op-field"><label for="emp-end">Shift ends</label><input type="time" id="emp-end" class="op-input" /></div>
         <div class="op-field"><label for="emp-hired">Date hired</label><input type="date" id="emp-hired" class="op-input" /></div>
 
-        <p class="acc-heading acc-full">Login account</p>
-        <p class="acc-full" id="emp-login-hint"></p>
-        <div class="op-field acc-full"><label for="emp-email">Email</label><input type="email" id="emp-email" class="op-input" maxlength="80" autocomplete="off" /></div>
-        <div class="op-field"><label for="emp-pass">Password</label><input type="password" id="emp-pass" class="op-input" maxlength="64" autocomplete="new-password" /></div>
-        <div class="op-field"><label for="emp-pass2">Confirm password</label><input type="password" id="emp-pass2" class="op-input" maxlength="64" autocomplete="new-password" /></div>
-        <label class="acc-show acc-full"><input type="checkbox" id="emp-show" /> Show password</label>
+        <p data-login class="acc-heading acc-full">Login account</p>
+        <p data-login class="acc-full" id="emp-login-hint"></p>
+        <div data-login class="op-field acc-full"><label for="emp-email">Email</label><input type="email" id="emp-email" class="op-input" maxlength="80" autocomplete="off" /></div>
+        <div data-login class="op-field"><label for="emp-pass">Password</label><input type="password" id="emp-pass" class="op-input" maxlength="64" autocomplete="new-password" /></div>
+        <div data-login class="op-field"><label for="emp-pass2">Confirm password</label><input type="password" id="emp-pass2" class="op-input" maxlength="64" autocomplete="new-password" /></div>
+        <label data-login class="acc-show acc-full"><input type="checkbox" id="emp-show" /> Show password</label>
       </div>
       <p class="op-form__error" id="emp-error" role="alert" hidden></p>
     </div>
@@ -207,7 +205,7 @@
 
 <script src="auth.js"></script>
 <script src="accounts.js?v=1"></script>
-<script src="adminemployeemanagement.js?v=3"></script>
+<script src="adminemployeemanagement.js?v=4"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>
 </body>
