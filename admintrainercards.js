@@ -1,13 +1,17 @@
-/* GTG Fitness – Trainer Management (admin + owner)
+/* GTG Fitness – Trainer Management (admin)
    - Cards are all the same size (same look as the member page)
    - The arrow on a card extends it to show the trainer's details
-   - "Edit details" and the dashed "+" panel open the trainer profile page of the SAME role
-     (admintrainermanagement.html -> admintrainerprofile.html, ownertrainermanagement.html -> ownertrainerprofile.html)
-   Data is saved in localStorage under "gtg_trainers" so other pages can read it later. */
+   - "Edit details" and the dashed "+" panel open admintrainerprofile.html
+   Trainers are read from Supabase (tbl_trainer + tbl_employee + tbl_user). They are created, edited
+   and deleted on the profile page. Run setups/supabase-trainer-migration.sql first. */
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'gtg_trainers';
+  var KEY_TO_LABEL = { yoga: 'Yoga', zumba: 'Zumba', taekwondo: 'Taekwondo', muaythai: 'Muay Thai', boxing: 'Boxing', gym: 'Gym' };
+  var COLS = 'trainerid,specialty,specialties,bio,rating,work_days,shift_start,shift_end,' +
+    'tbl_employee(employeeid,firstname,lastname,phonenumber,profile_image_url,tbl_user(email))';
+  // owners stay on the owner pages, admins on the admin pages
+  var PROFILE_PAGE = /owner/i.test(window.location.pathname.split('/').pop()) ? 'ownertrainerprofile.html' : 'admintrainerprofile.html';
   var CATEGORIES = ['Yoga', 'Zumba', 'Taekwondo', 'Muay Thai', 'Boxing', 'Gym'];
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
@@ -23,17 +27,6 @@
   var grid = document.getElementById('tm-grid');
   var emptyMsg = document.getElementById('tm-empty');
   var filterSel = document.getElementById('category-filter');
-
-  /* ---------- which side are we on? ----------
-     Works out the role from this page's own file name, so nothing is hard coded per page:
-       admintrainermanagement.html -> "admin" -> admintrainerprofile.html
-       ownertrainermanagement.html -> "owner" -> ownertrainerprofile.html
-     Any other prefix (e.g. a future "manager") works the same way. Falls back to admin. */
-  var PROFILE_PAGE = (function () {
-    var file = (window.location.pathname.split('/').pop() || '').toLowerCase();
-    var m = file.match(/^(.+)trainermanagement\.html?$/);
-    return (m ? m[1] : 'admin') + 'trainerprofile.html';
-  })();
 
   /* ---------- small helpers ---------- */
 
@@ -69,52 +62,39 @@
 
   /* ---------- data ---------- */
 
-  function mk(id, name, photo, bio, rating, cats, days, start, end) {
+  function hhmm(v, fallback) { return v ? String(v).slice(0, 5) : fallback; }
+
+  function rowToTrainer(r) {
+    var e = r.tbl_employee || {};
+    var u = e.tbl_user || {};
+    var keys = Array.isArray(r.specialties) && r.specialties.length ? r.specialties
+      : (r.specialty ? [String(r.specialty).toLowerCase().replace(/\s+/g, '')] : []);
     return {
-      id: id, name: name, photo: photo, bio: bio, rating: rating, categories: cats,
-      email: '', phone: '', weekly: days, shift: { start: start, end: end }, overrides: {}
+      id: String(r.trainerid),
+      name: 'Coach ' + (e.firstname || '').trim(),
+      photo: e.profile_image_url || '',
+      bio: r.bio || '',
+      rating: Number(r.rating) || 0,
+      categories: keys.filter(function (k) { return KEY_TO_LABEL[k]; }).map(function (k) { return KEY_TO_LABEL[k]; }),
+      email: u.email || '',
+      phone: e.phonenumber || '',
+      weekly: Array.isArray(r.work_days) ? r.work_days.map(Number) : [],
+      shift: { start: hhmm(r.shift_start, '09:00'), end: hhmm(r.shift_end, '17:00') },
+      overrides: {}
     };
   }
 
-  function seed() {
-    var u = 'https://images.unsplash.com/';
-    var q = '?auto=format&fit=crop&w=400&q=80';
-    return [
-      mk('t1', 'Coach Irene', u + 'photo-1594381898411-846e7d193883' + q,
-        'Hi! I\'m Coach Irene. I mix strength, flexibility and fun so every session leaves you stronger.',
-        5, ['Yoga', 'Zumba', 'Taekwondo', 'Gym'], [1, 2, 3, 4, 5, 6], '08:00', '17:00'),
-      mk('t2', 'Coach Ken', u + 'photo-1568602471122-7832951cc4c5' + q,
-        'Hi! I\'m Coach Ken. Expect sharp technique, solid conditioning and a lot of encouragement.',
-        4, ['Muay Thai', 'Taekwondo', 'Gym'], [1, 2, 3, 4, 5], '09:00', '18:00'),
-      mk('t3', 'Coach Ryan', u + 'photo-1567013127542-490d757e51fc' + q,
-        'Hi! I\'m Coach Ryan, your chill but driven coach guiding you with smart training and steady progress. Fitness made rewarding and simple!',
-        3, ['Yoga', 'Boxing', 'Zumba', 'Gym'], [1, 3, 4, 5, 6], '10:00', '19:00'),
-      mk('t4', 'Coach Tiana', u + 'photo-1573496359142-b8d87734a5a2' + q,
-        'Hi! I\'m Coach Tiana, your bold and unstoppable coach! With a mix of grit, glam and high-energy moves, I\'ll keep you pushing past limits while having fun.',
-        4, ['Muay Thai', 'Yoga', 'Gym'], [0, 2, 3, 4, 5], '07:00', '16:00'),
-      mk('t5', 'Coach Vince', u + 'photo-1583468982228-19f19164aee2' + q,
-        'Hi! I\'m Coach Vince. Whether you\'re new or experienced, I\'ll build a plan that fits your pace.',
-        4, ['Yoga', 'Zumba', 'Taekwondo', 'Gym'], [1, 2, 3, 4, 5], '08:00', '17:00'),
-      mk('t6', 'Coach Kyroll', u + 'photo-1519085360753-af0119f7cbe7' + q,
-        'Hi! I\'m Coach Kyroll. I focus on power, speed and discipline for striking sports.',
-        5, ['Taekwondo', 'Boxing', 'Gym'], [2, 3, 4, 5, 6], '12:00', '21:00')
-    ];
+  function loadTrainers() {
+    return window.GTG_SUPABASE_READY.then(function (client) {
+      return client.from('tbl_trainer').select(COLS).order('trainerid');
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return (res.data || []).map(rowToTrainer);
+    });
   }
 
-  function load() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (raw !== null) {
-        var list = JSON.parse(raw);
-        if (Array.isArray(list)) return list;
-      }
-    } catch (e) { /* fall through to seed data */ }
-    var fresh = seed();
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch (e2) { /* ignore */ }
-    return fresh;   // saved once so the profile page can find each trainer by id
-  }
-
-  var trainers = load();
+  var trainers = [];
+  var loadState = 'loading';   // 'loading' | 'ready' | 'error'
   var today = new Date();
   var state = { openId: null, filter: 'all categories' };
 
@@ -148,7 +128,12 @@
       shown++;
     });
     grid.appendChild(buildAddCard());
-    emptyMsg.hidden = shown !== 0 || state.filter === 'all categories';
+    if (loadState === 'loading') { emptyMsg.textContent = 'Loading trainers\u2026'; emptyMsg.hidden = false; }
+    else if (loadState === 'error') { emptyMsg.textContent = 'Trainers could not be loaded right now. Please try again later.'; emptyMsg.hidden = false; }
+    else {
+      emptyMsg.textContent = 'No trainers found for this category yet.';
+      emptyMsg.hidden = shown !== 0 || state.filter === 'all categories';
+    }
   }
 
   // "+" panel: just a plus centred on a white card (no label, no inner box)
@@ -251,4 +236,13 @@
   });
 
   render();
+  loadTrainers().then(function (list) {
+    trainers = list;
+    loadState = 'ready';
+    render();
+  }).catch(function (err) {
+    console.error('Could not load trainers:', err);
+    loadState = 'error';
+    render();
+  });
 })();
