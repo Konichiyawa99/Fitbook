@@ -14,7 +14,6 @@
 <!-- app.css first, page CSS second so the page rules win -->
 <link rel="stylesheet" href="app.css?v=31" />
 <link rel="stylesheet" href="adminmembermanagement.css?v=3" />
-<link rel="stylesheet" href="accounts.css?v=7" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 </head>
 <body>
@@ -70,8 +69,8 @@
       <li><a href="owneremployeemanagement.html">Employee Management</a></li>
       <li><a href="ownerfeedback.html">Feedback Summary</a></li>
       <li><a href="ownerperformanceanalytics.html">Performance Analytics</a></li>
-      <li><a href="ownerpaymentmanagement.html">Payment Management</a></li>
-      <li><a href="ownerequipmentmanagement.html">Equipment Management</a></li>
+      <li><a href="ownerpaymentmanagement.html"> Payment Management </a></li>
+      <li><a href="ownerequipmentmanagement.html"> Equipment Management </a></li>
     </ul>
   </nav>
 
@@ -93,10 +92,6 @@
           <button type="button" class="mm-addbtn" id="add-class-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
             <span>Add Class</span>
-          </button>
-          <button type="button" class="mm-addbtn" id="add-member-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
-            <span>Add Member</span>
           </button>
         </div>
       </div>
@@ -158,10 +153,10 @@
 
 <div class="mm-toast" id="mm-toast" role="status" aria-live="polite" hidden></div>
 
-<script src="memberdata.js?v=2"></script>
+<script src="supabase-client.js"></script>
+<script src="class-catalog.js?v=1"></script>
+<script src="memberdata.js?v=1"></script>
 <script src="adminmembermanagement.js?v=5"></script>
-<script src="accounts.js?v=1"></script>
-<script src="addmember.js?v=3"></script>
 <script src="auth.js"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>

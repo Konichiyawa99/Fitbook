@@ -145,5 +145,14 @@
     });
   });
 
+  // The class name comes from Supabase (tbl_classcategory), the same name as the other class lists
+  if (window.GTG_SUPABASE_READY && window.GTG_CLASSES) {
+    window.GTG_SUPABASE_READY.then(function (client) {
+      return client.from('tbl_classcategory').select('class_key,class_name:categoryname').eq('class_key', classId).maybeSingle();
+    }).then(function (res) {
+      if (res && res.data) { className = window.GTG_CLASSES.nameOf(res.data); render(); }
+    }).catch(function (err) { console.error('Could not load the class name:', err); });
+  }
+
   render();
 })();

@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/png" href="favicon.png" />
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Classes · GTG Fitness</title>
@@ -20,7 +19,6 @@
 <div class="app-shell">
 
   <header class="app-topbar">
-<link rel="icon" type="image/png" href="favicon.png" />
     <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
@@ -73,54 +71,9 @@
   <main class="app-main">
     <h1 class="page-title">Book your Class now!</h1>
     <p class="page-subtitle">Please request your appointment before the day of your session.</p>
-    <p class="cm__status" id="class-catalog-status" role="status" aria-live="polite"></p>
+    <p class="cm__status" id="class-catalog-status" role="status" aria-live="polite">Loading classes…</p>
 
     <div class="classes-grid classes-grid--member">
-
-      <article class="class-card">
-        <h2 class="class-card__title">Gym use</h2>
-        <button type="button" class="class-card__info" data-name="Gym use" data-desc="Open access to the gym floor for strength and weight training. Choose a walk-in pass or an All-Inclusive membership when you book." aria-label="About Gym use"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
-        <img class="class-card__img" src="https://i.pinimg.com/736x/1c/37/ea/1c37ea13ad98c0f70e396dafaf224934.jpg" alt="Person training with weights in a gym" />
-        <button type="button" class="btn btn-navy book-session-btn" data-class="gym" data-name="Gym use">Book Session</button>
-
-      </article>
-
-
-      <article class="class-card">
-        <h2 class="class-card__title">Boxing</h2>
-        <button type="button" class="class-card__info" data-name="Boxing" data-desc="Build strength and stamina with powerful boxing drills covering footwork, punches and defense. Join a regular class, or pick Personal or Buddy Training when you book." aria-label="About Boxing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
-        <img class="class-card__img" src="https://i.pinimg.com/1200x/d4/c5/a4/d4c5a4438599eb6fb4c52210479ea360.jpg" alt="Two boxers sparring in a ring" />
-        <button type="button" class="btn btn-navy book-session-btn" data-class="boxing" data-name="Boxing">Book Session</button>
-      </article>
-
-      <article class="class-card">
-        <h2 class="class-card__title">Muay Thai</h2>
-        <button type="button" class="class-card__info" data-name="Muay Thai" data-desc="Train the art of eight limbs with punches, kicks, elbows and knees. A high-intensity session that builds conditioning and burns calories." aria-label="About Muay Thai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
-        <img class="class-card__img" src="https://i.pinimg.com/736x/72/93/ce/7293cedcc7bf9d2b996e9acaaba9a259.jpg" alt="Muay Thai fighters training" />
-        <button type="button" class="btn btn-navy book-session-btn" data-class="muaythai" data-name="Muay Thai">Book Session</button>
-      </article>
-
-      <article class="class-card">
-        <h2 class="class-card__title">Taekwondo</h2>
-        <button type="button" class="class-card__info" data-name="Taekwondo" data-desc="Learn kicks, blocks and techniques while improving flexibility, balance and discipline." aria-label="About Taekwondo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
-        <img class="class-card__img" src="https://i.pinimg.com/736x/26/75/8b/26758b26cda1b16782177c32a150c38d.jpg" alt="Taekwondo athletes sparring" />
-        <button type="button" class="btn btn-navy book-session-btn" data-class="taekwondo" data-name="Taekwondo">Book Session</button>
-      </article>
-
-      <article class="class-card">
-        <h2 class="class-card__title">Yoga</h2>
-        <button type="button" class="class-card__info" data-name="Yoga" data-desc="Strengthen and stretch your body with guided poses and breathing. Great for flexibility, balance and winding down." aria-label="About Yoga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
-        <img class="class-card__img" src="https://i.pinimg.com/736x/9d/f2/8a/9df28a982202124136a5773fd8564171.jpg" alt="Person in a yoga stretch pose" />
-        <button type="button" class="btn btn-navy book-session-btn" data-class="yoga" data-name="Yoga">Book Session</button>
-      </article>
-
-      <article class="class-card">
-        <h2 class="class-card__title">Zumba</h2>
-        <button type="button" class="class-card__info" data-name="Zumba" data-desc="A fun, dance-based cardio workout set to upbeat music. Move, sweat and burn calories with the group." aria-label="About Zumba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
-        <img class="class-card__img" src="https://i.pinimg.com/736x/c5/f8/05/c5f80547860391d2309782b42af1b9e3.jpg" alt="Group Zumba dance class" />
-        <button type="button" class="btn btn-navy book-session-btn" data-class="zumba" data-name="Zumba">Book Session</button>
-      </article>
-
     </div>
   </main>
 
@@ -198,11 +151,12 @@
 <script src="equipment-data.js?v=3"></script>
 <script src="measurement.js?v=3"></script>
 <script src="measurementform.js?v=4"></script>
-<script src="supabase-client.js"></script>
-<script src="payment-store.js?v=20"></script>
+<script src="payment-store.js?v=1"></script>
 <script src="paymentstatus.js?v=1"></script>
-<script src="checkout.js?v=20"></script>
-<script src="classes.js?v=20"></script>
+<script src="checkout.js?v=5"></script>
+<script src="supabase-client.js"></script>
+<script src="class-catalog.js?v=1"></script>
+<script src="classes.js?v=18"></script>
 <script src="member-session.js?v=1"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>
