@@ -85,7 +85,8 @@
   }
   function pageName() {
     var el = document.querySelector('.settings-panel__profile-name');
-    return clean(el ? el.textContent : '') || 'Unknown';
+    var name = clean(el ? el.textContent : '');
+    return name && !/^(loading|profile unavailable)/i.test(name) ? name : 'Unknown';
   }
   function pageActor() {
     var host = document.querySelector('[data-attendance-channel]');
@@ -97,9 +98,14 @@
   function identity(e) {
     e = e || {};
     var actor = ROLES.indexOf(e.actor) > -1 ? e.actor : pageActor();
-    var nm = (e.first || e.last) ? { first: clean(e.first), last: clean(e.last) } : splitName(e.name || pageName());
+    var profile = actor === pageActor() && !e.userId && !e.first && !e.last && !e.name
+      ? (actor === 'admin' ? window.GTG_ADMIN_PROFILE : actor === 'owner' ? window.GTG_OWNER_PROFILE
+        : actor === 'trainer' ? window.GTG_TRAINER_PROFILE : null) : null;
+    var nm = profile ? { first: clean(profile.first), last: clean(profile.last) }
+      : (e.first || e.last) ? { first: clean(e.first), last: clean(e.last) } : splitName(e.name || pageName());
     var name = (nm.first + ' ' + nm.last).trim();
-    return { actor: actor, first: nm.first, last: nm.last, name: name, userId: e.userId || (actor + '-' + slug(name)) };
+    return { actor: actor, first: nm.first, last: nm.last, name: name,
+      userId: e.userId || (profile ? String(profile.userid) : actor + '-' + slug(name)) };
   }
   // first / last of any stored record (older records only have "name")
   function namesOf(r) {
@@ -374,7 +380,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-attendance-channel]'), mount);
   }
   function start() {
-    var ready = window.GTG_TRAINER_PROFILE_READY;      // set by trainer-shell-profile.js on trainer pages
+    var ready = pageActor() === 'admin' ? window.GTG_ADMIN_PROFILE_READY : window.GTG_TRAINER_PROFILE_READY;
     if (ready && ready.then) ready.then(init, init); else init();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
