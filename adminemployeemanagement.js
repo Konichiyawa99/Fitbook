@@ -10,7 +10,8 @@
   document.getElementById('op-content').hidden = false;
 
   var KEY = 'gtg_employees';
-  var POSITIONS = ['Admin', 'Front Desk', 'Maintenance', 'Cleaner', 'Sales', 'Other'];
+  var POSITIONS = ['Front Desk', 'Admin'];   // the only two roles employees can have
+  var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function $(id) { return document.getElementById(id); }
   var emptyEl = $('emp-empty'), toastEl = $('op-toast');
@@ -56,14 +57,21 @@
       e('e1', 'Santos', 'Rue', 'Admin', '08:00', '17:00', '2025-01-06', 'Active'),
       e('e2', 'Reyes', 'Marco', 'Front Desk', '06:00', '14:00', '2025-03-17', 'Active'),
       e('e3', 'Dela Cruz', 'Anna', 'Front Desk', '14:00', '22:00', '2025-06-02', 'Active'),
-      e('e4', 'Bautista', 'Joel', 'Maintenance', '09:00', '18:00', '2025-08-11', 'On leave'),
-      e('e5', 'Lim', 'Carla', 'Cleaner', '05:00', '13:00', '2026-01-12', 'Active')
+      e('e4', 'Bautista', 'Joel', 'Front Desk', '09:00', '18:00', '2025-08-11', 'On leave'),
+      e('e5', 'Lim', 'Carla', 'Front Desk', '05:00', '13:00', '2026-01-12', 'Active')
     ];
   }
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw !== null) { var list = JSON.parse(raw); if (Array.isArray(list)) return list; }
+      if (raw !== null) {
+        var list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          // older records may use roles that no longer exist: they become Front Desk
+          list.forEach(function (x) { if (POSITIONS.indexOf(x.position) === -1) x.position = 'Front Desk'; });
+          return list;
+        }
+      }
     } catch (err) { /* use the sample staff */ }
     return seed();
   }
@@ -102,25 +110,24 @@
   function fact(dl, label, value) { dl.appendChild(el('dt', '', label)); dl.appendChild(el('dd', '', value)); }
 
   function buildDetails(e) {
+    // identical layout to the trainer card: status on top, bio in the middle, Shift + Works at the bottom
     var panel = el('div', 'tm-panel tm-details');
     var top = el('div', 'tm-details__top');
     top.appendChild(statusChip(e.status));
+    var edit = el('a', 'emp-edit-link', 'Edit');
+    edit.href = 'owneremployeeprofile.html?id=' + encodeURIComponent(e.id);
+    edit.setAttribute('aria-label', 'Edit details for ' + fullName(e));
+    top.appendChild(edit);
     panel.appendChild(top);
+    panel.appendChild(el('p', 'tm-bio', e.bio || 'No bio yet.'));
 
+    var days = Array.isArray(e.days) ? e.days : [1, 2, 3, 4, 5];
+    var works = days.length === 7 ? 'Every day'
+      : (days.length ? days.slice().sort().map(function (d) { return DAY_NAMES[d]; }).join(', ') : 'No set days');
     var dl = el('dl', 'tm-facts');
-    fact(dl, 'Position', e.position);
     fact(dl, 'Shift', e.start && e.end ? fmtTime(e.start) + ' \u2013 ' + fmtTime(e.end) : '\u2014');
-    fact(dl, 'Hired', fmtDate(e.hired));
-    fact(dl, 'Email', e.email || '\u2014');
-    fact(dl, 'Phone', e.phone || '\u2014');
+    fact(dl, 'Works', works);
     panel.appendChild(dl);
-
-    var actions = el('div', 'tm-details__actions');
-    var edit = el('button', 'tm-btn tm-btn--primary', 'Edit details');
-    edit.type = 'button';
-    edit.addEventListener('click', function () { openForm(e); });
-    actions.appendChild(edit);
-    panel.appendChild(actions);
     return panel;
   }
 
@@ -133,7 +140,7 @@
 
     var wrap = el('div', 'tm-card__photo-wrap');
     var img = el('img', 'trainer-card__photo');
-    img.src = avatarSrc(e); img.alt = fullName(e) + ' initials';
+    img.src = e.photo || avatarSrc(e); img.alt = fullName(e) + (e.photo ? ' photo' : ' initials');
     var toggle = el('button', 'tm-card__toggle');
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');

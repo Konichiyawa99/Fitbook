@@ -274,7 +274,8 @@ button.ab-cell:hover { filter: brightness(.97); }
 
 .ep-name { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .ab-badge { white-space: nowrap; padding: 2px 6px; font-size: 10px; }
-.ep-hint { color: var(--tm-muted); font-size: 13px; }
+.ep-photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.ep-photo-btns [hidden] { display: none; }
 .tp-actions .tm-btn--danger { margin-right: auto; }
 
 /* ---------- smaller screens ---------- */
@@ -371,7 +372,7 @@ button.ab-cell:hover { filter: brightness(.97); }
 </dialog>
 
 <script src="auth.js"></script>
-<script src="owneremployeeprofile.js?v=1"></script>
+<script src="owneremployeeprofile.js?v=2"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>
 </body>
