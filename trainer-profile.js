@@ -412,9 +412,8 @@
 
   /* Updates the signed-in trainer's personal details on their employee row. */
   function employeeUpdate(values) {
-    if (!profileClient || !currentProfile || !currentProfile.employee) {
-      return Promise.reject(new Error('Your employee profile is not linked to this account. Please contact an admin.'));
-    }
+    if (!profileClient || !currentProfile) return Promise.reject(new Error('Your account is still loading. Try again.'));
+    if (!currentProfile.employee) return userUpdate(values);
     return profileClient.from('tbl_employee').update(values)
       .eq('employeeid', currentProfile.employee.employeeid).select('employeeid').maybeSingle()
       .then(function (result) {
@@ -519,27 +518,28 @@
       .eq('userid', accountResult.data.userid)
       .maybeSingle();
     if (employeeResult.error) throw employeeResult.error;
-    if (!employeeResult.data) throw new Error('No employee profile is linked to this trainer account. Please contact an admin.');
-
-    var trainerResult = await profileClient.from('tbl_trainer')
-      .select('trainerid,employeeid,specialty,specialties')
-      .eq('employeeid', employeeResult.data.employeeid)
-      .maybeSingle();
-    if (trainerResult.error) throw trainerResult.error;
-    var trainer = trainerResult.data;
+    var employee = employeeResult.data;
+    var trainer = null;
+    if (employee) {
+      var trainerResult = await profileClient.from('tbl_trainer')
+        .select('trainerid,employeeid,specialty,specialties')
+        .eq('employeeid', employee.employeeid).maybeSingle();
+      if (trainerResult.error) throw trainerResult.error;
+      trainer = trainerResult.data;
+    }
     if (!trainer) {
-      showToast('No trainer profile is linked to this account yet. Please contact an admin.', true);
+      showToast('Your trainer profile is not linked. Ask an owner or admin to save your profile in Trainer Management using your login email.', true);
     }
     // Specialties are assigned by an admin: shown here, never edited here.
     renderSpecialties(trainer);
 
     var metadata = user.user_metadata || {};
     var nameParts = String(accountResult.data.username || '').trim().split(/\s+/);
-    var first = employeeResult.data.firstname || accountResult.data.firstname || metadata.first_name || nameParts[0] || '';
-    var last = employeeResult.data.lastname || accountResult.data.lastname || metadata.last_name || nameParts.slice(1).join(' ');
+    var first = (employee && employee.firstname) || accountResult.data.firstname || metadata.first_name || nameParts[0] || '';
+    var last = (employee && employee.lastname) || accountResult.data.lastname || metadata.last_name || nameParts.slice(1).join(' ');
     currentProfile = {
       account: accountResult.data,
-      employee: employeeResult.data,
+      employee: employee,
       trainer: trainer,
       email: email,
       userId: user.id
@@ -554,9 +554,9 @@
         currentAccountStore = store;
         syncHeaderName(first, last);
       }
-      // Personal details come from the linked employee row.
+      // Until an employee row is linked, show the account's existing details.
       list.querySelectorAll('.info-row').forEach(function (row) {
-        var value = profileValueForRow(row, employeeResult.data);
+        var value = profileValueForRow(row, employee || accountResult.data);
         if (value !== undefined) data[row.dataset.key] = value;
       });
       list.querySelectorAll('.info-row').forEach(function (row) {
@@ -569,7 +569,7 @@
         });
       });
     });
-    var savedPhoto = employeeResult.data.profile_image_url || accountResult.data.profile_image_url;
+    var savedPhoto = (employee && employee.profile_image_url) || accountResult.data.profile_image_url;
     if (savedPhoto) {
       var profilePhoto = document.getElementById('avatar-preview');
       var menuPhoto = document.querySelector('.settings-panel__profile img');
