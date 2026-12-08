@@ -215,6 +215,16 @@
     saveLockState(state);
   }
 
+  function attemptsLeft() {
+    var state = getLockState();
+    if (state.lockedUntil && state.lockedUntil <= Date.now()) return MAX_ATTEMPTS;
+    return Math.max(0, MAX_ATTEMPTS - state.count);
+  }
+  function triesText() {
+    var left = attemptsLeft();
+    return 'You have ' + left + (left === 1 ? ' try' : ' tries') + ' left.';
+  }
+
   var submitBtn = document.querySelector('#loginForm button[type="submit"]');
   var lockTimer = null;
 
@@ -249,7 +259,11 @@
   }
 
   // If the user is still locked when the page loads (or refreshes)
-  applyLockUI();
+  if (!applyLockUI() && attemptsLeft() < MAX_ATTEMPTS) {
+    var loadErr = document.getElementById('formError');
+    loadErr.textContent = triesText();
+    loadErr.classList.add('is-visible');
+  }
 
   // ---- Password show/hide toggle ----
   document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
@@ -302,7 +316,7 @@
           [emailEl, passEl].forEach(function (i) { i.closest('.field').classList.add('has-error'); });
           return;
         }
-        throw result.error;
+        return showError((result.error.message || 'Unable to log in.') + ' ' + triesText(), [emailEl, passEl]);
       }
 
       // Successful login: reset the counter
