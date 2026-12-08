@@ -4,6 +4,7 @@
   var LABEL = { pending: 'Pending verification', verified: 'Verified', rejected: 'Rejected' };
   var records = [];
   var revision = 0;
+  var noStatusColumn = false;
 
   async function client() {
     var db = await window.GTG_SUPABASE_READY;
@@ -56,10 +57,15 @@
     }
     var loaded = [];
     for (var start = 0; ; start += 500) {
-      var query = db.from('tbl_payment').select('paymentid,memberid,paymentstatus,paymentdate,checked_at,item_kind,item_name,package_label,amountpaid,paymentmethod,referenceno,contact_email,order_details,tbl_member(firstname,lastname),tbl_subscriptionplan(planname),tbl_booking(scheduleid,session_limit,tbl_schedule(scheduledate,tbl_classes(classesname)),package_session(day,starts,trainer,session_type,difficulty,trainer_status))')
-        .order('paymentid',{ascending:false}).range(start,start+499);
-      if (!owner) query = query.eq('memberid',memberId);
-      var result = await query;
+      var cols = 'paymentid,memberid,paymentstatus,paymentdate,checked_at,item_kind,item_name,package_label,amountpaid,paymentmethod,referenceno,contact_email,order_details,tbl_member(firstname,lastname),tbl_subscriptionplan(planname),tbl_booking(scheduleid,session_limit,tbl_schedule(scheduledate,tbl_classes(classesname)),package_session(day,starts,trainer,session_type,difficulty'
+      function build(withStatus) {
+        var q = db.from('tbl_payment').select(cols + (withStatus ? ',trainer_status' : '') + '))')
+          .order('paymentid',{ascending:false}).range(start,start+499);
+        return owner ? q : q.eq('memberid',memberId);
+      }
+      var result = await build(!noStatusColumn);
+      // The trainer_status column comes from setups/supabase-session-review.sql. Until it is run, load without it.
+      if (result.error && /trainer_status/.test(result.error.message || '')) { noStatusColumn = true; result = await build(false); }
       if (result.error) throw result.error;
       loaded = loaded.concat(result.data.map(unpack));
       if (result.data.length < 500) break;
