@@ -54,3 +54,11 @@ end;
 $$;
 revoke all on function public.issue_attendance_code(text), public.redeem_attendance_code(text) from public, anon;
 grant execute on function public.issue_attendance_code(text), public.redeem_attendance_code(text) to authenticated;
+
+-- Push check-ins and check-outs to open member Attendance pages.
+do $$ begin
+  if not exists (select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'tbl_memberattendance') then
+    alter publication supabase_realtime add table public.tbl_memberattendance;
+  end if;
+end $$;

@@ -143,7 +143,8 @@
 
   window.GTG_ATTENDANCE_CHANNEL = {
     list: read, checkIn: checkIn, checkOut: checkOut, checkOutId: checkOutId,
-    subscribe: subscribe, actors: ACTORS, identity: identity
+    subscribe: subscribe, actors: ACTORS, identity: identity,
+    replaceRows: write
   };
 
   /* ---------- widget ---------- */
