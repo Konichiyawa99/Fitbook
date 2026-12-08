@@ -2,13 +2,16 @@
 (function () {
   'use strict';
   window.GTG_AUDIT_ACTIONS = ['login'];
+  window.GTG_AUDIT_ROLES = ['owner', 'admin'];
   window.GTG_AUDIT_SOURCE = async function (query) {
     if (query.action && query.action !== 'login') return { items: [], hasMore: false };
+    if (query.role && !window.GTG_AUDIT_ROLES.includes(query.role)) return { items: [], hasMore: false };
     var client = await window.GTG_SUPABASE_READY;
     var page = Math.max(1, Number(query.page) || 1);
     var size = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
     var request = client.from('gtg_sign_in_audit')
       .select('id,actor,role,email,signed_in_at')
+      .in('role', window.GTG_AUDIT_ROLES)
       .order('signed_in_at', { ascending: false });
     if (query.role) request = request.eq('role', query.role);
     if (query.q) {

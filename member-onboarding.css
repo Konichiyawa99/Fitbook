@@ -1,0 +1,29 @@
+/* GTG Fitness - first-login onboarding (member pages). Load AFTER app.css.
+   Reuses your existing classes: payment-modal, booking-modal, payment-modal__inner/__header/__subtitle,
+   field-group, input-row, input-native, select-native, textarea-native, goal-options/goal-option,
+   bmi-readout, checkbox-row, measure-error, btn, btn-navy, step-back.
+   Only the few things below are new. */
+
+.onboarding-modal .payment-modal__header { margin-bottom: 0.2rem; }
+.onboarding-modal .payment-modal__header h2 { font-size: 1.5rem; }
+
+/* step progress bar */
+.onb-progress { display: flex; gap: 0.35rem; margin: 0 0 1.1rem; }
+.onb-progress span { flex: 1; height: 5px; border-radius: 999px; background: var(--border-soft, #e2e2e0); }
+.onb-progress span.is-done { background: var(--navy-accent, #1f4e79); }
+
+.onb-body .input-native { margin-bottom: 0; }
+.onb-body .field-group { margin-bottom: 0.9rem; }
+.onb-body .textarea-native { height: 110px; }
+.onb-body .goal-options { margin-bottom: 0.2rem; }
+
+/* gym rules box */
+.onb-rules { margin: 0 0 0.9rem; padding: 0.8rem 1rem 0.8rem 2rem; max-height: 240px; overflow-y: auto;
+  border-radius: 10px; background: #f6f7f8; font-size: 0.9rem; line-height: 1.5; }
+.onb-rules li { margin-bottom: 0.4rem; }
+
+.onb-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
+.onb-foot .step-back { margin: 0; }
+.onb-foot .btn[disabled] { opacity: 0.6; cursor: wait; }
+.onb-error { margin: 0.6rem 0 0; }
+.onb-error:empty { display: none; }
