@@ -196,6 +196,7 @@
     errorEl.hidden = true;
     $('emp-modal-title').textContent = e ? 'Edit Employee' : 'Add Employee';
     $('emp-save').textContent = e ? 'Save changes' : 'Add employee';
+    $('emp-delete').style.display = e ? '' : 'none';   // Delete only shows when editing an existing employee
     if (e) {
       f.last.value = e.last; f.first.value = e.first; f.position.value = e.position; f.status.value = e.status;
       f.email.value = e.email; f.phone.value = e.phone; f.start.value = e.start; f.end.value = e.end; f.hired.value = e.hired;
@@ -208,6 +209,12 @@
 
   $('emp-close').addEventListener('click', function () { modal.close(); });
   $('emp-cancel').addEventListener('click', function () { modal.close(); });
+  $('emp-delete').addEventListener('click', function () {
+    var target = editing;
+    if (!target) return;
+    modal.close();
+    confirmDelete(target);
+  });
 
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
