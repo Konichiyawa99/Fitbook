@@ -258,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var title = document.createElement('h2');
       title.className = 'class-card__title';
-      title.textContent = record.class_name;
+      title.textContent = window.GTG_CLASSES.nameOf(record);
       var description = document.createElement('p');
       description.className = 'class-card__desc';
       description.textContent = record.description || '';
@@ -459,10 +459,10 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       records = records.filter(function (record) { return record.class_key !== row.class_key; });
       records.push(result.data);
-      records.sort(function (a, b) { return a.class_name.localeCompare(b.class_name); });
+      records = window.GTG_CLASSES.sort(records);
       renderClasses();
       modal.close();
-      if (!status.textContent || status.textContent === 'Connecting to Supabase…') {
+      if (!status.textContent || status.textContent === 'Loading classes…') {
         setStatus('Changes saved to Supabase.', false);
       }
     } catch (error) {
@@ -513,7 +513,7 @@ document.addEventListener('DOMContentLoaded', function () {
       .order('categoryname')
       .then(function (result) {
         if (result.error) throw result.error;
-        records = result.data || [];
+        records = window.GTG_CLASSES.sort(result.data);   // Gym use first, then A-Z, like the member side
         renderClasses();
         setStatus('', false);
       });

@@ -47,13 +47,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       .select('class_key,class_name:categoryname,description,image_url,options')
       .order('categoryname');
     if (result.error) throw result.error;
-    classCatalog = (result.data || []).slice().sort(function (a, b) {
-      // Gym use is always the first card; everything else keeps its A-Z order
-      var ag = a.class_key === 'gym' || /^gym\b/i.test(a.class_name || '') ? 0 : 1;
-      var bg = b.class_key === 'gym' || /^gym\b/i.test(b.class_name || '') ? 0 : 1;
-      if (ag !== bg) return ag - bg;
-      return String(a.class_name || '').localeCompare(String(b.class_name || ''));
-    });
+    // same order as Class Management and Members Management: Gym use first, then A-Z
+    classCatalog = window.GTG_CLASSES.sort(result.data);
     renderClassCatalog(classCatalog);
     catalogReady = true;
     catalogStatus.textContent = classCatalog.length ? '' : 'No classes are configured yet.';
@@ -94,7 +89,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           var count = Number(row[0]);
           var single = count === 1;
           return {
-            unit: 'session', units: count, group: 'Basic Classes',
+            group: 'Basic Classes',
             text: single ? 'Gym use' : count + ' sessions',
             label: single ? 'Walk-in · Gym use' : 'Basic Classes · ' + count + ' sessions',
             price: Number(row[1])
@@ -102,7 +97,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         }).concat(months.map(function (row) {
           var count = Number(row[0]);
           return {
-            unit: 'month', units: count, group: 'All-Inclusive',
+            group: 'All-Inclusive',
             text: count + (count === 1 ? ' month' : ' months'),
             label: 'All-Inclusive · ' + count + (count === 1 ? ' month' : ' months'),
             price: Number(row[1])
@@ -111,10 +106,10 @@ document.addEventListener('DOMContentLoaded', async function () {
       } else {
         var packages = sessions.map(function (row) {
           var count = Number(row[0]);
-          return { unit: 'session', units: count, label: count + (count === 1 ? ' Session' : ' Sessions'), price: Number(row[1]) };
+          return { label: count + (count === 1 ? ' Session' : ' Sessions'), price: Number(row[1]) };
         }).concat(months.map(function (row) {
           var count = Number(row[0]);
-          return { unit: 'month', units: count, label: count + (count === 1 ? ' Month' : ' Months'), price: Number(row[1]) };
+          return { label: count + (count === 1 ? ' Month' : ' Months'), price: Number(row[1]) };
         }));
         PACKAGES[record.class_key] = packages;
         if (record.class_key === 'boxing') {
@@ -461,14 +456,30 @@ document.addEventListener('DOMContentLoaded', async function () {
       total: sessAmount + extraAmount() + equipmentTotal(),
       what: what,
       kind: 'class',
-      purchase: { kind: 'package', classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
-        extra: extraSessions, variant: bookedVariant, equipment: Object.assign({}, equipmentQty) },
       className: bookedClassName,
       category: pkgText,
       sessions: enrolled,
       doneLabel: 'View payment status',
       onConfirm: function (payment) {
-        function goBook() { window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id); }
+        // save the enrollment (linked to the payment record, which starts as pending)
+        var enr = {
+          id: String(Date.now()),
+          paymentId: payment.id,
+          className: bookedClassName,
+          classKey: bookedClassKey,
+          variantLabel: bookedVariant,
+          pkgLabel: bookedPkg,
+          total: enrolled,
+          booked: {}
+        };
+        try {
+          var list = JSON.parse(localStorage.getItem('gtg_enrollments') || '[]');
+          list.push(enr);
+          localStorage.setItem('gtg_enrollments', JSON.stringify(list));
+          localStorage.setItem('gtg_active_enrollment', enr.id);
+        } catch (err) { /* storage unavailable: booking page will ask to enroll again */ }
+
+        function goBook() { window.location.href = 'booking.html'; }
 
         // 3) ask if they want to share their measurements (optional), then 4) pick the sessions
         function askMeasurements() {
