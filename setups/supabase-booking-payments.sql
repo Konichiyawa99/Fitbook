@@ -26,13 +26,7 @@ from (values ('yoga',20,'Advanced'),('zumba',25,'Advanced'),('boxing',5,'Beginne
  ('muaythai',15,'Intermediate'),('taekwondo',25,'Intermediate')) v(key,cap,level)
 join public.tbl_classcategory c on c.class_key=v.key
 where not exists(select from public.tbl_classes cl where cl.classcategoryid=c.classcategoryid);
-insert into public.booking_timetable(classesid,starts)
-select min(cl.classesid),v.starts::time
-from (values ('yoga','08:00'),('zumba','09:00'),('muaythai','11:00'),
- ('taekwondo','13:00'),('boxing','15:00'),('yoga','17:00')) v(key,starts)
-join public.tbl_classcategory c on c.class_key=v.key
-join public.tbl_classes cl using(classcategoryid)
-group by v.key,v.starts on conflict do nothing;
+-- No preset timetable: the admin / owner adds classes from the calendar.
 
 create table if not exists public.package_session (
   bookingid int not null references public.tbl_booking on delete cascade,
