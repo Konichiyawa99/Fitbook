@@ -106,7 +106,18 @@
       return c.from('tbl_trainer').select(COLS).eq('trainerid', id).maybeSingle();
     }).then(function (res) {
       if (res.error) throw res.error;
-      return res.data ? rowToDraft(res.data) : null;
+      if (!res.data) return null;
+      var draft = rowToDraft(res.data);
+      return getClient().then(function (c) {
+        return c.from('trainer_absence').select('day,all_day,from_time,to_time,repeat_weekly,reason,image').eq('trainerid', id);
+      }).then(function (abs) {
+        if (abs.error) console.error('Could not load absences:', abs.error);
+        draft.absences = (abs.data || []).map(function (a) {
+          return { date: a.day, allDay: a.all_day, from: (a.from_time || '').slice(0, 5), until: (a.to_time || '').slice(0, 5),
+            repeatWeekly: a.repeat_weekly, reason: a.reason, proof: a.image || '' };
+        });
+        return draft;
+      });
     });
   }
 
@@ -212,58 +223,8 @@
 
   function start(draft) {
 
-  /* ---------- absences (what the trainer filled in on their Availability page) ----------
-     localStorage "gtg_trainer_absences" = {
-       "Coach Ken": [ {
-         date: "2026-11-24",          // yyyy-mm-dd
-         allDay: true,                // false = only from..until
-         from: "07:00", until: "12:00",   // 24h "HH:MM" or "7:00 AM"
-         repeatWeekly: false,         // "Set as default: repeat every <weekday>"
-         reason: "Doctor's appointment",
-         proof: "data:image/jpeg;base64,..."   // optional picture (data URL or image link)
-       } ]
-     }
-     "gtg_trainer_daysoff" = { "Coach Ken": ["2026-11-20"] }   // older list, no reason */
-
-  var ABSENCE_KEY = 'gtg_trainer_absences';
-  var DAYSOFF_KEY = 'gtg_trainer_daysoff';
-
-  function readStore(key) {
-    try {
-      var v = JSON.parse(localStorage.getItem(key) || '{}');
-      return v && typeof v === 'object' ? v : {};
-    } catch (e) { return {}; }
-  }
-
-  function normalizeAbsence(a) {
-    // Trainer Availability page saves: { date, allDay, from, to, reason, image, repeat, weekday }
-    return {
-      date: a.date,
-      allDay: a.allDay !== false,
-      from: a.from,
-      until: a.until || a.to,
-      repeatWeekly: !!(a.repeatWeekly || a.repeat),
-      reason: a.reason || '',
-      proof: a.proof || a.image || ''
-    };
-  }
-
-  function readAbsences(t) {
-    var out = [];
-    var all = readStore(ABSENCE_KEY);
-    [t.name, t.id].forEach(function (k) {
-      if (k && Array.isArray(all[k])) all[k].forEach(function (a) { if (a && a.date) out.push(normalizeAbsence(a)); });
-    });
-    var off = readStore(DAYSOFF_KEY);
-    [t.name, t.id].forEach(function (k) {
-      if (k && Array.isArray(off[k])) off[k].forEach(function (d) {
-        out.push({ date: d, allDay: true, reason: '', proof: '' });
-      });
-    });
-    return out;
-  }
-
-  var absences = readAbsences(draft);
+  /* ---------- absences the trainer filed on My Availability (loaded with the profile) ---------- */
+  var absences = draft.absences || [];
 
   // all absence entries that apply to one date (a "repeat every weekday" request covers later weeks too)
   function absencesOn(key) {

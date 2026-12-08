@@ -1,6 +1,6 @@
 (function () {
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var AVAIL = window.GTG_AVAILABILITY;   // coaches + the times each one is free (trainer-availability.js)
+  var trainerCache = {};   // class|date|payment -> trainers with free times (Supabase: booking_trainers)
   var LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>';
   var LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
@@ -238,6 +238,7 @@
           if (suppressClick) { suppressClick = false; return; }
           if (booked[key]) replacing = null;
           selectedDate = { month: month, day: day };
+          trainerCache = {};   // always fetch fresh availability for a newly pressed date
           renderGrid();
           renderAside(false);
         });
@@ -342,20 +343,45 @@
       if (b) busy.push(b.time);
     });
 
-    // times a coach is free on this date (working hours, days off, times already taken)
-    function timesOf(coach) {
-      var keep = (existing && coach === existing.trainer) ? existing.time : null;
-      return AVAIL.timesFor(coach, dateObj, busy, keep);
+    // trainers of this class and their free times (shift, working days, absences, other bookings)
+    var cacheKey = enr.classKey + '|' + key + '|' + (enr.paymentId || '');
+    var found = trainerCache[cacheKey];
+    var title = '<h2 class="sched-date-title">' + dateText + '</h2>';
+    if (!found) {
+      aside.innerHTML = title + '<p class="sched-times-note sched-times-note--center">Loading trainers\u2026</p>';
+      var cache = trainerCache;
+      Pay.rpc('booking_trainers', { p_class: enr.classKey, p_day: key, p_payment: enr.paymentId ? Number(enr.paymentId) : null })
+        .then(function (rows) {
+          cache[cacheKey] = rows || [];
+          if (cache === trainerCache && selectedDate && iso(selectedDate.month, selectedDate.day) === key && active() &&
+              active().id === enr.id && aside.textContent.indexOf('Loading trainers') !== -1) renderAside(editing);
+        })
+        .catch(function (err) {
+          console.error('Could not load the trainers:', err);
+          aside.innerHTML = title + '<p class="sched-times-note sched-times-note--center">Trainers could not be loaded. Press the date again to retry.</p>';
+        });
+      return;
     }
-    // only coaches trained for this class (their specialization) who have at least one free time that day
-    var coachList = AVAIL.coachesFor(enr.classKey).filter(function (c) { return timesOf(c).length > 0; });
+    function timesOf(coach) {
+      var t = found.filter(function (x) { return x.name === coach; })[0];
+      return t ? t.times.map(Pay.clockTime).filter(function (x) { return busy.indexOf(x) === -1; }) : [];
+    }
+    var coachList = found.filter(function (t) { return timesOf(t.name).length > 0; });
+    if (!coachList.some(function (t) { return t.name === pickedTrainer; })) { pickedTrainer = ''; pickedTime = ''; }
 
     if (!coachList.length) {
-      aside.innerHTML =
-        '<h2 class="sched-date-title">' + dateText + '</h2>' +
+      aside.innerHTML = title +
         '<p class="sched-times-note sched-times-note--center">No ' + escapeHtml(enr.className) + ' trainers are available on this date. Please choose another date.</p>' +
         '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>';
       return;
+    }
+
+    function coachRow(t) {
+      var on = t.name === pickedTrainer;
+      var pic = t.photo ? '<img src="' + escapeHtml(t.photo) + '" alt="" />'
+        : '<span aria-hidden="true">' + escapeHtml(t.name.replace(/^Coach /, '').charAt(0)) + '</span>';
+      return '<button type="button" class="coach-row' + (on ? ' is-selected' : '') + '" aria-pressed="' + on + '" data-coach="' + escapeHtml(t.name) + '">' +
+        '<span class="coach-row__pic">' + pic + '</span><span>' + escapeHtml(t.name) + '</span></button>';
     }
 
     aside.innerHTML =
@@ -367,7 +393,8 @@
         '<p class="sched-left">' + counterText(enr) + '</p>' +
         (fixedType ? '' : selectHtml('sched-type', 'Session Type', sessionTypesFor(enr.classKey), chosenType)) +
         selectHtml('sched-level', 'Class Difficulty', LEVELS, existing ? existing.level : '') +
-        selectHtml('sched-trainer', 'Trainer', coachList, pickedTrainer) +
+        '<p class="sched-label" id="coach-label">Trainer:</p>' +
+        '<div class="coach-list" role="group" aria-labelledby="coach-label">' + coachList.map(coachRow).join('') + '</div>' +
         '<p class="sched-label">Time Available:</p>' +
         '<div id="sched-times"></div>' +
         '<p class="sched-error" id="sched-error" hidden>Please choose a ' + (fixedType ? '' : 'session type, ') + 'difficulty, trainer and time.</p>' +
@@ -401,10 +428,14 @@
     }
     renderTimes();
 
-    document.getElementById('sched-trainer').addEventListener('change', function (e) {
-      pickedTrainer = e.target.value;
-      pickedTime = '';
-      renderTimes();
+    var coachButtons = aside.querySelectorAll('.coach-row');
+    coachButtons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        coachButtons.forEach(function (x) { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        pickedTrainer = b.getAttribute('data-coach');
+        pickedTime = '';
+        renderTimes();
+      });
     });
 
     document.getElementById('sched-apply').addEventListener('click', async function () {
@@ -419,6 +450,7 @@
       this.disabled = true;
       var saved = await persist(enr,key,{type:type,level:level,time:pickedTime,trainer:pickedTrainer},existing ? null : replacing);
       this.disabled = false;
+      trainerCache = {};
       if (!saved) return;
       replacing = null;
       renderGrid();
