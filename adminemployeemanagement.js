@@ -11,7 +11,7 @@
   document.getElementById('op-content').hidden = false;
 
   var KEY = 'gtg_employees';
-  var POSITIONS = ['Front Desk', 'Admin'];   // the only two roles employees can have
+  var POSITIONS = ['Front Desk', 'Admin', 'Trainer'];   // the roles employees can have
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function $(id) { return document.getElementById(id); }
@@ -127,7 +127,7 @@
     fact(dl, 'Shift', e.start && e.end ? fmtTime(e.start) + ' \u2013 ' + fmtTime(e.end) : '\u2014');
     fact(dl, 'Works', works);
     fact(dl, 'Email', e.email || '\u2014');
-    fact(dl, 'Phone', e.phone || '\u2014');
+    fact(dl, 'Phone number', e.phone || '\u2014');
     panel.appendChild(dl);
 
     var actions = el('div', 'tm-details__actions');
@@ -193,7 +193,7 @@
   }
 
   /* ---------- add (popup) ---------- */
-  var LOGIN_POSITIONS = ['Admin'];   // positions that get an employee account
+  var LOGIN_POSITIONS = ['Admin', 'Trainer'];   // positions that get an employee account
   var modal = $('emp-modal'), form = $('emp-form'), errorEl = $('emp-error'), saveBtn = $('emp-save');
   var position = $('emp-position');
 
@@ -225,6 +225,8 @@
   }
 
   position.addEventListener('change', showAccountSection);
+  // numbers only: anything else typed or pasted is removed
+  $('emp-phone').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
   $('emp-show').addEventListener('change', function () { setPasswordType(this.checked ? 'text' : 'password'); });
   $('emp-close').addEventListener('click', function () { modal.close(); });
   $('emp-cancel').addEventListener('click', function () { modal.close(); });
@@ -244,7 +246,7 @@
 
     if (!values.first) return showError('Please enter a first name.', 'emp-first');
     if (!values.last) return showError('Please enter a last name.', 'emp-last');
-    if (values.phone && !/^[0-9+()\-\s]{7,20}$/.test(values.phone)) return showError('Phone numbers can only use digits, spaces, + ( ) and -.', 'emp-phone');
+    if (values.phone && !/^\d{7,15}$/.test(values.phone)) return showError('Phone number must be 7 to 15 digits.', 'emp-phone');
     if ((values.start || values.end) && (!values.start || !values.end || values.start === values.end)) {
       return showError('Set both shift times, and make them different.', 'emp-start');
     }
@@ -257,7 +259,7 @@
     errorEl.hidden = true;
     saveBtn.disabled = true;
     var work = account ? GTG_ACCOUNTS.create({
-      role: 'admin', first: values.first, middle: values.middle, last: values.last,
+      role: values.position.toLowerCase(), first: values.first, middle: values.middle, last: values.last,
       email: values.email, phone: values.phone, active: values.status !== 'Inactive'
     }, pass) : Promise.resolve(null);
 
