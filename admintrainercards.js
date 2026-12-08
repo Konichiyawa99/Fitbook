@@ -174,12 +174,6 @@
     }));
   }
 
-  function stars(n) {
-    var wrap = h('span', { class: 'tm-stars', role: 'img', 'aria-label': n + ' out of 5 stars' });
-    for (var i = 1; i <= 5; i++) wrap.appendChild(h('span', { class: i <= n ? '' : 'off', text: '\u2605' }));
-    return wrap;
-  }
-
   function buildCard(t) {
     var isOpen = state.openId === t.id;
     var card = h('article', {
@@ -229,8 +223,7 @@
 
     return h('div', { class: 'tm-panel tm-details' }, [
       h('div', { class: 'tm-details__top' }, [
-        stars(t.rating || 0),
-        h('span', { class: 'tm-chip ' + (on ? 'tm-chip--on' : 'tm-chip--off'), text: on ? 'On gym today' : 'Not in gym today' })
+        h('span', { class: 'tm-chip ' + (on ? 'tm-chip--on' : 'tm-chip--off'), text: on ? 'On gym today' : 'Not in gym today', style: 'margin-left:auto' })
       ]),
       h('p', { class: 'tm-bio', text: t.bio || 'No bio yet.' }),
       facts,
