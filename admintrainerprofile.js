@@ -498,11 +498,21 @@
       reader.readAsDataURL(file);
     });
 
+    // their name sits above the Upload photo button and follows what is typed in First / Last name
+    var nameLine = h('p', { class: 'tp-photo__name', text: '' });
+    function showName() {
+      var n = (firstIn.value.trim() + ' ' + lastIn.value.trim()).trim();
+      nameLine.textContent = n || (isNew ? 'New trainer' : 'Trainer');
+    }
+    firstIn.addEventListener('input', showName);
+    lastIn.addEventListener('input', showName);
+    showName();
+
     var uploadBtn = h('button', { type: 'button', class: 'tm-btn tm-btn--ghost', onclick: function () { fileIn.click(); } }, ['Upload photo']);
 
     var form = h('form', { class: 'tp-card tp-form', novalidate: true, 'aria-label': isNew ? 'Add trainer' : 'Edit ' + (t.first || 'trainer') }, [
       h('h2', { class: 'tm-panel__title', text: 'Profile' }),
-      h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [urlIn, uploadBtn, fileIn])]),
+      h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [nameLine, uploadBtn, fileIn])   /* upload only: no image-link box */]),
       field('First name', firstIn),
       field('Last name', lastIn),
       CAN_RATE ? field('Rating', ratingIn) : null,
@@ -515,17 +525,6 @@
       h('div', { class: 'tm-field tm-field--wide' }, [h('span', { class: 'tm-label', text: 'Usual working days' }), dayBox]),
       error,
       h('div', { class: 'tp-actions' }, [
-        isNew ? null : h('button', {
-          type: 'button', class: 'tm-btn tm-btn--danger',
-          onclick: function () {
-            if (!window.confirm('Delete ' + (t.first || 'this trainer') + '? This cannot be undone.')) return;
-            deleteTrainer(t).then(function () { window.location.href = BACK; })
-              .catch(function (err) {
-                console.error('Could not delete the trainer:', err);
-                showError(err && err.message ? err.message : 'Could not delete the trainer.');
-              });
-          }
-        }, ['Delete trainer']),
         h('a', { class: 'tm-btn tm-btn--ghost', href: BACK }, ['Cancel']),
         h('button', { type: 'submit', class: 'tm-btn tm-btn--primary' }, [isNew ? 'Add trainer' : 'Save changes'])
       ])

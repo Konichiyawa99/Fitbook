@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/png" href="favicon.png" />
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Trainers · GTG Fitness</title>
@@ -13,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
 <link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="admintrainermanagement.css?v=22" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 <link rel="stylesheet" href="fixed-cards.css?v=2" />
 </head>
@@ -21,7 +21,6 @@
 <div class="app-shell">
 
   <header class="app-topbar">
-<link rel="icon" type="image/png" href="favicon.png" />
     <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
@@ -71,7 +70,7 @@
     </ul>
   </nav>
 
-  <main class="app-main">
+  <main class="app-main tm-page">
     <div class="trainers-header">
       <h1 class="page-title">Meet our Trainers!</h1>
       <label for="category-filter" class="visually-hidden">Filter by category</label>
@@ -86,7 +85,7 @@
       </select>
     </div>
 
-    <div class="trainers-grid"></div>
+    <div class="trainers-grid tm-grid"></div>
 
     <p class="trainers-empty" id="trainers-empty" hidden>No trainers found for this category yet.</p>
   </main>
@@ -95,7 +94,7 @@
 
 
 <script src="supabase-client.js"></script>
-<script src="trainers.js?v=1"></script>
+<script src="trainers.js?v=4"></script>
 
 <script>
   document.addEventListener('click', function (e) {

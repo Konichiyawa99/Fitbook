@@ -1,23 +1,16 @@
 /* GTG Fitness – Members Management (admin + owner)
-   Shows the class list ("gtg_classes"), lets staff search it, add a class, and open a class to see its members.
+   Shows the class list, lets staff search it, add a class, and open a class to see its members.
    - Admin opens adminclassmembers.html, owner opens ownerclassmembers.html (set with data-members-page on .mm).
-   - Classes made in Class Management appear here automatically (adminclassmanagement.js keeps "gtg_classes" in step).
-   - A class added here is also added to the class catalog ("gtg_class_catalog") when that exists, and is marked
-     manual so Class Management keeps it. Member totals come from "gtg_class_members". */
+   - The classes come from Supabase table tbl_classcategory: the same classes, names and order as the member
+     Classes page and Class Management ("Gym use" first, then A-Z). Add Class here creates a real class there.
+   - Member totals still come from the member lists kept in this browser ("gtg_class_members") until
+     bookings are on Supabase. */
 (function () {
   'use strict';
 
-  var CLS_KEY = 'gtg_classes';
-  var CAT_KEY = 'gtg_class_catalog';
+  var CLS_KEY = 'gtg_classes';          // small cache of the class list for memberdata.js (Supabase is the source)
   var MEM_KEY = 'gtg_class_members';
-  var PH = 'https://i.pinimg.com/';
-  var STARTER = [
-    { id: 'boxing',    name: 'Boxing',    photo: PH + '1200x/d4/c5/a4/d4c5a4438599eb6fb4c52210479ea360.jpg' },
-    { id: 'muaythai',  name: 'Muay Thai', photo: PH + '736x/72/93/ce/7293cedcc7bf9d2b996e9acaaba9a259.jpg' },
-    { id: 'taekwondo', name: 'Taekwondo', photo: PH + '736x/26/75/8b/26758b26cda1b16782177c32a150c38d.jpg' },
-    { id: 'zumba',     name: 'Zumba',     photo: PH + '736x/c5/f8/05/c5f80547860391d2309782b42af1b9e3.jpg' },
-    { id: 'yoga',      name: 'Yoga',      photo: PH + '736x/9d/f2/8a/9df28a982202124136a5773fd8564171.jpg' }
-  ];
+  var BUCKET = 'class-images';
   var CHEVRON = '<svg class="mm-row__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
 
   function $(id) { return document.getElementById(id); }
@@ -29,6 +22,7 @@
   var modal = $('class-modal'), form = $('class-form'), nameEl = $('class-name'), errEl = $('class-error');
   var fileEl = $('class-photo'), previewBox = $('class-photo-preview'), previewImg = previewBox.querySelector('img');
   var pickBtn = $('class-photo-pick'), clearBtn = $('class-photo-clear');
+  var priceEl = $('class-price');
   var photoData = '';
 
   function el(tag, cls, text) {
@@ -43,32 +37,50 @@
   }
   function writeJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } }
 
-  /* ---------- data ---------- */
-  function load() {
-    var list = readJSON(CLS_KEY, null);
-    if (!Array.isArray(list)) {
-      var cat = readJSON(CAT_KEY, null);
-      var src = Array.isArray(cat) && cat.length
-        ? cat.filter(function (c) { return c && c.id !== 'gym' && c.name; }).map(function (c) { return { id: c.id || slugify(c.name), name: c.name, photo: c.img || '' }; })
-        : STARTER;
-      list = src.map(function (c) { return { id: c.id, name: c.name, emoji: '', photo: c.photo, members: 0 }; });
-    }
-    // "Gym Use" is listed like a class (it has subscribers too) but lives in the member store only, not in gtg_classes
-    if (!list.some(function (c) { return c.id === 'gym'; })) list.push({ id: 'gym', name: 'Gym Use', emoji: '', photo: '', members: 0 });
-    var store = window.GTG_MEMBERS ? window.GTG_MEMBERS.load() : readJSON(MEM_KEY, {});
-    return list.map(function (c) {
-      var n = Array.isArray(store[c.id]) ? store[c.id].length : Number(c.members) || 0;
-      return { id: c.id, name: c.name, emoji: c.emoji || '', photo: c.photo || '', members: n, manual: !!c.manual };
-    });
-  }
-  var classes = load();
+  /* ---------- data (Supabase: tbl_classcategory) ---------- */
+  var COLS = 'class_key,class_name:categoryname,description,image_url,image_path,options';
+  var classes = [];
+  var state = 'loading';   // 'loading' | 'ready' | 'error'
+  var client = null;
 
-  function persist() {
-    return writeJSON(CLS_KEY, classes.filter(function (c) { return c.id !== 'gym'; }).map(function (c) {
-      var o = { id: c.id, name: c.name, emoji: c.emoji, photo: c.photo, members: c.members };
-      if (c.manual) o.manual = true;
-      return o;
+  function getClient() {
+    if (client) return Promise.resolve(client);
+    if (!window.GTG_SUPABASE_READY) return Promise.reject(new Error('supabase-client.js is not loaded on this page.'));
+    return window.GTG_SUPABASE_READY.then(function (c) { client = c; return c; });
+  }
+
+  function toRow(record) {
+    var store = window.GTG_MEMBERS ? window.GTG_MEMBERS.load() : readJSON(MEM_KEY, {});
+    return {
+      id: record.class_key,
+      name: window.GTG_CLASSES.nameOf(record),
+      photo: record.image_url || '',
+      members: Array.isArray(store[record.class_key]) ? store[record.class_key].length : 0
+    };
+  }
+
+  // keeps memberdata.js and the schedule able to name classes created on Supabase
+  function cacheLocally(records) {
+    writeJSON(CLS_KEY, records.filter(function (r) { return r.class_key !== 'gym'; }).map(function (r) {
+      return { id: r.class_key, name: window.GTG_CLASSES.nameOf(r), emoji: '', photo: r.image_url || '', members: 0 };
     }));
+  }
+
+  function loadClasses() {
+    return getClient().then(function (c) {
+      return c.from('tbl_classcategory').select(COLS).order('categoryname');
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      var records = window.GTG_CLASSES.sort(res.data);
+      cacheLocally(records);
+      classes = records.map(toRow);
+      state = 'ready';
+      render();
+    }).catch(function (err) {
+      console.error('Could not load the classes:', err);
+      state = 'error';
+      render();
+    });
   }
 
   /* ---------- list ---------- */
@@ -111,7 +123,9 @@
     var total = classes.reduce(function (s, c) { return s + c.members; }, 0);
     summaryEl.textContent = classes.length ? plural(classes.length, 'class') + ' \u00B7 ' + plural(total, 'member') : '';
     emptyEl.hidden = shown.length > 0;
-    emptyEl.textContent = classes.length ? 'No class matches \u201C' + searchEl.value.trim() + '\u201D.' : 'No classes yet. Use Add Class to create one.';
+    if (state === 'loading') emptyEl.textContent = 'Loading classes\u2026';
+    else if (state === 'error') emptyEl.textContent = 'Classes could not be loaded right now. Please try again later.';
+    else emptyEl.textContent = classes.length ? 'No class matches \u201C' + searchEl.value.trim() + '\u201D.' : 'No classes yet. Use Add Class to create one.';
   }
   searchEl.addEventListener('input', render);
 
@@ -155,31 +169,59 @@
     r.readAsDataURL(f);
   });
 
+  function slugKey(name) { return (slugify(name).slice(0, 40) || 'class') + '-' + Date.now(); }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = nameEl.value.trim();
     if (!name) { showError('Enter a class name.'); nameEl.focus(); return; }
-    var id = slugify(name);
-    if (!id) { showError('Use letters or numbers in the class name.'); return; }
-    if (classes.some(function (c) { return c.id === id || c.name.toLowerCase() === name.toLowerCase(); })) {
+    if (!slugify(name)) { showError('Use letters or numbers in the class name.'); return; }
+    var priceText = priceEl.value.trim();
+    var price = Number(priceText);
+    if (priceText === '' || !Number.isFinite(price) || price < 0) { showError('Enter the price per session. A class can\u2019t be added without a price.'); priceEl.focus(); return; }
+    if (classes.some(function (c) { return c.name.toLowerCase() === name.toLowerCase(); })) {
       showError('A class with that name already exists.'); return;
     }
-    classes.push({ id: id, name: name, emoji: '', photo: photoData, members: 0, manual: true });
-    if (!persist()) { classes.pop(); showError('Could not save (the photo may be too large).'); return; }
 
-    // also add it to the class catalog when that already exists, so Class Management lists it too
-    var cat = readJSON(CAT_KEY, null);
-    if (Array.isArray(cat) && !cat.some(function (c) { return c && c.id === id; })) {
-      cat.push({ id: id, name: name, desc: '', img: photoData, sessions: [], months: [] });
-      writeJSON(CAT_KEY, cat);
-    }
-    closeModal();
-    render();
-    toast(name + ' added.');
+    var saveBtn = form.querySelector('button[type="submit"]');
+    if (saveBtn) saveBtn.disabled = true;
+    showError('');
+    var key = slugKey(name), image = null;
+
+    getClient().then(function (c) {
+      if (!photoData) return null;
+      return fetch(photoData).then(function (r) { return r.blob(); }).then(function (blob) {
+        var ext = (blob.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/g, '') || 'jpg';
+        var path = key + '/' + Date.now() + '.' + ext;
+        return c.storage.from(BUCKET).upload(path, blob, { cacheControl: '3600', contentType: blob.type, upsert: false })
+          .then(function (res) {
+            if (res.error) throw res.error;
+            image = { path: path, url: c.storage.from(BUCKET).getPublicUrl(path).data.publicUrl };
+          });
+      });
+    }).then(function () {
+      return getClient();
+    }).then(function (c) {
+      return c.from('tbl_classcategory').insert({
+        class_key: key, categoryname: name, description: '',
+        image_url: image ? image.url : '', image_path: image ? image.path : null,
+        options: { session: [[1, Math.round(price)]], month: [] }, updated_at: new Date().toISOString()
+      }).select(COLS).maybeSingle().then(function (res) {
+        if (res.error || !res.data) {
+          if (image) c.storage.from(BUCKET).remove([image.path]);     // don't leave an unused photo behind
+          throw res.error || new Error('Not saved. Only Owner or Admin accounts can add classes.');
+        }
+      });
+    }).then(function () {
+      closeModal();
+      toast(name + ' added.');
+      return loadClasses();
+    }).catch(function (err) {
+      console.error('Could not add the class:', err);
+      showError(err && err.message ? err.message : 'Could not add the class.');
+    }).then(function () { if (saveBtn) saveBtn.disabled = false; });
   });
 
-  // Add Member saved someone: recount and redraw
-  document.addEventListener('gtg:members-changed', function () { classes = load(); render(); });
-
   render();
+  loadClasses();
 })();

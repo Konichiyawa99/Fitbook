@@ -130,25 +130,28 @@
       var m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
       timerEl.textContent = 'Expires in ' + m + ':' + pad(sec);
     }
-    function generate() {
+    async function generate() {
       var who = me();
       var exp = Date.now() + LIFETIME_MS;
       var nonce = randomPart();
+      try {
+        var client = await window.GTG_SUPABASE_READY;
+        var result = await client.rpc('issue_attendance_code', { p_code: nonce });
+        if (result.error) throw result.error;
+      } catch (error) {
+        if (hint) hint.textContent = 'Could not create attendance code: ' + error.message;
+        return;
+      }
       var rec = {
         userId: who.userId, name: who.name, exp: exp, nonce: nonce,
-        code: JSON.stringify({
-          type: PREFIX, actor: 'member', userId: who.userId,
-          first: who.first, last: who.last, name: who.name,
-          exp: exp, nonce: nonce
-        })
+        code: nonce
       };
       save(rec); show(rec);
     }
 
     btn.addEventListener('click', generate);
     var existing = load();
-    if (existing && existing.userId === me().userId && existing.exp > Date.now() && parseCode(existing.code)) show(existing);
-    else if (existing && existing.exp > Date.now()) generate(); // replace an active QR from the old format
+    if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^[A-HJ-NP-Z2-9]{6}$/.test(existing.code)) show(existing);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

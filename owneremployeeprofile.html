@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Employee Profile · GTG Fitness</title>
+<meta name="description" content="GTG Fitness admin — edit an employee profile and see their working schedule." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="ownerpages.css" />
+<style>
+/* GTG Fitness – Employee profile page (owner). Same design as the trainer profile page. */
+.tm-page {
+  --tm-navy: #16324f;
+  --tm-navy-2: #1f4670;
+  --tm-green: #2fae48;
+  --tm-green-bg: #dff5e3;
+  --tm-green-ink: #1b7a31;
+  --tm-red: #c4243a;
+  --tm-red-bg: #fbe3e6;
+  --tm-red-ink: #a11d31;
+  --tm-line: #e3e6eb;
+  --tm-muted: #5b6472;
+  font-family: "Inter", sans-serif;
+  container-type: inline-size;   /* lets the layout below react to the space beside the sidebar, not the whole window */
+}
+
+/* ---------- buttons ---------- */
+.tm-btn {
+  display: inline-block;
+  text-decoration: none;
+  line-height: 1.2;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.tm-btn--primary { background: var(--tm-navy); color: #fff; }
+.tm-btn--primary:hover { background: var(--tm-navy-2); }
+.tm-btn--ghost { background: #fff; color: var(--tm-navy); border-color: #c3cad5; }
+.tm-btn--ghost:hover { background: #f1f4f8; }
+.tm-btn--danger { background: #fff; color: var(--tm-red); border-color: #e8b4bb; margin-right: auto; }
+.tm-btn--danger:hover { background: var(--tm-red-bg); }
+.tm-btn:focus-visible,
+.tm-card__toggle:focus-visible,
+.tm-cal__day:focus-visible,
+.tm-cal__nav button:focus-visible { outline: 3px solid #7aa7d6; outline-offset: 2px; }
+
+
+/* ---------- header with plain "Back" link ---------- */
+.tp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-bottom: 16px; }
+.tp-head .page-title { margin: 0; }
+.tp-back {
+  font-family: "Inter", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tm-navy);
+  text-decoration: none;
+}
+.tp-back:hover { text-decoration: underline; }
+.tp-back:focus-visible { outline: 3px solid #7aa7d6; outline-offset: 3px; border-radius: 4px; }
+
+/* ---------- layout: profile form left, availability right ---------- */
+.tp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  max-width: 1180px;
+}
+.tp-card {
+  min-width: 0;
+  padding: 20px;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+}
+.tp-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.tp-form .tm-panel__title { grid-column: 1 / -1; }
+
+.tp-photo { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+.tp-preview {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #e5e7eb;
+}
+.tp-photo__ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+.tm-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tm-field--wide { grid-column: 1 / -1; }
+.tm-field label, .tm-label { font-size: 13px; font-weight: 600; }
+
+.tm-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid #c3cad5;
+  border-radius: 8px;
+  background: #fff;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  color: #111;
+}
+textarea.tm-input { resize: none; overflow-y: auto; height: 110px; }   /* fixed box that scrolls */
+.tm-input:focus-visible { outline: 2px solid var(--tm-navy); outline-offset: 1px; }
+
+.tm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tm-pick { position: relative; }
+.tm-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tm-pick span {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid #c3cad5;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tm-pick input:checked + span { background: var(--tm-navy); border-color: var(--tm-navy); color: #fff; }
+.tm-pick input:focus-visible + span { outline: 3px solid #7aa7d6; outline-offset: 2px; }
+
+.tm-popup__error { grid-column: 1 / -1; margin: 0; color: var(--tm-red); font-size: 13px; font-weight: 600; }
+.tp-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+
+.tm-panel__title { margin: 0; font-family: "Anton", "Inter", sans-serif; font-size: 20px; font-weight: 400; }
+.tm-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tm-chip--on { background: var(--tm-green-bg); color: var(--tm-green-ink); }
+.tm-chip--off { background: var(--tm-red-bg); color: var(--tm-red-ink); }
+
+/* ---------- absence calendar (same look as the member calendar) ---------- */
+.ab-cal { margin-top: 14px; }
+.ab-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  margin-bottom: 14px;
+  background: #eef0f5;
+  border-radius: 999px;
+}
+.ab-select {
+  border: 0;
+  background-color: transparent;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111;
+  cursor: pointer;
+}
+.ab-select:focus-visible { outline: 2px solid var(--tm-navy); border-radius: 6px; }
+
+.ab-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid #a8a8a8;
+  border-left: 1px solid #a8a8a8;
+}
+.ab-dow {
+  padding: 10px 8px;
+  border-right: 1px solid #a8a8a8;
+  border-bottom: 1px solid #a8a8a8;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ab-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-height: 78px;
+  padding: 8px;
+  border: 0;
+  border-right: 1px solid #a8a8a8;
+  border-bottom: 1px solid #a8a8a8;
+  border-radius: 0;
+  background: #fff;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #111;
+  text-align: right;
+}
+button.ab-cell { cursor: pointer; }
+.ab-cell--blank { background: #fff; }
+.ab-cell.is-free { background: #dff1e1; }
+.ab-cell.is-absent { background: #fbdada; }
+.ab-cell.is-off { background: #f4f4f5; color: #6b7280; }
+button.ab-cell:hover { filter: brightness(.97); }
+.ab-cell.is-selected { outline: 3px solid #3962a7; outline-offset: -3px; }
+.ab-cell.is-today .ab-num { text-decoration: underline; }
+.ab-badge {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ab-dayoff { align-self: flex-start; font-size: 11px; font-weight: 600; color: #6b7280; }
+
+.ab-legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 14px; font-weight: 600; }
+.ab-legend__item::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border: 1px solid #a8a8a8;
+  border-radius: 4px;
+  vertical-align: -4px;
+}
+.ab-legend__item--free::before { background: #dff1e1; }
+.ab-legend__item--absent::before { background: #fbdada; }
+.ab-legend__item--off::before { background: #f4f4f5; }
+.ab-hint { margin: 10px 0 0; text-align: right; color: var(--tm-muted); font-size: 13px; }
+
+/* ---------- reason + proof for the selected date ---------- */
+.ab-detail { margin-top: 18px; padding-top: 16px; border-top: 2px solid #111; }
+.ab-detail__date { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+.ab-detail__none { margin: 0; color: var(--tm-muted); font-size: 15px; font-weight: 600; }
+.ab-req { padding: 12px 14px; margin-bottom: 10px; background: #fafbfc; border: 1px solid var(--tm-line); border-radius: 12px; }
+.ab-req p { margin: 0; }
+.ab-req__when { margin-bottom: 6px !important; }
+.ab-req__meta { margin-bottom: 6px !important; color: var(--tm-muted); font-size: 13px; }
+.ab-req__label { margin-top: 10px !important; font-size: 13px; font-weight: 700; }
+.ab-req__reason { margin-top: 4px !important; color: #333; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ab-proof {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  margin-top: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--tm-line);
+  cursor: zoom-in;
+}
+.ab-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, .78);
+  cursor: zoom-out;
+}
+.ab-lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; background: #fff; }
+
+/* ---------- owner side: the sidebar takes room, so adapt to the content width ---------- */
+@container (max-width: 900px) { .tp-layout { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); } }
+@container (max-width: 820px)  { .tp-layout { grid-template-columns: minmax(0, 1fr); } }
+.ab-dow { white-space: nowrap; padding-left: 6px; padding-right: 4px; }
+.ab-cell .ab-dayoff { white-space: nowrap; }
+
+.ep-name { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.ab-badge { white-space: nowrap; padding: 2px 6px; font-size: 10px; }
+.ep-photo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.ep-photo-btns [hidden] { display: none; }
+.tp-actions .tm-btn--danger { margin-right: auto; }
+
+/* ---------- smaller screens ---------- */
+@media (max-width: 980px) { .tp-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .tp-form { grid-template-columns: minmax(0, 1fr); } .ab-cell { min-height: 56px; padding: 5px; } }
+</style>
+<link rel="stylesheet" href="mobile-shell.css?v=1" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <header class="app-topbar">
+    <a href="ownerdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <details class="settings-menu">
+      <summary class="app-topbar__settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.32.44.55.8.66.34.11.65.36.8.66"></path>
+        </svg>
+      </summary>
+      <div class="settings-panel">
+        <div class="settings-panel__profile">
+          <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
+          <div>
+            <p class="settings-panel__profile-name">Santos, Rue</p>
+            <p class="settings-panel__profile-sub">Owner</p>
+          </div>
+        </div>
+        <a href="edit-profile-owner.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          Edit Profile
+        </a>
+        <div class="settings-panel__divider"></div>
+        <a href="index.html" class="settings-panel__logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <path d="M16 17l5-5-5-5"></path>
+            <path d="M21 12H9"></path>
+          </svg>
+          Log Out
+        </a>
+      </div>
+    </details>
+  </header>
+
+  <nav class="app-sidebar" aria-label="Main navigation">
+    <ul class="app-nav">
+      <li><a href="ownerdashboard.html">Dashboard</a></li>
+      <li><a href="ownercalendar.html">Calendar</a></li>
+      <li><a href="ownerattendance.html">Attendance Management</a></li>
+      <li><a href="ownermembermanagement.html">Members Management</a></li>
+      <li><a href="ownerclassmanagement.html">Class Management</a></li>
+      <li><a href="ownertrainermanagement.html">Trainer Management</a></li>
+      <li class="is-active"><a href="owneremployeemanagement.html" aria-current="page">Employee Management</a></li>
+      <li><a href="ownerfeedback.html">Feedback Summary</a></li>
+      <li><a href="ownerperformanceanalytics.html">Performance Analytics</a></li>
+      <li><a href="ownerpaymentmanagement.html"> Payment Management </a></li>
+      <li><a href="ownerequipmentmanagement.html"> Equipment Management </a></li>
+    </ul>
+  </nav>
+
+
+  <main class="app-main">
+    <div class="tm-page">
+
+      <div class="tp-head">
+        <a href="owneremployeemanagement.html" class="tp-back">&larr; Back</a>
+        <h1 class="page-title" id="tp-title">Employee Profile</h1>
+      </div>
+
+      <!-- Profile form and availability calendar are built by owneremployeeprofile.js -->
+      <div id="tp-root"></div>
+
+    </div>
+  </main>
+
+</div>
+
+
+<!-- Confirm delete -->
+<dialog class="op-modal op-modal--sm" id="confirm-modal" aria-labelledby="confirm-title">
+  <div class="op-form">
+    <h2 id="confirm-title" class="op-confirm__title">Are you sure?</h2>
+    <p id="confirm-msg" class="op-confirm__msg"></p>
+    <div class="op-form__actions">
+      <button type="button" class="op-btn op-btn--ghost" id="confirm-cancel">Cancel</button>
+      <button type="button" class="op-btn op-btn--danger" id="confirm-ok">Delete</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="auth.js"></script>
+<script src="owneremployeeprofile.js?v=2"></script>
+<script src="logout.js?v=1"></script>
+<script src="mobile-shell.js?v=1"></script>
+</body>
+</html>

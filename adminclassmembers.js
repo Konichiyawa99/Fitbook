@@ -1,7 +1,6 @@
 /* GTG Fitness – Class Members (admin + owner)
    Reads ?class=<id> from the Members Management (class list) page and shows everyone subscribed to that class.
-   Pressing a member opens their full profile (adminmemberprofile.html / ownermemberprofile.html, set with data-profile-page);
-   the trash icon removes them from this class. Members are added automatically when they subscribe (see memberdata.js). */
+   The arrow on a member opens a read-only details panel (no editing here); the trash icon removes them from this class. Members are added automatically when they subscribe (see memberdata.js). */
 (function () {
   'use strict';
 
@@ -10,7 +9,6 @@
   if (!M || !root) return;
 
   var classId = (new URLSearchParams(window.location.search).get('class') || 'yoga').toLowerCase();
-  var profilePage = root.getAttribute('data-profile-page') || 'adminmemberprofile.html';
 
   function $(id) { return document.getElementById(id); }
   var listEl = $('mc-list'), emptyEl = $('mc-empty'), countEl = $('mc-count'), titleEl = $('mc-title');
@@ -69,10 +67,38 @@
     return left;
   }
 
+  var openId = null;
+
+  function fact(dl, label, value) { dl.appendChild(el('dt', '', label)); dl.appendChild(el('dd', '', value || '\u2014')); }
+
+  // read-only details: nothing here can be edited
+  function buildDetails(m) {
+    var s = M.subscription(m, classId);
+    var dl = el('dl', 'mc-facts');
+    fact(dl, 'Age', m.age ? String(m.age) : '');
+    fact(dl, 'Gender', m.gender);
+    fact(dl, 'Contact', m.contact);
+    fact(dl, 'Email', m.email);
+    fact(dl, 'Plan', s.label);
+    fact(dl, 'Coach', s.trainer);
+    if (s.sessions !== null) fact(dl, 'Sessions', s.done + ' of ' + s.sessions + ' attended (' + s.remaining + ' left)');
+    if (s.start && s.end) fact(dl, 'Period', M.shortDate(s.start) + ' \u2013 ' + M.shortDate(s.end));
+    else if (s.start) fact(dl, 'Started', M.shortDate(s.start));
+    else if (s.end) fact(dl, 'Ends', M.shortDate(s.end));
+    var box = el('div', 'mc-details');
+    box.appendChild(dl);
+    if (s.note) box.appendChild(el('p', 'mc-details__note mc-details__note--' + (s.noteLevel || 'warn'), s.note));
+    return box;
+  }
+
   function buildRow(m) {
-    var li = el('li', 'mc-item');
-    var a = el('a', 'mc-row');
-    a.href = profilePage + '?class=' + encodeURIComponent(classId) + '&member=' + encodeURIComponent(m.id);
+    var isOpen = openId === m.id;
+    var li = el('li', 'mc-item' + (isOpen ? ' is-open' : ''));
+    var a = el('button', 'mc-row');
+    a.type = 'button';
+    a.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    a.setAttribute('aria-label', (isOpen ? 'Hide details for ' : 'Show details for ') + M.fullName(m));
+    a.addEventListener('click', function () { openId = isOpen ? null : m.id; render(); });
     a.appendChild(avatar(m));
     var text = el('span', 'mc-row__text');
     text.appendChild(el('span', 'mc-row__name', M.fullName(m)));
@@ -80,6 +106,7 @@
     a.appendChild(text);
     a.appendChild(icon('mc-row__chev', ['M9 6l6 6-6 6'], '2.2'));
     li.appendChild(a);
+    if (isOpen) li.appendChild(buildDetails(m));
 
     var del = el('button', 'mc-trash');
     del.type = 'button';
@@ -144,6 +171,15 @@
       if (!d.contains(e.target)) d.removeAttribute('open');
     });
   });
+
+  // The class name comes from Supabase (tbl_classcategory), the same name as the other class lists
+  if (window.GTG_SUPABASE_READY && window.GTG_CLASSES) {
+    window.GTG_SUPABASE_READY.then(function (client) {
+      return client.from('tbl_classcategory').select('class_key,class_name:categoryname').eq('class_key', classId).maybeSingle();
+    }).then(function (res) {
+      if (res && res.data) { className = window.GTG_CLASSES.nameOf(res.data); render(); }
+    }).catch(function (err) { console.error('Could not load the class name:', err); });
+  }
 
   render();
 })();

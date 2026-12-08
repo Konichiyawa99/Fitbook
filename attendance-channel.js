@@ -143,7 +143,8 @@
 
   window.GTG_ATTENDANCE_CHANNEL = {
     list: read, checkIn: checkIn, checkOut: checkOut, checkOutId: checkOutId,
-    subscribe: subscribe, actors: ACTORS, identity: identity
+    subscribe: subscribe, actors: ACTORS, identity: identity,
+    replaceRows: write
   };
 
   /* ---------- widget ---------- */
@@ -368,8 +369,12 @@
     setInterval(render, 60000);                                   // keeps "in the gym now" correct past midnight
   }
 
-  function init() {
+    function init() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-attendance-channel]'), mount);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  function start() {
+    var ready = window.GTG_TRAINER_PROFILE_READY;      // set by trainer-shell-profile.js on trainer pages
+    if (ready && ready.then) ready.then(init, init); else init();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

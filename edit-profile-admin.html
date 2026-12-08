@@ -399,7 +399,6 @@
 <div class="app-shell">
 
   <header class="app-topbar">
-<link rel="icon" type="image/png" href="favicon.png" />
     <a href="admindashboard.html" class="app-topbar__logo">GTG FITNESS</a>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
@@ -410,9 +409,9 @@
       </summary>
       <div class="settings-panel">
         <div class="settings-panel__profile">
-          <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
+          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
           <div>
-            <p class="settings-panel__profile-name">Santos, Rue</p>
+            <p class="settings-panel__profile-name"></p>
             <p class="settings-panel__profile-sub">Admin</p>
           </div>
         </div>
@@ -456,7 +455,7 @@
       <section class="card edit-profile-photo-card" aria-labelledby="photo-heading">
         <h2 id="photo-heading" class="card-heading">Profile Photo</h2>
         <div class="edit-profile-photo">
-          <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=200&q=80" alt="Current profile photo" id="avatar-preview" />
+          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Current profile photo" id="avatar-preview" />
           <div class="edit-profile-photo__actions">
             <label for="avatar-upload" class="btn btn-navy btn-block">Upload New Photo</label>
             <input type="file" id="avatar-upload" accept="image/*" class="visually-hidden" />
@@ -473,12 +472,12 @@
 
         <h3 class="info-group-title">Account</h3>
         <ul class="info-list" data-store="admin-account">
-          <li class="info-row" data-key="name" data-label="Name" data-type="name" data-first="Rue" data-last="Santos">
+          <li class="info-row" data-key="name" data-label="Name" data-type="name">
             <span class="info-row__label">Name</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="email" data-label="Email" data-type="email" data-default="rue.santos@gtgfitness.com">
+          <li class="info-row" data-key="email" data-label="Email" data-type="email">
             <span class="info-row__label">Email</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
@@ -488,7 +487,7 @@
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="phone" data-label="Phone Number" data-type="tel" data-default="0917 546 2414">
+          <li class="info-row" data-key="phone" data-label="Phone Number" data-type="tel">
             <span class="info-row__label">Phone Number</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
@@ -497,32 +496,32 @@
 
         <h3 class="info-group-title">Personal Information</h3>
         <ul class="info-list" data-store="admin-personal">
-          <li class="info-row" data-key="age" data-label="Age" data-type="number" data-default="20">
+          <li class="info-row" data-key="age" data-label="Age" data-type="number">
             <span class="info-row__label">Age</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="height" data-label="Height" data-type="height" data-default="6'1">
+          <li class="info-row" data-key="height" data-label="Height" data-type="height">
             <span class="info-row__label">Height</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="weight" data-label="Weight" data-type="weight" data-default="65 kg">
+          <li class="info-row" data-key="weight" data-label="Weight" data-type="weight">
             <span class="info-row__label">Weight</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="gender" data-label="Gender" data-type="select" data-default="Female" data-options="Female|Male|Prefer not to say">
+          <li class="info-row" data-key="gender" data-label="Gender" data-type="select" data-options="Female|Male|Prefer not to say">
             <span class="info-row__label">Gender</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="position" data-label="Position" data-type="select" data-default="Owner / Admin" data-options="Owner / Admin|Front Desk Admin|Operations Manager">
+          <li class="info-row" data-key="position" data-label="Position" data-type="select" data-options="Owner / Admin|Front Desk Admin|Operations Manager">
             <span class="info-row__label">Position</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
           </li>
-          <li class="info-row" data-key="address" data-label="Address" data-type="text" data-default="" data-placeholder="Street, Barangay, City">
+          <li class="info-row" data-key="address" data-label="Address" data-type="text" data-placeholder="Street, Barangay, City">
             <span class="info-row__label">Address</span>
             <span class="info-row__value"></span>
             <button type="button" class="info-row__edit" aria-expanded="false">Edit</button>
@@ -541,10 +540,10 @@
 
 <script>
 /* =========================================================
-   profile-view.js — inline editing for the Edit Profile pages.
-   Works with every `.info-list[data-store]` on the page and keeps the
-   values in localStorage so they survive a reload.
-   Also handles the profile photo upload / remove.
+   Inline editing for the Edit Profile page (the form only).
+   Every saved value is sent to Supabase by profile-supabase-admin.js through the
+   "gtg:field-saved" event below. Nothing is stored in the browser.
+   Also handles the profile photo preview / validation.
    ========================================================= */
 (function () {
   'use strict';
@@ -553,10 +552,7 @@
   var toastTimer = null;
 
   function load(store) { return {}; }
-  function save(store, data) {
-    try { localStorage.setItem('gtg-profile-' + store, JSON.stringify(data)); }
-    catch (e) { /* storage unavailable: values live for this visit only */ }
-  }
+  function save(store, data) { /* saved to Supabase, not the browser */ }
 
   function showToast(msg) {
     if (!toast) return;
@@ -833,7 +829,7 @@
       } else if (type === 'password') {
         if (inputs[0].value.length < 8) return fail('Password must be at least 8 characters.', inputs[0]);
         if (inputs[0].value !== inputs[1].value) return fail('Passwords do not match.', inputs[1]);
-        data.password = true; // never store the password itself in the browser
+        data.password = true; // never keep the password itself in the browser
       } else {
         val = inputs[0].value.trim();
         if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return fail('Enter a valid email address.', inputs[0]);
@@ -901,7 +897,6 @@
   var removeBtn = document.querySelector('.edit-profile-photo__actions .btn-outline-plain');
   if (!preview || !upload) return;
 
-  var originalSrc = preview.getAttribute('src');
   var hintText = hint ? hint.textContent : '';
   var placeholder = 'data:image/svg+xml;utf8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#dcdcd8"/>' +
@@ -934,17 +929,14 @@
     reader.onload = function (ev) {
       preview.src = ev.target.result;
       setHint('', false);
-      showToast('Profile photo updated.');
     };
     reader.readAsDataURL(file);
   });
 
   if (removeBtn) {
     removeBtn.addEventListener('click', function () {
-      preview.src = placeholder;
       upload.value = '';
       setHint('', false);
-      showToast('Profile photo removed.');
     });
   }
 })();
@@ -957,11 +949,12 @@
     });
   });
 </script>
+<!-- Order matters: Supabase library, client, auth, then this page's profile script -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="supabase-client.js"></script>
+<script src="auth.js"></script>
 <script src="profile-supabase-admin.js"></script>
 <script src="logout.js?v=1"></script>
-<script src="auth.js"></script>
 <script src="mobile-shell.js?v=1"></script>
 </body>
 </html>

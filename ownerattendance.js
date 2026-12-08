@@ -10,6 +10,13 @@
   var REFRESH_MS = 30000;
   var refreshTimer = null;
   var isRefreshing = false;
+  window.GTG_ATTENDANCE_SCAN = async function (code) {
+    var client = await window.GTG_SUPABASE_READY;
+    var result = await client.rpc('redeem_attendance_code', { p_code: String(code || '').trim().toUpperCase() });
+    if (result.error) throw result.error;
+    await refresh();
+    return result.data;
+  };
 
   function pad(value) {
     return value < 10 ? '0' + value : String(value);
@@ -282,6 +289,27 @@
       '[data-attendance-channel][data-actor="owner"]'
     );
     if (!host) return;
+    var form = document.createElement('form');
+    form.style.cssText = 'display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap';
+    var input = document.createElement('input');
+    input.placeholder = 'Enter attendance code';
+    input.setAttribute('aria-label', 'Attendance code');
+    input.required = true;
+    input.className = 'ac-input';
+    var button = document.createElement('button');
+    button.type = 'submit'; button.className = 'btn btn-navy'; button.textContent = 'Enter code';
+    var message = document.createElement('span'); message.setAttribute('role', 'status');
+    form.appendChild(input); form.appendChild(button); form.appendChild(message);
+    host.insertBefore(form, host.firstChild);
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault(); button.disabled = true; message.textContent = 'Saving…';
+      try {
+        var result = await window.GTG_ATTENDANCE_SCAN(input.value);
+        message.textContent = result.name + ' checked ' + (result.action === 'out' ? 'out' : 'in');
+        input.value = '';
+      } catch (error) { message.textContent = error.message || 'Could not save attendance.'; }
+      button.disabled = false;
+    });
     if (!window.GTG_SUPABASE_READY) {
       showError(
         'Supabase client is not loaded. Check the script order in ownerattendance.html.'

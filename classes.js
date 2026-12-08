@@ -47,13 +47,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       .select('class_key,class_name:categoryname,description,image_url,options')
       .order('categoryname');
     if (result.error) throw result.error;
-    classCatalog = (result.data || []).slice().sort(function (a, b) {
-      // Gym use is always the first card; everything else keeps its A-Z order
-      var ag = a.class_key === 'gym' || /^gym\b/i.test(a.class_name || '') ? 0 : 1;
-      var bg = b.class_key === 'gym' || /^gym\b/i.test(b.class_name || '') ? 0 : 1;
-      if (ag !== bg) return ag - bg;
-      return String(a.class_name || '').localeCompare(String(b.class_name || ''));
-    });
+    // same order as Class Management and Members Management: Gym use first, then A-Z
+    classCatalog = window.GTG_CLASSES.sort(result.data);
     renderClassCatalog(classCatalog);
     catalogReady = true;
     catalogStatus.textContent = classCatalog.length ? '' : 'No classes are configured yet.';
@@ -94,7 +89,8 @@ document.addEventListener('DOMContentLoaded', async function () {
           var count = Number(row[0]);
           var single = count === 1;
           return {
-            unit: 'session', units: count, group: 'Basic Classes',
+            unit: 'session', units: count,
+            group: 'Basic Classes',
             text: single ? 'Gym use' : count + ' sessions',
             label: single ? 'Walk-in · Gym use' : 'Basic Classes · ' + count + ' sessions',
             price: Number(row[1])
@@ -102,7 +98,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         }).concat(months.map(function (row) {
           var count = Number(row[0]);
           return {
-            unit: 'month', units: count, group: 'All-Inclusive',
+            unit: 'month', units: count,
+            group: 'All-Inclusive',
             text: count + (count === 1 ? ' month' : ' months'),
             label: 'All-Inclusive · ' + count + (count === 1 ? ' month' : ' months'),
             price: Number(row[1])
@@ -462,7 +459,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       what: what,
       kind: 'class',
       purchase: { kind: 'package', classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
-        extra: extraSessions, variant: bookedVariant, equipment: Object.assign({}, equipmentQty) },
+        extra: extraSessions, variant: bookedVariant, equipment: Object.fromEntries(equipment.map(function (item) { return [item.id, item.qty]; })) },
       className: bookedClassName,
       category: pkgText,
       sessions: enrolled,

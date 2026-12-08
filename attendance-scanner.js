@@ -163,6 +163,14 @@
     var now = Date.now();
     if (busy || (text === lastText && now - lastAt < COOLDOWN_MS)) return;
     lastText = text; lastAt = now; busy = true;
+    if (typeof window.GTG_ATTENDANCE_SCAN === 'function') {
+      Promise.resolve().then(function () { return window.GTG_ATTENDANCE_SCAN(text); })
+        .then(function (result) {
+          setMsg('\u2713 ' + result.name + ' checked ' + (result.action === 'out' ? 'out' : 'in'), 'ok');
+        }).catch(function (error) { setMsg(error.message || 'Could not record attendance.', 'err'); })
+        .then(function () { busy = false; });
+      return;
+    }
     if (window.GTG_ATTENDANCE_QR && window.GTG_ATTENDANCE_QR.isAttendanceCode(text)) {
       Promise.resolve().then(function () {
         return window.GTG_ATTENDANCE_QR.scan(text);
