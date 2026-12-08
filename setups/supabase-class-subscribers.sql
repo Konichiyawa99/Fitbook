@@ -1,5 +1,5 @@
 -- Real class subscribers for Member Progress (trainer) and Members Management (admin / owner).
--- Run AFTER supabase-booking-payments.sql, supabase-trainer-migration.sql and supabase-member-dashboard.sql.
+-- Run AFTER supabase-booking-payments.sql, supabase-trainer-migration.sql, supabase-member-dashboard.sql and supabase-session-review.sql.
 -- Safe to run more than once.
 begin;
 
@@ -37,7 +37,12 @@ language sql stable security definer set search_path=public,pg_temp as $$
   where p.item_kind='package'
     and lower(p.paymentstatus) in ('pending','verified')
     and not exists(select 1 from public.class_member_removed r where r.paymentid=p.paymentid)
-    and (public.is_admin() or p.order_details->>'classKey' = any(public.my_trainer_classes()))
+    and (public.is_admin() or (
+      p.order_details->>'classKey' = any(public.my_trainer_classes())
+      -- Trainer: only members with at least one session THIS trainer accepted in Commission.
+      and exists(select 1 from public.package_session s
+        where s.bookingid=p.bookingid and s.active and s.trainer_status='confirmed'
+          and public.is_my_session(s.trainer))))
   order by m.memberid, p.order_details->>'classKey', p.paymentdate desc, p.paymentid desc;
 $$;
 
