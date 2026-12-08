@@ -15,12 +15,12 @@
 /* "New member" notification: small card on the left side */
 .acc-notice {
   position: fixed; top: 64px; left: 16px; z-index: 1000; box-sizing: border-box; width: min(220px, 80vw);
-  padding: 10px 12px; border-radius: 10px; border-left: 4px solid #1b7a31; background: #fff; color: #111827;
+  padding: 10px 12px; border-radius: 10px; border: 2px solid #2563eb; background: #fff; color: #111827;
   box-shadow: 0 8px 22px rgba(16, 24, 40, .22); font-family: "Inter", sans-serif;
   animation: acc-slide 5s ease-in-out forwards;
 }
 .acc-notice p, .acc-notice dl, .acc-notice dd { margin: 0; }
-.acc-notice__title { font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #1b7a31; }
+.acc-notice__title { font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2563eb; }
 .acc-notice .acc-notice__name { margin: 2px 0 5px; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .acc-notice__list div { display: flex; justify-content: space-between; padding: 1px 0; font-size: 12px; }
 .acc-notice__list dt { color: #6b7280; }
