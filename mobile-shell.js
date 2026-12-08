@@ -54,7 +54,7 @@
   // Menu drawer: logo + close at the top, links below
   var head = el('div', 'drawer-head');
   var logo = topbar.querySelector('.app-topbar__logo');
-  head.appendChild(el('span', 'drawer-head__title', 'GTG FITNESS'));
+  head.appendChild(el('span', 'drawer-head__title', 'FITBOOK'));
   var closeNav = el('button', 'drawer-close', '\u2715');
   closeNav.type = 'button';
   closeNav.setAttribute('aria-label', 'Close menu');
