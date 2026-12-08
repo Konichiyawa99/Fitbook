@@ -149,19 +149,9 @@
   });
 
   window.GTG_AUTH_READY = ready;
-  ready.then(function (result) {
-    if (!result.client) return;
-    result.client.auth.onAuthStateChange(function () {
-      // Supabase emits auth events in every tab when the shared session changes.
-      syncSessionRole(result.client);
-    });
-    window.addEventListener('storage', function (event) {
-      if (!event.key || event.key.indexOf('sb-') === 0) syncSessionRole(result.client);
-    });
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) syncSessionRole(result.client);
-    });
-  });
+  // Keep each tab tied to the account it authenticated with. Supabase shares a
+  // single persisted session across tabs, so don't silently switch the page's
+  // role/data when a different role signs in elsewhere.
   window.GTGAuth = {
     get role() { return role; },
     get label() { return LABELS[pageMinimum() || role]; },
