@@ -141,6 +141,12 @@
       <input type="text" id="class-name" class="mm-input" placeholder="e.g. Pilates" maxlength="30" autocomplete="off" required />
     </div>
 
+    <div class="mm-field">
+      <label class="mm-label" for="class-price">Price per session (&#8369;)</label>
+      <input type="number" id="class-price" class="mm-input" min="0" step="1" inputmode="numeric" placeholder="e.g. 400" required />
+      <p class="mm-hint">Required. You can add more session and month prices later in Class Management.</p>
+    </div>
+
     <p class="mm-form__error" id="class-error" role="alert" hidden></p>
 
     <div class="mm-form__actions">
@@ -156,7 +162,7 @@
 <script src="supabase-client.js"></script>
 <script src="class-catalog.js?v=1"></script>
 <script src="memberdata.js?v=1"></script>
-<script src="adminmembermanagement.js?v=5"></script>
+<script src="adminmembermanagement.js?v=6"></script>
 <script src="auth.js"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=1"></script>
