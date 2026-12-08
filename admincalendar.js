@@ -30,8 +30,8 @@
   function fields() {
     const kind = typeSelect.value;
     $('class-field').style.display = kind === 'Class' ? '' : 'none';
-    $('event-title-field').style.display = kind === 'Class' ? 'none' : '';
-    $('description-field').style.display = kind === 'Class' ? 'none' : '';
+    if ($('event-title-field')) $('event-title-field').style.display = kind === 'Class' ? 'none' : '';
+    if ($('description-field')) $('description-field').style.display = kind === 'Class' ? 'none' : '';
     trainerSelect.previousElementSibling.style.display = kind === 'Holiday' || kind === 'Maintenance' ? 'none' : '';
     trainerSelect.style.display = kind === 'Holiday' || kind === 'Maintenance' ? 'none' : '';
     saveButton.textContent = editing ? 'Save Changes' : 'Save Event';
@@ -41,7 +41,8 @@
     typeSelect.disabled = false;
     typeSelect.value = 'Class';
     classSelect.value = ''; trainerSelect.value = '';
-    $('event-title').value = ''; $('event-description').value = '';
+    if ($('event-title')) $('event-title').value = '';
+    if ($('event-description')) $('event-description').value = '';
     $('start-time').value = ''; $('end-time').value = '';
     fields();
   }
@@ -57,23 +58,38 @@
   async function loadSlots() {
     let host = $('day-classes');
     if (!host) {
-      host = document.createElement('div'); host.id = 'day-classes';
+      host = document.createElement('div'); host.id = 'day-classes'; host.className = 'day-classes';
       form.insertAdjacentElement('afterend', host);
     }
     host.replaceChildren();
     if (!db || !selectedDate) return;
     const date = selectedDate, version = ++slotVersion;
-    const heading = document.createElement('h3'); heading.textContent = 'Available Classes'; host.appendChild(heading);
     const result = await db.rpc('booking_slots', { p_day: date });
     if (version !== slotVersion || date !== selectedDate) return;
-    if (result.error) { const p = document.createElement('p'); p.textContent = result.error.message; host.appendChild(p); return; }
-    if (!result.data.length) { const p = document.createElement('p'); p.textContent = 'No classes available.'; host.appendChild(p); return; }
+    if (result.error) { const p = document.createElement('p'); p.className = 'day-classes__empty'; p.textContent = result.error.message; host.appendChild(p); return; }
+    if (!result.data.length) { const p = document.createElement('p'); p.className = 'day-classes__empty'; p.textContent = 'No classes available.'; host.appendChild(p); return; }
     result.data.forEach(slot => {
-      const card = document.createElement('div'); card.className = 'event-card';
-      const title = document.createElement('strong'); title.textContent = label(slot.starts) + ' – ' + slot.class_name;
-      const meta = document.createElement('p');
-      meta.textContent = slot.trainer + ' · ' + slot.filled + '/' + slot.capacity + ' slots filled';
-      card.append(title, meta); host.appendChild(card);
+      const card = document.createElement('article'); card.className = 'cls-card';
+      const title = document.createElement('h3'); title.className = 'cls-card__title';
+      title.textContent = label(slot.starts) + ' – ' + slot.class_name;
+      const trainer = document.createElement('p'); trainer.className = 'cls-card__meta';
+      trainer.textContent = 'Trainer: ' + slot.trainer;
+      const level = document.createElement('p'); level.className = 'cls-card__meta';
+      level.textContent = 'Difficulty: ' + slot.difficulty;
+      card.append(title, trainer, level);
+      if (window.GTG_CLASS_IMAGES) card.appendChild(window.GTG_CLASS_IMAGES.element(slot.class_name, slot.class_name));
+      const slots = document.createElement('div'); slots.className = 'cls-card__slots';
+      const count = document.createElement('span'); count.className = 'cls-card__meta';
+      count.textContent = slot.filled + '/' + slot.capacity + ' slots filled';
+      const bar = document.createElement('span'); bar.className = 'cls-card__bar';
+      const fill = document.createElement('span'); fill.className = 'cls-card__bar-fill';
+      fill.style.width = Math.round(100 * slot.filled / Math.max(slot.capacity, 1)) + '%';
+      bar.appendChild(fill); slots.append(count, bar); card.appendChild(slots);
+      if (slot.filled >= slot.capacity) {
+        const full = document.createElement('span'); full.className = 'cls-card__tag';
+        full.textContent = 'Full'; card.appendChild(full);
+      }
+      host.appendChild(card);
     });
   }
   function renderCalendar() {
@@ -137,7 +153,8 @@
         editing = { kind, id: kind === 'Class' ? row.scheduleid : row.eventid };
         typeSelect.value = kind; typeSelect.disabled = true;
         classSelect.value = row.classesid || ''; trainerSelect.value = row.trainerid || '';
-        $('event-title').value = row.title || ''; $('event-description').value = row.description || '';
+        if ($('event-title')) $('event-title').value = row.title || '';
+        if ($('event-description')) $('event-description').value = row.description || '';
         $('start-time').value = time(kind === 'Class' ? row.time : row.starts);
         $('end-time').value = kind === 'Class'
           ? `${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}` : time(row.ends);
@@ -184,8 +201,8 @@
           .or('slotsfilled.is.null,slotsfilled.eq.0')
           : db.from('tbl_schedule').insert(row);
       } else {
-        const row = { eventdate: selectedDate, event_type: kind, title: $('event-title').value.trim(),
-          description: $('event-description').value.trim(), trainerid: kind === 'Training' ? trainerid : null,
+        const row = { eventdate: selectedDate, event_type: kind, title: $('event-title')?.value.trim() || '',
+          description: $('event-description')?.value.trim() || '', trainerid: kind === 'Training' ? trainerid : null,
           starts: start, ends: end };
         query = editing ? db.from('staff_calendar_event').update(row).eq('eventid', editing.id)
           : db.from('staff_calendar_event').insert(row);
