@@ -550,10 +550,7 @@
   var toast = document.getElementById('info-toast');
   var toastTimer = null;
 
-  function load(store) {
-    try { return JSON.parse(localStorage.getItem('gtg-profile-' + store)) || {}; }
-    catch (e) { return {}; }
-  }
+  function load(store) { return {}; }
   function save(store, data) {
     try { localStorage.setItem('gtg-profile-' + store, JSON.stringify(data)); }
     catch (e) { /* storage unavailable: values live for this visit only */ }
@@ -849,6 +846,8 @@
       }
 
       save(store, data);
+      document.dispatchEvent(new CustomEvent('gtg:field-saved', { detail: {
+        key: key, data: data, password: type === 'password' ? inputs[0].value : null } }));
       render(row, data);
       closeEditor(row);
       showToast(label + ' updated.');
@@ -956,6 +955,9 @@
     });
   });
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="supabase-client.js"></script>
+<script src="profile-supabase-admin.js"></script>
 <script src="logout.js?v=1"></script>
 <script src="auth.js"></script>
 <script src="mobile-shell.js?v=1"></script>
