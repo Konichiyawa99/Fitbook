@@ -37,9 +37,9 @@
       </summary>
       <div class="settings-panel">
         <div class="settings-panel__profile">
-          <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
+          <img alt="" />
           <div>
-            <p class="settings-panel__profile-name">Santos, Rue</p>
+            <p class="settings-panel__profile-name">Owner</p>
             <p class="settings-panel__profile-sub">Owner</p>
           </div>
         </div>
@@ -123,26 +123,17 @@
 
   <aside class="app-aside" aria-label="Profile summary">
     <div class="profile-card">
-      <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=150&q=80" alt="" />
+      <img alt="" />
       <div>
-        <p class="profile-card__name">Santos, Rue</p>
-        <p class="profile-card__age">20 years old</p>
+        <p class="profile-card__name"></p>
+        <p class="profile-card__age"></p>
       </div>
     </div>
 
     <dl class="profile-stats">
-      <div>
-        <dt>Height</dt>
-        <dd>6'1</dd>
-      </div>
-      <div>
-        <dt>Weight</dt>
-        <dd>65 kg</dd>
-      </div>
-      <div>
-        <dt>Gender</dt>
-        <dd>Female</dd>
-      </div>
+      <div><dt>Height</dt><dd>—</dd></div>
+      <div><dt>Weight</dt><dd>—</dd></div>
+      <div><dt>Gender</dt><dd>—</dd></div>
     </dl>
 
     <section class="ann-panel">
@@ -163,7 +154,8 @@
   var logoutLink = document.querySelector('.settings-panel__logout');
   if (logoutLink) {
     logoutLink.addEventListener('click', function () {
-      GTGAudit.log('logout', { id: 'admin-rue', first: 'Rue', last: 'Santos', role: 'admin' });
+      var p = window.GTG_OWNER_PROFILE || {};
+      GTGAudit.log('logout', { id: p.userid ? 'owner-' + p.userid : 'owner', first: p.first || '', last: p.last || '', role: 'admin' });
     });
   }
 
@@ -194,5 +186,7 @@
 <script src="sign-in-audit-source.js?v=1"></script>
 <script src="dashboard-audit-panel.js?v=2"></script>
 <script src="dashboard-attendance-actions.js?v=2"></script>
+<script src="auth.js"></script>
+<script src="owner-shell-profile.js?v=1"></script>
 </body>
 </html>
