@@ -61,6 +61,7 @@
 
   /* ---------- live updates (other tabs + this page) ---------- */
   var listeners = [];
+  var trainerRows = null;
   var bc = null;
   try { if (window.BroadcastChannel) bc = new BroadcastChannel('gtg-attendance-channel'); } catch (e) { bc = null; }
   function fire() { listeners.forEach(function (fn) { try { fn(); } catch (e) { /* keep going */ } }); }
@@ -150,7 +151,8 @@
   window.GTG_ATTENDANCE_CHANNEL = {
     list: read, checkIn: checkIn, checkOut: checkOut, checkOutId: checkOutId,
     subscribe: subscribe, actors: ACTORS, identity: identity,
-    replaceRows: write
+    replaceRows: write,
+    setTrainerRows: function (rows) { trainerRows = rows; fire(); }
   };
 
   /* ---------- widget ---------- */
@@ -214,7 +216,7 @@
     var me = identity({ actor: host.getAttribute('data-actor') });
     var seesOthers = me.actor !== 'member';
     var only = host.getAttribute('data-roles');                    // management pages: show one role only
-    var isStaff = seesOthers;                                      // staff can log walk-ins and check people out
+    var isStaff = seesOthers && me.actor !== 'trainer';
 
     host.classList.add('ac-page');
     var heading = host.getAttribute('data-heading') || 'Attendance';
@@ -243,7 +245,7 @@
     var roleSel = el('select', 'select-native'); roleSel.setAttribute('aria-label', 'Role');
     var clsFilter = el('select', 'select-native'); clsFilter.setAttribute('aria-label', 'Class filter');
     filters.appendChild(rangeSel);
-    if (seesOthers && !only) filters.appendChild(roleSel);
+    if (seesOthers && !only && me.actor !== 'trainer') filters.appendChild(roleSel);
     filters.appendChild(clsFilter);
     head.appendChild(title); head.appendChild(filters);
 
@@ -313,7 +315,8 @@
     }
 
     function fillClassLists() {
-      var list = classes(), keepF = clsFilter.value || 'all';
+      var list = me.actor === 'trainer' ? [...new Set((trainerRows || []).map(function (r) { return r.cls; }).filter(Boolean))] : classes();
+      var keepF = clsFilter.value || 'all';
       clsFilter.textContent = '';
       if (dCls) dCls.textContent = '';
       option(clsFilter, 'All Classes', 'all');
@@ -332,7 +335,7 @@
 
     function render() {
       var today = isoOf(new Date()), wk = weekStart();
-      var all = read();
+      var all = me.actor === 'trainer' ? (trainerRows || []) : read();
       var visible = all.filter(function (r) { return canSee(me, r) && (!only || r.actor === only); });
 
       live.textContent = visible.filter(function (r) { return !r.timeOut && r.date === today; }).length + ' in the gym now';
