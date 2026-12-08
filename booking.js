@@ -7,6 +7,7 @@
   var now = new Date();
   var year = now.getFullYear();
   var startOfToday = new Date(year, now.getMonth(), now.getDate());
+  var startOfTomorrow = new Date(year, now.getMonth(), now.getDate() + 1);   // no same-day booking: earliest date is tomorrow
 
   var monthSelect = document.getElementById('sched-month');
   var grid = document.getElementById('sched-grid');
@@ -146,7 +147,7 @@
         btn.className = 'big-calendar__cell';
         btn.textContent = day;
         // past dates, no enrollment, or every enrolled session already scheduled -> can't pick a free date
-        if (date < startOfToday || !enr || payRejected() || (!booked[key] && sessionsLeft(enr) <= 0)) btn.disabled = true;
+        if ((date < startOfTomorrow && !booked[key]) || !enr || payRejected() || (!booked[key] && sessionsLeft(enr) <= 0)) btn.disabled = true;
         if (date.getTime() === startOfToday.getTime()) btn.classList.add('is-today');
         if (selectedDate && selectedDate.month === month && selectedDate.day === day) btn.classList.add('is-selected');
         if (booked[key]) btn.classList.add('has-booking');
