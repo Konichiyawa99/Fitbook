@@ -62,3 +62,6 @@
   border-radius: 50%;
   background: #3962a7;
 }
+
+/* admin / owner: the class cards sit under the event form, so give them some air */
+#event-form + .day-classes { margin-top: 18px; }
