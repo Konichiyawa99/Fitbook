@@ -4,12 +4,12 @@
  *   1) Your details   2) Health (current illness)   3) BMI (height + weight)   4) Gym rules
  *
  * Page setup (memberdashboard.html): in <head>   <link rel="stylesheet" href="member-onboarding.css?v=1" />
- *                                     bottom of <body>   <script src="member-onboarding.js?v=3"></script>
+ *                                     bottom of <body>   <script src="member-onboarding.js?v=5"></script>
  * This works on its own (front-end only). LATER, to connect a backend, define this BEFORE the script:
  *   window.GTG_ONBOARDING = { load, save, rules? }
- *   load()  -> { completed: false, profile: { first, last, age, gender, heightFeet, heightInches, weightKg } }
- *   save(d) -> { ok: true }     d = { first, last, age, gender, hasIllness, illness, heightFeet, heightInches,
- *                                     weightKg, bmi, rulesAccepted, rulesAcceptedAt }
+ *   load()  -> { completed: false, profile: { first, last, age, gender, heightFeet, heightInches, weightKg, goal } }
+ *   save(d) -> { ok: true }     d = { first, last, age, gender, hasIllness, illnessTypes ([strings]), illness (extra notes), heightFeet, heightInches,
+ *                                     weightKg, bmi, goal ('bulking'|'cutting'|'maintain'), rulesAccepted, rulesAcceptedAt }
  *   rules() -> optional, resolves an array of strings (otherwise window.GTG_GYM_RULES, otherwise DEFAULT_RULES)
  *
  */
@@ -41,7 +41,9 @@
     'Tell staff right away about any injury or equipment problem.'
   ];
   var GENDERS = window.GTG_GENDERS || ['Female', 'Male', 'Other'];     // must match what the "sex" column accepts
-  var STEPS = ['Your details', 'Health', 'BMI', 'Gym rules'];
+  var STEPS = ['Your details', 'Health', 'BMI & goal', 'Gym rules'];
+  var ILL_TYPES = ['Heart condition', 'High blood pressure', 'Diabetes', 'Asthma / breathing problem', 'Joint, bone or back problem', 'Recent injury or surgery', 'Other'];   // edit freely
+  var GOALS = [['bulking', 'Bulking'], ['cutting', 'Cutting'], ['maintain', 'Maintain']];   // same names as the goal badges in app.css
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function bmiOf(ft, inch, kg) { var m = (ft * 12 + inch) * 0.0254; return m > 0 ? Math.round((kg / (m * m)) * 10) / 10 : 0; }
@@ -49,7 +51,7 @@
 
   var dlg, bodyEl, errEl, nextBtn, backBtn, progEl, subEl;
   var step = 0, rules = DEFAULT_RULES, allowClose = false, saving = false;
-  var data = { first: '', last: '', age: '', gender: '', hasIllness: null, illness: '', ft: '', inch: '', kg: '', agreed: false };
+  var data = { first: '', last: '', age: '', gender: '', hasIllness: null, illnessTypes: [], illnessOther: '', illness: '', ft: '', inch: '', kg: '', goal: '', agreed: false };
 
   function fieldHtml(id, label, input) { return '<div class="field-group"><label for="' + id + '">' + label + '</label>' + input + '</div>'; }
 
@@ -74,14 +76,24 @@
             '<label class="goal-option"><input type="radio" name="onb-ill" value="yes"' + (data.hasIllness === true ? ' checked' : '') + ' /><span>Yes</span></label>' +
           '</fieldset>' +
           '<div id="onb-ill-wrap"' + (data.hasIllness ? '' : ' hidden') + '>' +
-            fieldHtml('onb-illness', 'Please tell us about it', '<textarea id="onb-illness" class="textarea-native" maxlength="500" placeholder="Condition, injury, medication or allergy that our trainers should know about">' + esc(data.illness) + '</textarea>') +
+            '<fieldset class="goal-options" style="margin-bottom:.6rem"><legend class="field-label" style="font-weight:700;margin-bottom:.5rem">What type? <span class="optional-tag">(select all that apply)</span></legend>' +
+              ILL_TYPES.map(function (t) { return '<label class="goal-option"><input type="checkbox" name="onb-type" value="' + esc(t) + '"' + (data.illnessTypes.indexOf(t) > -1 ? ' checked' : '') + ' /><span>' + esc(t) + '</span></label>'; }).join('') +
+            '</fieldset>' +
+            '<div id="onb-other-wrap"' + (data.illnessTypes.indexOf('Other') > -1 ? '' : ' hidden') + '>' +
+              fieldHtml('onb-other', 'Please specify', '<input id="onb-other" class="input-native" type="text" maxlength="100" value="' + esc(data.illnessOther) + '" />') +
+            '</div>' +
+            fieldHtml('onb-illness', 'Anything else our trainers should know? <span class="optional-tag">(optional)</span>', '<textarea id="onb-illness" class="textarea-native" maxlength="500" placeholder="Medication, allergies, how long you have had it, what to avoid\u2026">' + esc(data.illness) + '</textarea>') +
           '</div>';
     } else if (step === 2) {
       h = '<div class="input-row" style="grid-template-columns:1fr 1fr 1fr">' +
             fieldHtml('onb-ft', 'Height (ft)', '<input id="onb-ft" class="input-native" type="number" inputmode="numeric" min="3" max="8" step="1" value="' + esc(data.ft) + '" />') +
             fieldHtml('onb-in', 'Inches', '<input id="onb-in" class="input-native" type="number" inputmode="numeric" min="0" max="11" step="1" value="' + esc(data.inch) + '" />') +
             fieldHtml('onb-kg', 'Weight (kg)', '<input id="onb-kg" class="input-native" type="number" inputmode="decimal" min="20" max="400" step="0.1" value="' + esc(data.kg) + '" />') +
-          '</div><p class="bmi-readout" id="onb-bmi" aria-live="polite"></p>';
+          '</div><p class="bmi-readout" id="onb-bmi" aria-live="polite"></p>' +
+          '<fieldset class="goal-options" style="margin-bottom:.3rem"><legend class="field-label" style="font-weight:700;margin-bottom:.5rem">Target goal</legend>' +
+            GOALS.map(function (g) { return '<label class="goal-option"><input type="radio" name="onb-goal" value="' + g[0] + '"' + (data.goal === g[0] ? ' checked' : '') + ' /><span>' + g[1] + '</span></label>'; }).join('') +
+          '</fieldset>' +
+          '<p class="field-hint" style="margin:0 0 .4rem">Bulking = build muscle \u00b7 Cutting = lose fat \u00b7 Maintain = keep your current shape</p>';
     } else {
       h = '<p class="payment-modal__subtitle" style="margin-bottom:.6rem">Please read the gym rules before you start.</p>' +
           '<ol class="onb-rules">' + rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ol>' +
@@ -99,6 +111,9 @@
       Array.prototype.forEach.call(bodyEl.querySelectorAll('input[name="onb-ill"]'), function (r) {
         r.addEventListener('change', function () { data.hasIllness = r.value === 'yes'; $('onb-ill-wrap').hidden = !data.hasIllness; });
       });
+      Array.prototype.forEach.call(bodyEl.querySelectorAll('input[name="onb-type"]'), function (c) {
+        c.addEventListener('change', function () { if (c.value === 'Other') $('onb-other-wrap').hidden = !c.checked; });
+      });
     }
     if (step === 2) {
       var upd = function () {
@@ -106,6 +121,9 @@
         if (f > 0 && k > 0) { var b = bmiOf(f, i, k); out.innerHTML = 'Your BMI: <strong>' + b + '</strong> (' + bmiLabel(b) + ')'; } else out.textContent = '';
       };
       ['onb-ft', 'onb-in', 'onb-kg'].forEach(function (id) { $(id).addEventListener('input', upd); }); upd();
+      Array.prototype.forEach.call(bodyEl.querySelectorAll('input[name="onb-goal"]'), function (r) {
+        r.addEventListener('change', function () { data.goal = r.value; });
+      });
     }
     var first = bodyEl.querySelector('input:not([type=radio]):not([type=checkbox]), select, textarea');
     if (first) setTimeout(function () { first.focus(); }, 30);
@@ -122,13 +140,20 @@
       if (!data.gender) return 'Please select your gender.';
     } else if (step === 1) {
       if (data.hasIllness === null) return 'Please choose Yes or No.';
-      data.illness = data.hasIllness ? $('onb-illness').value.trim() : '';
-      if (data.hasIllness && !data.illness) return 'Please describe your condition so our trainers can help you safely.';
+      data.illnessTypes = []; data.illnessOther = ''; data.illness = '';
+      if (data.hasIllness) {
+        Array.prototype.forEach.call(bodyEl.querySelectorAll('input[name="onb-type"]:checked'), function (c) { data.illnessTypes.push(c.value); });
+        data.illnessOther = $('onb-other').value.trim();
+        data.illness = $('onb-illness').value.trim();
+        if (!data.illnessTypes.length) return 'Please select the type of illness or condition.';
+        if (data.illnessTypes.indexOf('Other') > -1 && !data.illnessOther) return 'Please specify your other condition.';
+      }
     } else if (step === 2) {
       var f = parseInt($('onb-ft').value, 10), i = $('onb-in').value === '' ? 0 : parseInt($('onb-in').value, 10), k = parseFloat($('onb-kg').value);
       if (!(f >= 3 && f <= 8)) return 'Please enter your height in feet (3\u20138).';
       if (!(i >= 0 && i <= 11)) return 'Inches must be between 0 and 11.';
       if (!(k >= 20 && k <= 400)) return 'Please enter your weight in kg (20\u2013400).';
+      if (!data.goal) return 'Please choose your target goal.';
       data.ft = f; data.inch = i; data.kg = k;
     } else {
       data.agreed = $('onb-agree').checked;
@@ -139,8 +164,10 @@
 
   function payload() {
     return { first: data.first, last: data.last, age: parseInt(data.age, 10), gender: data.gender,
-      hasIllness: !!data.hasIllness, illness: data.illness,
-      heightFeet: data.ft, heightInches: data.inch, weightKg: data.kg, bmi: bmiOf(data.ft, data.inch, data.kg),
+      hasIllness: !!data.hasIllness,
+      illnessTypes: data.illnessTypes.filter(function (t) { return t !== 'Other'; }).concat(data.illnessTypes.indexOf('Other') > -1 ? [data.illnessOther] : []),
+      illness: data.illness,
+      heightFeet: data.ft, heightInches: data.inch, weightKg: data.kg, bmi: bmiOf(data.ft, data.inch, data.kg), goal: data.goal,
       rulesAccepted: true, rulesAcceptedAt: new Date().toISOString() };
   }
 
@@ -207,6 +234,7 @@
     if (profile.heightFeet != null) data.ft = profile.heightFeet;
     if (profile.heightInches != null) data.inch = profile.heightInches;
     if (profile.weightKg != null) data.kg = profile.weightKg;
+    if (profile.goal) data.goal = profile.goal;
     Promise.resolve(typeof API.rules === 'function' ? API.rules() : window.GTG_GYM_RULES).then(function (r) {
       if (Array.isArray(r) && r.length) rules = r;
     }).catch(function () { /* keep defaults */ }).then(function () {
