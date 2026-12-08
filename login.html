@@ -106,8 +106,8 @@
         <p class="auth-subtitle">Access the system by logging in here.</p>
 
         <form class="auth-form" id="loginForm" novalidate
-              data-max-attempts="5"
-              data-lock-minutes="3">
+              data-max-attempts="3"
+              data-lock-minutes="5">
 
           <div class="field">
             <svg class="field__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -229,8 +229,10 @@
   var lockTimer = null;
 
   function lockMessage() {
-    var mins = Math.ceil(lockRemainingMs() / 60000);
-    return 'Please wait for ' + mins + (mins === 1 ? ' min' : ' mins') + '.';
+    var totalSecs = Math.ceil(lockRemainingMs() / 1000);
+    var m = Math.floor(totalSecs / 60);
+    var s = totalSecs % 60;
+    return 'Please wait for ' + m + ':' + (s < 10 ? '0' : '') + s + ' mins before trying again.';
   }
 
   function applyLockUI() {
