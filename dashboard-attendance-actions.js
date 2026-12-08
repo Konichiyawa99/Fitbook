@@ -29,6 +29,15 @@
 
   /* ---- shared: submit text (from QR or typed) ---- */
   function submit(text, typed) {
+    if (window.GTG_SUPABASE_READY) {
+      return window.GTG_SUPABASE_READY.then(function (client) {
+        return client.rpc('redeem_attendance_code', { p_code: String(text || '').trim().toUpperCase() });
+      }).then(function (response) {
+        if (response.error) return { ok: false, reason: response.error.message };
+        document.dispatchEvent(new Event('gtg:attendance-changed'));
+        return { ok: true, name: response.data.name, action: response.data.action };
+      });
+    }
     var Q = window.GTG_ATTENDANCE_QR;
     var job;
     if (typed && typeof window.GTG_ATTENDANCE_CODE_SUBMIT === 'function') job = window.GTG_ATTENDANCE_CODE_SUBMIT(text);
@@ -67,13 +76,7 @@
   }
   function getDecoder() {
     if (decoderPromise) return decoderPromise;
-    if ('BarcodeDetector' in window) {
-      var det = new window.BarcodeDetector({ formats: ['qr_code'] });
-      decoderPromise = Promise.resolve(function () {
-        return det.detect(video).then(function (r) { return r && r[0] ? r[0].rawValue : null; }, function () { return null; });
-      });
-    } else {
-      decoderPromise = (window.jsQR ? Promise.resolve() : loadScript(JSQR_URL)).then(function () {
+    decoderPromise = (window.jsQR ? Promise.resolve() : loadScript(JSQR_URL)).then(function () {
         var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
         return function () {
           var w = video.videoWidth, h = video.videoHeight; if (!w || !h) return Promise.resolve(null);
@@ -83,8 +86,13 @@
           var code = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
           return Promise.resolve(code ? code.data : null);
         };
+      }).catch(function (error) {
+        if (!window.BarcodeDetector) throw error;
+        var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        return function () { return detector.detect(video).then(function (codes) {
+          return codes && codes[0] ? codes[0].rawValue : null;
+        }); };
       });
-    }
     decoderPromise.catch(function () { decoderPromise = null; });
     return decoderPromise;
   }
@@ -108,7 +116,7 @@
     var last = 0;
     (function tick(ts) {
       if (!running) return;
-      if (ts - last > 150 && video.readyState >= 2) { last = ts; decode().then(function (t) { if (t && running) onCode(t); }); }
+      if (ts - last > 150 && video.readyState >= 2) { last = ts; decode().then(function (t) { if (t && running) onCode(t); }).catch(function (error) { setMsg(smsg, error.message || 'Could not read the camera.', 'err'); }); }
       requestAnimationFrame(tick);
     })(0);
   }

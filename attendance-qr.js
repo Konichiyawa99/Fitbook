@@ -133,7 +133,7 @@
     async function generate() {
       var who = me();
       var exp = Date.now() + LIFETIME_MS;
-      var bytes = new Uint8Array(12);
+      var bytes = new Uint8Array(4);
       window.crypto.getRandomValues(bytes);
       var nonce = 'GTG-' + Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').toUpperCase();
       try {
@@ -153,7 +153,7 @@
 
     btn.addEventListener('click', generate);
     var existing = load();
-    if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^GTG-[A-F0-9]{24}$/.test(existing.code)) show(existing);
+    if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^GTG-[A-F0-9]{8}$/.test(existing.code)) show(existing);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
