@@ -1,19 +1,22 @@
 /* GTG Fitness – Add Member (walk-in registration), used by the admin and owner member pages.
-   Needs memberdata.js, accounts.js and a button with id="add-member-btn". */
+   Needs accounts.js and a button with id="add-member-btn". */
 (function () {
   'use strict';
 
   var openBtn = document.getElementById('add-member-btn');
-  if (!openBtn || !window.GTG_ACCOUNTS || !window.GTG_MEMBERS) return;
-  var GM = window.GTG_MEMBERS;
+  if (!openBtn) return;
+  if (!window.GTG_ACCOUNTS) {
+    openBtn.addEventListener('click', function () {
+      alert('Add Member can\u2019t open because accounts.js did not load. Check that it is in the same folder as this page.');
+    });
+    return;
+  }
 
   function field(id, label, type, attrs, full) {
     return '<div class="mm-field' + (full ? ' acc-full' : '') + '">' +
       '<label class="mm-label" for="' + id + '">' + label + '</label>' +
       '<input type="' + type + '" id="' + id + '" class="mm-input" ' + (attrs || '') + ' /></div>';
   }
-  var optional = ' <span class="mm-optional">(optional)</span>';
-
   var modal = document.createElement('dialog');
   modal.className = 'mm-modal mm-modal--member';
   modal.setAttribute('aria-labelledby', 'member-modal-title');
@@ -25,12 +28,11 @@
       '<p class="acc-heading">Personal details</p>' +
       '<div class="acc-grid">' +
         field('member-first', 'First name', 'text', 'maxlength="40" autocomplete="off"') +
-        field('member-middle', 'Middle name' + optional, 'text', 'maxlength="40" autocomplete="off"') +
+        field('member-middle', 'Middle name', 'text', 'maxlength="40" autocomplete="off"') +
         field('member-last', 'Last name', 'text', 'maxlength="40" autocomplete="off"') +
-        field('member-phone', 'Phone' + optional, 'tel', 'maxlength="20" autocomplete="off"') +
-        field('member-birth', 'Birthdate' + optional, 'date') +
-        '<div class="mm-field"><label class="mm-label" for="member-sex">Sex' + optional + '</label>' +
-          '<select id="member-sex" class="mm-input"><option value="">Select</option><option>Female</option><option>Male</option></select></div>' +
+        field('member-phone', 'Phone', 'tel', 'maxlength="20" autocomplete="off"') +
+        '<div class="mm-field"><label class="mm-label" for="member-sex">Sex' + '</label>' +
+          '<select id="member-sex" class="mm-input"><option>Female</option><option>Male</option></select></div>' +
       '</div>' +
 
       '<p class="acc-heading">Login account</p>' +
@@ -47,10 +49,6 @@
         field('member-weight', 'Weight (kg)', 'number', 'min="25" max="300" step="0.1" inputmode="decimal"') +
       '</div>' +
       '<p class="acc-bmi" id="member-bmi" aria-live="polite"></p>' +
-
-      '<p class="acc-heading">Class</p>' +
-      '<div class="mm-field"><label class="mm-label" for="member-class">Enroll in' + optional + '</label>' +
-        '<select id="member-class" class="mm-input"></select></div>' +
 
       '<p class="mm-form__error" id="member-error" role="alert" hidden></p>' +
       '<div class="mm-form__actions">' +
@@ -79,60 +77,7 @@
   }
   function setPasswordType(type) { $('member-pass').type = type; $('member-pass2').type = type; }
 
-  // Rebuilt on every open so newly added classes are listed
-  function fillClasses() {
-    var saved = null;
-    try { saved = JSON.parse(localStorage.getItem('gtg_classes')); } catch (e) { /* use the starter classes */ }
-    var ids = Array.isArray(saved) ? saved.map(function (c) { return c.id; }) : Object.keys(GM.CLASS_NAMES);
-    if (ids.indexOf('gym') === -1) ids.push('gym');
-    var select = $('member-class');
-    select.textContent = '';
-    select.add(new Option('No class yet', ''));
-    ids.forEach(function (id) {
-      select.add(new Option(GM.className(id) + (id === 'gym' ? ' (1 month)' : ' (10 sessions)'), id));
-    });
-  }
-
-  // The class lists match people by name, so two different people can't share one
-  function nameTaken(person, email) {
-    var store = GM.load();
-    return GM.memberships(store, person).some(function (x) {
-      return x.classId === $('member-class').value || String(x.entry.email).toLowerCase() !== email.toLowerCase();
-    });
-  }
-
-  function ageFrom(iso) {
-    if (!iso) return '';
-    var b = GM.parseISO(iso), now = new Date();
-    var age = now.getFullYear() - b.getFullYear();
-    if (now < new Date(now.getFullYear(), b.getMonth(), b.getDate())) age--;
-    return String(age);
-  }
-
-  function enroll(classId, account) {
-    var store = GM.load(), end = '';
-    if (classId === 'gym') {
-      var d = new Date();
-      d.setMonth(d.getMonth() + 1);
-      end = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-    }
-    (store[classId] || (store[classId] = [])).push({
-      id: 'w-' + account.id, last: account.last, first: account.first, photo: '',
-      age: ageFrom(account.birthdate), gender: account.sex, contact: account.phone, email: account.email,
-      height: account.heightCm + ' cm', weight: account.weightKg + ' kg', bmi: account.bmi.toFixed(1),
-      trainer: GM.COACH[classId] || '', sessions: classId === 'gym' ? null : 10,
-      plan: classId === 'gym' ? '1 Month Subscription' : '',
-      start: GM.todayISO(), end: end, lastActive: '', attended: []
-    });
-    if (!GM.save(store)) {
-      GTG_ACCOUNTS.remove(account.id);
-      throw new Error('Could not save. Browser storage may be full.');
-    }
-    document.dispatchEvent(new CustomEvent('gtg:members-changed'));
-  }
-
   openBtn.addEventListener('click', function () {
-    fillClasses();
     form.reset(); showError(''); showBmi(); setPasswordType('password');
     saveBtn.disabled = false;
     modal.showModal();
@@ -168,19 +113,13 @@
     var b = bmi();
     if (!b) return showError('Enter a height (100–250 cm) and weight (25–300 kg).', 'member-height');
 
-    if (nameTaken({ first: first, last: last }, email)) {
-      return showError('A member with this name is already listed.', 'member-first');
-    }
-    var classId = $('member-class').value;
-
     showError('');
     saveBtn.disabled = true;
     GTG_ACCOUNTS.create({
       role: 'member', first: first, middle: middle, last: last, email: email, phone: phone,
-      birthdate: $('member-birth').value, sex: $('member-sex').value,
+      sex: $('member-sex').value,
       heightCm: b.height, weightKg: b.weight, bmi: b.value, bmiCategory: b.category
-    }, pass).then(function (account) {
-      if (classId) enroll(classId, account);
+    }, pass).then(function () {
       modal.close();
       toast('Account created for ' + first + ' ' + last + '.');
     }).catch(function (err) {
