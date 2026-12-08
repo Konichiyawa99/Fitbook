@@ -146,7 +146,9 @@
       });
       if (!id) throw new Error('No payment receipt was returned.');
     } catch (err) {
-      els.error.textContent = err.message || 'Payment could not be submitted. Please retry.';
+      els.error.textContent = err.code === 'PGRST202' && /submit_checkout/.test(err.message || '')
+        ? 'Checkout is not set up in the database yet. Ask the gym administrator to run the booking and payments SQL setup.'
+        : (err.message || 'Payment could not be submitted. Please retry.');
       return;
     } finally {
       els['confirm-btn'].disabled = false;
