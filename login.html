@@ -232,10 +232,12 @@
     var role = typeResult.data && String(typeResult.data.typename).toLowerCase();
     // The database derives the actor and role from this authenticated session.
     // A logging problem must not prevent a valid sign-in.
-    try {
-      var auditResult = await client.rpc('record_sign_in');
-      if (auditResult.error) console.error('Could not record sign-in:', auditResult.error);
-    } catch (auditError) { console.error('Could not record sign-in:', auditError); }
+    if (role === 'owner' || role === 'admin') {
+      try {
+        var auditResult = await client.rpc('record_sign_in');
+        if (auditResult.error) console.error('Could not record sign-in:', auditResult.error);
+      } catch (auditError) { console.error('Could not record sign-in:', auditError); }
+    }
     var dashboards = {
       owner: 'ownerdashboard.html',
       admin: 'admindashboard.html',

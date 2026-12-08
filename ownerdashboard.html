@@ -146,19 +146,9 @@
 </div>
 
 <script src="announcements.js?v=4"></script>
-<script src="admindashboardauditlog.js"></script>
 <script src="schedule.js?v=3"></script>
 
 <script>
-  // Record the admin's own logout (sent in the background, never delays the redirect)
-  var logoutLink = document.querySelector('.settings-panel__logout');
-  if (logoutLink) {
-    logoutLink.addEventListener('click', function () {
-      var p = window.GTG_OWNER_PROFILE || {};
-      GTGAudit.log('logout', { id: p.userid ? 'owner-' + p.userid : 'owner', first: p.first || '', last: p.last || '', role: 'admin' });
-    });
-  }
-
   document.addEventListener('click', function (e) {
     document.querySelectorAll('details.settings-menu[open]').forEach(function (d) {
       if (!d.contains(e.target)) d.removeAttribute('open');
@@ -183,7 +173,7 @@
   //     .then(function (r) { return r.json(); });
   // };
 </script>
-<script src="sign-in-audit-source.js?v=1"></script>
+<script src="sign-in-audit-source.js?v=2"></script>
 <script src="dashboard-audit-panel.js?v=2"></script>
 <script src="dashboard-attendance-actions.js?v=2"></script>
 <script src="auth.js"></script>
