@@ -1,0 +1,50 @@
+/* GTG Fitness - dashboard additions (Audit Logs card, attendance buttons). Load AFTER admindashboard.css and schedule.css.
+   Only layout lives here. Look & feel comes from your existing classes:
+   card, card-heading, sched-today(__item/__time/__main/__meta/__status), select-native, input-native,
+   btn, btn-navy, btn-outline-plain. */
+
+/* Today's Classes + Audit Logs on one row.
+   (.app-main > .sched-today-card in schedule.css stops matching once the card is inside this row,
+   so its margin-top and 640px max width are repeated here.) */
+.dash-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; margin-top: 1.25rem; }
+.dash-row > .sched-today-card { margin-top: 0; max-width: 640px; flex: 2 1 380px; min-width: 0; }
+/* Audit Logs: wider, and as tall as Today's Classes (the log list fills the height and scrolls) */
+.dash-row > .audit-card { flex: 1 1 300px; min-width: 0; align-self: stretch; display: flex; flex-direction: column; }
+
+/* audit card */
+.audit-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0 0 0.9rem; }
+.audit-filters > * { margin: 0; min-width: 0; }
+.audit-filters .audit-search { grid-column: 1 / -1; }
+.audit-filters .audit-clear { align-self: center; }
+.audit-filters .select-native { padding: 0.55rem 2rem 0.55rem 0.75rem; font-size: 0.85rem; }
+.audit-filters .input-native { padding: 0.6rem 0.8rem; font-size: 0.85rem; }
+.audit-clear, .audit-more { padding: 0.4rem 1rem; font-size: 0.82rem; }
+.audit-clear { justify-self: end; white-space: nowrap; }
+.audit-more { display: flex; margin: 0.8rem auto 0; }
+.audit-more[hidden] { display: none; }
+.audit-list { flex: 1 1 0; min-height: 260px; overflow-y: auto; }
+.audit-list .sched-today__item { grid-template-columns: minmax(0, 1fr) auto; }
+.audit-list .sched-today__main strong,
+.audit-list .sched-today__meta { overflow-wrap: anywhere; }
+
+/* Scan attendance / Enter code, beside Total Revenue Today (same sizing rules as .stat-card) */
+.stat-actions { flex: 1 1 220px; max-width: 320px; display: flex; flex-direction: column; gap: 0.6rem; align-self: stretch; }
+.stat-actions .btn { flex: 1; padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.ac-scan-btn { gap: 0.45rem; }
+.ac-scan-btn svg { width: 18px; height: 18px; }
+@media (max-width: 700px) { .stat-actions { max-width: none; } }
+
+/* dialogs: identical to the ones in attendance-scanner.js */
+.ac-scan{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 1.5rem));box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit;overflow:hidden}
+.ac-scan::backdrop{background:rgba(10,20,32,.6)}
+.ac-scan__top{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem .6rem}
+.ac-scan__title{margin:0;font-size:1.15rem;font-weight:700}
+.ac-scan__view{position:relative;aspect-ratio:1/1;background:#0b0b0b}
+.ac-scan__view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ac-scan__frame{position:absolute;inset:16%;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.38);pointer-events:none}
+.ac-scan__msg{margin:0;padding:.85rem 1.25rem;font-size:.92rem;font-weight:600;text-align:center;color:var(--text-muted,#6f6f6f);min-height:2.9rem}
+.ac-scan__msg.is-ok{background:#dff5e1;color:#1f7a2e}
+.ac-scan__msg.is-err{background:#fde7e5;color:#b3261e}
+.ac-scan__actions{display:flex;justify-content:flex-end;gap:.6rem;padding:.25rem 1.25rem 1.1rem}
+.ac-scan__actions .btn{padding:.6rem 1.25rem;font-size:.92rem}
+.ac-scan__code{display:block;box-sizing:border-box;width:calc(100% - 2.5rem);margin:.5rem 1.25rem;padding:.7rem 1rem;font:inherit;font-size:1.2rem;text-align:center;text-transform:uppercase;letter-spacing:.12em}

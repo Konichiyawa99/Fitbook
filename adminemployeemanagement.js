@@ -48,6 +48,41 @@
   function initials(e) { return ((e.first || '').charAt(0) + (e.last || '').charAt(0)).toUpperCase() || '?'; }
   function accountOf(e) { return e && e.accountId ? GTG_ACCOUNTS.findById(e.accountId) : null; }
 
+  async function registerStaff(values, password) {
+    var owner = await window.GTG_SUPABASE_READY;
+    var config = window.GTG_SUPABASE_CONFIG;
+    // This isolated client never replaces the owner's tab session.
+    var signup = window.supabase.createClient(config.url, config.anonKey, {
+      auth: { storageKey: 'gtg-employee-signup-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+        persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    var created = await signup.auth.signUp({
+      email: values.email, password: password,
+      options: { data: { first_name: values.first, last_name: values.last,
+        username: values.first + ' ' + values.last } }
+    });
+    if (created.error) throw created.error;
+    if (!created.data || !created.data.user) throw new Error('Supabase did not create a login.');
+    var registered = await owner.rpc('register_employee_account', {
+      p_auth_id: created.data.user.id, p_email: values.email,
+      p_role: ROLES[values.position], p_first: values.first, p_last: values.last,
+      p_phone: values.phone || null, p_address: values.address || null,
+      p_shift_start: values.start || null, p_shift_end: values.end || null
+    });
+    if (registered.error) {
+      throw new Error('Login created, but the employee record could not be linked: ' + registered.error.message);
+    }
+    return { id: created.data.user.id, employeeId: registered.data };
+  }
+  async function changeStaffRole(employeeId, position) {
+    var client = await window.GTG_SUPABASE_READY;
+    var result = await client.rpc('change_employee_role', {
+      p_employee_id: employeeId, p_role: ROLES[position]
+    });
+    if (result.error) throw new Error('Could not change the database role: ' + result.error.message);
+    return null;
+  }
+
   var toastTimer;
   function toast(msg) {
     toastEl.textContent = msg;
@@ -184,7 +219,9 @@
   function showLoginSection() {
     var show = LOGIN_POSITIONS.indexOf(f.position.value) !== -1;
     Array.prototype.forEach.call(form.querySelectorAll('[data-login]'), function (n) { n.style.display = show ? '' : 'none'; });
-    $('emp-login-hint').textContent = accountOf(editing) ? 'Leave the password blank to keep the current one.'
+    $('emp-login-hint').textContent = editing && editing.accountId && !accountOf(editing)
+      ? 'Position changes update this Supabase account. Email and password changes require Supabase Auth.'
+      : accountOf(editing) ? 'Leave the password blank to keep the current one.'
       : editing ? 'No Account yet. Enter an email and password to create one.'
       : 'The employee will sign in with this email and password.';
   }
@@ -231,6 +268,14 @@
       start: f.start.value, end: f.end.value, hired: f.hired.value
     };
     var loginAllowed = LOGIN_POSITIONS.indexOf(values.position) !== -1;
+    if (target && target.employeeId && (pass || f.pass2.value || values.email !== target.email)) {
+      showError('This login is registered in Supabase. Email and password changes need a separate account update.', f.email);
+      return;
+    }
+    if (target && target.employeeId && !ROLES[values.position]) {
+      showError('A registered Admin or Trainer account must keep one of those positions.', f.position);
+      return;
+    }
     if (!loginAllowed) values.email = (target && target.email) || '';   // ignore anything left in the hidden field
     // Moving someone out of Trainer/Admin removes their login
     var dropLogin = !!account && !loginAllowed;
@@ -256,13 +301,17 @@
       role: ROLES[values.position], first: values.first, middle: values.middle, last: values.last,
       email: values.email, phone: values.phone, active: values.status !== 'Inactive'
     };
-    var work = !needsLogin ? Promise.resolve(null)
+    var work = target && target.employeeId && values.position !== target.position
+      ? changeStaffRole(target.employeeId, values.position)
+      : !target && loginAllowed ? registerStaff(values, pass)
+      : !needsLogin ? Promise.resolve(null)
       : account ? GTG_ACCOUNTS.update(account.id, login, pass)
       : GTG_ACCOUNTS.create(login, pass);
 
     work.then(function (saved) {
       var record = Object.assign({ id: 'e' + Date.now() }, target, values);
       if (saved) record.accountId = saved.id;
+      if (saved && saved.employeeId) record.employeeId = saved.employeeId;
       if (dropLogin) delete record.accountId;
 
       var previous = employees;
@@ -270,7 +319,7 @@
                          : employees.concat(record);
       if (!persist()) {
         employees = previous;
-        if (saved && !account) GTG_ACCOUNTS.remove(saved.id);
+        if (saved && !account && !saved.employeeId) GTG_ACCOUNTS.remove(saved.id);
         throw new Error('Could not save. Browser storage may be full.');
       }
       if (dropLogin) GTG_ACCOUNTS.remove(account.id);
@@ -286,6 +335,10 @@
   /* ---------- delete ---------- */
   var pendingConfirm = null;
   function confirmDelete(e) {
+    if (e.employeeId) {
+      toast('Supabase accounts must be removed by an administrator in Supabase.');
+      return;
+    }
     $('confirm-title').textContent = 'Delete ' + fullName(e) + '?';
     $('confirm-msg').textContent = 'This removes them from the employee list' + (e.accountId ? ' and deletes their login' : '') + '. This can’t be undone.';
     pendingConfirm = function () {
