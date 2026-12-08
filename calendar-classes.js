@@ -179,6 +179,7 @@
       card.appendChild(el('h3', 'cls-card__title', time + ' \u2013 ' + row.cls));
       card.appendChild(el('p', 'cls-card__meta', 'Trainer: ' + info.trainer));
       card.appendChild(el('p', 'cls-card__meta', 'Difficulty: ' + info.level));
+      if (window.GTG_CLASS_IMAGES) card.appendChild(window.GTG_CLASS_IMAGES.element(row.cls, row.cls));
 
       var slots = el('div', 'cls-card__slots');
       slots.appendChild(el('span', 'cls-card__meta', filled + '/' + info.cap + ' slots filled'));

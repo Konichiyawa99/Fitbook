@@ -5,11 +5,25 @@
 .cls-card {
   background: #e8effc;
   border-radius: 10px;
-  padding: 10px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  padding: 12px 14px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: start;
 }
+.cls-card > * { grid-column: 1; }
+/* the class picture (from Class Management) sits on the right of the title / trainer / difficulty lines */
+.cls-card__img {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  width: 64px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #cfe3f7;
+}
+.cls-card__slots { grid-column: 1 / -1; }
 .cls-card__title { margin: 0 0 4px; font-size: 0.98rem; font-weight: 700; color: #111; }
 .cls-card__meta { margin: 0; font-size: 0.78rem; color: #1f2937; }
 .cls-card__slots { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }

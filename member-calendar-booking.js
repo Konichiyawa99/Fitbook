@@ -32,9 +32,17 @@
       slots.forEach(slot => {
         const time = P.clockTime(slot.starts);
         const card = node('article','cls-card','');
+        const coach = /^to be assigned$/i.test(slot.trainer || '') ? 'To be assigned' : 'Coach ' + String(slot.trainer || '').trim().split(/\s+/)[0];
+        const pct = slot.capacity ? Math.min(100, Math.round(slot.filled / slot.capacity * 100)) : 0;
+        const bar = node('span','cls-card__bar',''), fill = node('span','cls-card__bar-fill','');
+        fill.style.width = pct + '%'; bar.append(fill);
+        const slotsRow = node('div','cls-card__slots','');
+        slotsRow.append(node('span','cls-card__meta',slot.filled + '/' + slot.capacity + ' slots filled'), bar);
         card.append(node('h3','cls-card__title',time + ' – ' + slot.class_name),
-          node('p','cls-card__meta',slot.trainer + ' · ' + slot.difficulty),
-          node('p','cls-card__meta',slot.filled + '/' + slot.capacity + ' slots filled'));
+          node('p','cls-card__meta','Trainer: ' + coach),
+          node('p','cls-card__meta','Difficulty: ' + slot.difficulty),
+          window.GTG_CLASS_IMAGES ? window.GTG_CLASS_IMAGES.element(slot.class_key || slot.class_name, slot.class_name) : document.createComment(''),
+          slotsRow);
         const mine = slot.schedule_id && P.list().find(p => p.scheduleId === slot.schedule_id && p.status !== 'rejected');
         if (mine) {
           const link = node('a','cls-card__status cls-card__status--' + mine.status,P.LABEL[mine.status]);
