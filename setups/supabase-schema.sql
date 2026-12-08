@@ -105,6 +105,11 @@ CREATE TABLE tbl_Trainer (
     EmployeeID INT,
     Specialty VARCHAR(30),
     Specialties TEXT[] NOT NULL DEFAULT '{}',
+    Bio TEXT,
+    Rating SMALLINT NOT NULL DEFAULT 0 CONSTRAINT tbl_trainer_rating_check CHECK (Rating BETWEEN 0 AND 5),
+    Work_Days SMALLINT[] NOT NULL DEFAULT '{1,2,3,4,5}',
+    Shift_Start TIME NOT NULL DEFAULT '09:00',
+    Shift_End TIME NOT NULL DEFAULT '17:00',
     FOREIGN KEY (EmployeeID) REFERENCES tbl_Employee(EmployeeID)
 );
 
@@ -250,7 +255,7 @@ CREATE TABLE tbl_TrainerAvailability (
     Date DATE,
     Status VARCHAR(20),
     Reason TEXT,
-    FOREIGN KEY (TrainerID) REFERENCES tbl_Trainer(TrainerID)
+    FOREIGN KEY (TrainerID) REFERENCES tbl_Trainer(TrainerID) ON DELETE CASCADE
 );
 
 -- 19. tbl_Equipment
