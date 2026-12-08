@@ -287,6 +287,16 @@
         }
         try {
           await trainerUpdate({ firstname: first, lastname: last });
+          // tbl_user.username holds the full name ("First Last")
+          var fullName = (first + ' ' + last).trim();
+          var userNameResult = await profileClient.from('tbl_user')
+            .update({ username: fullName })
+            .eq('userid', currentProfile.account.userid)
+            .select('userid')
+            .maybeSingle();
+          if (userNameResult.error) throw userNameResult.error;
+          if (!userNameResult.data) throw new Error('Your account name was not updated.');
+          currentProfile.account.username = fullName;
         } catch (error) {
           console.error('Could not update the trainer name:', error);
           return fail(error.message || 'Could not update your name.', inputs[0]);
