@@ -4,7 +4,7 @@
  *   1) Your details   2) Health (current illness)   3) BMI (height + weight)   4) Gym rules
  *
  * Page setup (memberdashboard.html): in <head>   <link rel="stylesheet" href="member-onboarding.css?v=1" />
- *                                     bottom of <body>   <script src="member-onboarding.js?v=5"></script>
+ *                                     bottom of <body>   <script src="member-onboarding.js?v=6"></script>
  * This works on its own (front-end only). LATER, to connect a backend, define this BEFORE the script:
  *   window.GTG_ONBOARDING = { load, save, rules? }
  *   load()  -> { completed: false, profile: { first, last, age, gender, heightFeet, heightInches, weightKg, goal } }
@@ -17,15 +17,29 @@
   'use strict';
   var API = window.GTG_ONBOARDING;
 
-  // FRONT-END ONLY MODE (default): with no backend hook defined, the answers are kept in this browser
-  // (localStorage), so the pop-up shows on the first visit and not again.
-  // To see it again, run this in the browser console:  localStorage.removeItem('gtg-onboarding-local')
+  // FRONT-END ONLY MODE (default): with no backend hook defined, "done" is remembered in this browser
+  // (localStorage), SEPARATELY FOR EACH SIGNED-IN ACCOUNT (key = gtg-onboarding-local:<userId>),
+  // so a new account on the same browser still gets the pop-up.
+  // To see it again for every account, run this in the browser console:
+  //   Object.keys(localStorage).filter(function (k) { return k.indexOf('gtg-onboarding-local') === 0; }).forEach(function (k) { localStorage.removeItem(k); })
   // When the backend is ready, define window.GTG_ONBOARDING = { load, save } before this script (see top of file).
   if (!API) {
     var LOCAL_KEY = 'gtg-onboarding-local';
+    var who = function () {                                   // wait (max 4s) for member-session.js to know who is signed in
+      var m = window.GTG_MEMBER;
+      if (!m || !m.ready) return Promise.resolve(null);
+      return Promise.race([m.ready, new Promise(function (r) { setTimeout(r, 4000); })]).then(function () { return m; });
+    };
+    var keyFor = function (m) { return LOCAL_KEY + ':' + ((m && (m.userId || m.email)) || 'guest'); };
     API = {
-      load: function () { return Promise.resolve({ completed: !!localStorage.getItem(LOCAL_KEY), profile: {} }); },
-      save: function (d) { localStorage.setItem(LOCAL_KEY, JSON.stringify(d)); return Promise.resolve({ ok: true }); }
+      load: function () {
+        return who().then(function (m) {
+          return { completed: !!localStorage.getItem(keyFor(m)), profile: m ? { first: m.first, last: m.last } : {} };
+        });
+      },
+      save: function (d) {
+        return who().then(function (m) { localStorage.setItem(keyFor(m), JSON.stringify(d)); return { ok: true }; });
+      }
     };
   }
   if (typeof API.load !== 'function' || typeof API.save !== 'function') return;
