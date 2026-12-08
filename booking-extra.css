@@ -69,7 +69,9 @@
 .pay-banner__btn:hover { background: #1f4670; }
 .pay-banner__btn:focus-visible { outline: 3px solid #7aa7d6; outline-offset: 2px; }
 /* trainer picker */
-.coach-list { background: #fff; border: 1px solid var(--border-soft); border-radius: 10px; max-height: 15rem; overflow-y: auto; }
+.coach-dd__toggle { text-align: left; cursor: pointer; font-family: inherit; }
+.coach-list { background: #fff; border: 1px solid var(--border-soft); border-radius: 8px; max-height: 15rem; overflow-y: auto; margin-top: 2px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); }
+.coach-list[hidden] { display: none; }
 .coach-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.75rem; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; color: var(--text-dark); cursor: pointer; }
 .coach-row + .coach-row { border-top: 1px solid #8a8a90; }
 .coach-row:hover { background: #f1f4fa; }

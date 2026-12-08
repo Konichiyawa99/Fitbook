@@ -393,8 +393,10 @@
         '<p class="sched-left">' + counterText(enr) + '</p>' +
         (fixedType ? '' : selectHtml('sched-type', 'Session Type', sessionTypesFor(enr.classKey), chosenType)) +
         selectHtml('sched-level', 'Class Difficulty', LEVELS, existing ? existing.level : '') +
-        '<p class="sched-label" id="coach-label">Trainer:</p>' +
-        '<div class="coach-list" role="group" aria-labelledby="coach-label">' + coachList.map(coachRow).join('') + '</div>' +
+        '<div class="coach-dd">' +
+          '<button type="button" class="select-native coach-dd__toggle" id="coach-toggle" aria-expanded="false" aria-controls="coach-list">' + escapeHtml(pickedTrainer || 'Trainer') + '</button>' +
+          '<div class="coach-list" id="coach-list" role="group" aria-label="Trainer" hidden>' + coachList.map(coachRow).join('') + '</div>' +
+        '</div>' +
         '<p class="sched-label">Time Available:</p>' +
         '<div id="sched-times"></div>' +
         '<p class="sched-error" id="sched-error" hidden>Please choose a ' + (fixedType ? '' : 'session type, ') + 'difficulty, trainer and time.</p>' +
@@ -429,11 +431,19 @@
     renderTimes();
 
     var coachButtons = aside.querySelectorAll('.coach-row');
+    var coachBox = aside.querySelector('.coach-dd'), coachToggle = document.getElementById('coach-toggle'), coachMenu = document.getElementById('coach-list');
+    function openCoaches(open) { coachMenu.hidden = !open; coachToggle.setAttribute('aria-expanded', String(open)); }
+    coachToggle.addEventListener('click', function () { openCoaches(coachMenu.hidden); });
+    coachBox.addEventListener('keydown', function (e) { if (e.key === 'Escape') { openCoaches(false); coachToggle.focus(); } });
+    coachBox.addEventListener('focusout', function (e) { if (e.relatedTarget && !coachBox.contains(e.relatedTarget)) openCoaches(false); });
     coachButtons.forEach(function (b) {
       b.addEventListener('click', function () {
         coachButtons.forEach(function (x) { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
         pickedTrainer = b.getAttribute('data-coach');
         pickedTime = '';
+        coachToggle.textContent = pickedTrainer;
+        openCoaches(false);
+        coachToggle.focus();
         renderTimes();
       });
     });
@@ -542,6 +552,11 @@
   });
   document.addEventListener('click', function (e) { if (!menu.contains(e.target)) hideMenu(); });
   document.addEventListener('scroll', hideMenu, true);
+  // a click outside the trainer dropdown closes it
+  document.addEventListener('click', function (e) {
+    var list = document.getElementById('coach-list');
+    if (list && !e.target.closest('.coach-dd')) { list.hidden = true; document.getElementById('coach-toggle').setAttribute('aria-expanded', 'false'); }
+  });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideMenu(); });
 
   monthSelect.addEventListener('change', function () {
