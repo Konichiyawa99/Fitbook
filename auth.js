@@ -42,12 +42,21 @@
     });
   }
 
-  function pageMinimum() {
-    var file = window.location.pathname.split('/').pop().toLowerCase();
+  // Member pages whose file name merely starts with "trainer"/"admin"/"owner".
+  // "trainers.html" is the member's Trainers channel, NOT a trainer-only page.
+  var MEMBER_PAGES = { 'trainers.html': true };
+
+  function roleForFile(file) {
+    file = String(file || '').toLowerCase();
+    if (MEMBER_PAGES[file]) return null;
     if (file.indexOf('owner') === 0 || file === 'edit-profile-owner.html') return 'owner';
     if (file.indexOf('admin') === 0 || file === 'edit-profile-admin.html') return 'admin';
     if (file.indexOf('trainer') === 0 || file === 'edit-profile-trainer.html') return 'trainer';
     return null;
+  }
+
+  function pageMinimum() {
+    return roleForFile(window.location.pathname.split('/').pop());
   }
 
   function showGate(message) {
@@ -88,8 +97,7 @@
   function applyAccess() {
     document.querySelectorAll('a[href]').forEach(function (a) {
       var file = (a.getAttribute('href') || '').split('#')[0].split('?')[0].split('/').pop().toLowerCase();
-      var need = file.indexOf('owner') === 0 ? 'owner' :
-        (file.indexOf('admin') === 0 ? 'admin' : (file.indexOf('trainer') === 0 ? 'trainer' : null));
+      var need = roleForFile(file);
       if (need && LEVELS[role] < LEVELS[need]) hide(a.closest('li') || a);
     });
     document.querySelectorAll('[data-min-role]').forEach(function (el) {

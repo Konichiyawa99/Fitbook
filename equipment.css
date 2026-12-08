@@ -1,0 +1,192 @@
+/* =========================================================
+   equipment.css - member Equipment page.
+   Left: gym equipment cards (name, status, photo, WORKOUT).
+   Right: "Your Order" + "Equipments for sale".
+   Loaded after app.css and before mobile-shell.css.
+   ========================================================= */
+
+.equip-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 24vw, 320px);
+  gap: 1.5rem;
+}
+
+/* ---------- gym equipment grid ----------
+   Same card as the Trainer and Class cards: 255px panel, 14px corners,
+   bold Inter name, square photo at 72% width, pill tag, navy button. */
+.gym-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.gym-card {
+  flex: 0 0 255px;
+  width: 255px;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.6rem 0.6rem 0.8rem;
+  border-radius: var(--radius-card);
+  background-color: var(--card-white);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  text-align: center;
+}
+
+.gym-card__name {
+  margin: 0 0 0.6rem;
+  min-height: 1rem;
+  font-size: 1.30rem;
+  font-weight: bolder;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* photo (or the placeholder landscape): same size and corners as the Class / Trainer photos */
+.gym-card__media,
+.gym-dialog__media {
+  position: relative;
+  overflow: hidden;
+  background-color: #cfe9fb;
+}
+.gym-card__media {
+  width: 72%;
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  margin-bottom: 0.7rem;
+  flex: none;
+}
+.gym-dialog__media { width: 100%; aspect-ratio: 3 / 2; }
+.gym-card__media img,
+.gym-dialog__media img,
+.gym-card__media svg,
+.gym-dialog__media svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* status uses the same pill as the Trainer tags (.tag) */
+.gym-status {
+  display: inline-flex;
+  padding: 0.26rem 0.6rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.gym-card .gym-status { margin-bottom: 0.9rem; }
+.gym-status--good   { background-color: var(--tag-muaythai-bg);   color: var(--tag-muaythai-text); }
+.gym-status--repair { background-color: var(--tag-taekwondo-bg);  color: var(--tag-taekwondo-text); }
+.gym-status--out    { background-color: var(--tag-boxing-bg);     color: var(--tag-boxing-text); }
+
+/* button: same as the Class cards' navy button */
+.gym-card .btn {
+  align-self: center;
+  margin-top: auto;
+  padding: 0.5rem 2rem;
+  font-size: 0.95rem;
+  border-radius: 4px;
+}
+.gym-card .btn:focus-visible,
+.chip:focus-visible {
+  outline: 3px solid var(--navy-accent-hover);
+  outline-offset: 2px;
+}
+.gym-card .btn:disabled {
+  background-color: #b9bec3;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.gym-empty {
+  margin: 1rem 0;
+  color: var(--text-muted);
+}
+
+/* ---------- right column ---------- */
+.equip-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.equip-aside .equip-summary { position: static; }
+
+.equip-aside__title {
+  margin: 0.4rem 0 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.35rem;
+  letter-spacing: 0.01em;
+}
+
+.equip-sale {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.equip-sale .equip-card {
+  gap: 0.45rem;
+  padding: 0.9rem;
+}
+.equip-sale .equip-card__name { font-size: 0.9rem; }
+
+/* ---------- WORKOUT popup ---------- */
+.gym-dialog {
+  width: min(92vw, 420px);
+  max-height: 90vh;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background-color: var(--card-white);
+  color: var(--text-dark);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  overflow: auto;
+}
+.gym-dialog::backdrop { background-color: rgba(10, 20, 30, 0.55); }
+
+.gym-dialog__media { border-radius: 0; }
+
+.gym-dialog__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.gym-dialog__name {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: bolder;
+  line-height: 1.15;
+}
+
+.gym-dialog__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.gym-dialog__label {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.gym-dialog__text {
+  margin: 0 0 0.6rem;
+  line-height: 1.5;
+}
+
+/* ---------- small screens ---------- */
+@media (max-width: 700px) {
+  .equip-layout { grid-template-columns: 1fr; }
+}

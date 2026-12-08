@@ -16,6 +16,7 @@ document.addEventListener('click', function (e) {
     .then(function (client) { return client.auth.signOut(); })
     .then(function (result) {
       if (result.error) throw result.error;
+      try { localStorage.removeItem('gtg-member-session'); } catch (e) { /* ignore */ }
       window.location.href = link.href;
     })
     .catch(function (error) {

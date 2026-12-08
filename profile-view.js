@@ -383,8 +383,10 @@
 
   /* Keep the "Last, First" name in the top-bar settings menu in sync */
   function syncHeaderName(first, last) {
+    if (!/-account$/.test(currentAccountStore || '')) return;
+    if (window.GTG_MEMBER) { window.GTG_MEMBER.update({ first: first, last: last }); return; }
     var n = document.querySelector('.settings-panel__profile-name');
-    if (n && /-account$/.test(currentAccountStore || '')) n.textContent = last ? last + ', ' + first : first;
+    if (n) n.textContent = last ? last + ', ' + first : first;
   }
 
   function memberUpdate(values) {
@@ -604,6 +606,7 @@
       await memberUpdate({ profile_image_url: url });
       var header = document.querySelector('.settings-panel__profile img');
       if (header) header.src = url;
+      if (window.GTG_MEMBER) window.GTG_MEMBER.update({ photo: url });
       showToast('Profile photo saved.');
     });
   }
@@ -614,5 +617,6 @@
     await memberUpdate({ profile_image_url: null });
     var header = document.querySelector('.settings-panel__profile img');
     if (header) header.src = placeholder;
+    if (window.GTG_MEMBER) window.GTG_MEMBER.update({ photo: '' });
   }
 })();
