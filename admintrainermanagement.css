@@ -161,3 +161,6 @@
 }
 .tm-chip--on { background: var(--tm-green-bg); color: var(--tm-green-ink); }
 .tm-chip--off { background: var(--tm-red-bg); color: var(--tm-red-ink); }
+/* Member Trainers page: stars on top, then bio + Shift/Works grouped together and centred beside the photo
+   (instead of being spread to the top, middle and bottom of the card) */
+.tm-body { margin: auto 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }

@@ -59,13 +59,20 @@
     var panel = mk('div', 'tm-panel tm-details');
     var top = mk('div', 'tm-details__top');
     top.appendChild(stars(Number(row.rating) || 0));
+    // same top row as the owner card: a status chip on the right (computed from the working days; nothing private)
+    if (Array.isArray(row.work_days) && row.work_days.length) {
+      var on = row.work_days.map(Number).indexOf(new Date().getDay()) !== -1;
+      top.appendChild(mk('span', 'tm-chip ' + (on ? 'tm-chip--on' : 'tm-chip--off'), on ? 'On gym today' : 'Not in gym today'));
+    }
     panel.appendChild(top);
-    panel.appendChild(mk('p', 'tm-bio', row.bio || (hasDetails ? 'No bio yet.' : 'Details are not available yet.')));
+    var body = mk('div', 'tm-body');   // bio + facts sit together (no big gaps between them)
+    body.appendChild(mk('p', 'tm-bio', row.bio || (hasDetails ? 'No bio yet.' : 'Details are not available yet.')));
     var days = Array.isArray(row.work_days) ? row.work_days.map(Number).sort() : [];
     var dl = mk('dl', 'tm-facts');
     fact(dl, 'Shift', row.shift_start && row.shift_end ? fmtTime(row.shift_start) + ' \u2013 ' + fmtTime(row.shift_end) : '');
     fact(dl, 'Works', days.length === 7 ? 'Every day' : days.map(function (d) { return DAY_NAMES[d]; }).join(', '));
-    panel.appendChild(dl);
+    body.appendChild(dl);
+    panel.appendChild(body);
     return panel;
   }
 
