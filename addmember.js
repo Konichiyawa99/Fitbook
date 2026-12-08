@@ -47,6 +47,8 @@
       '<div class="acc-grid">' +
         field('member-height', 'Height (cm)', 'number', 'min="100" max="250" step="0.1" inputmode="decimal"') +
         field('member-weight', 'Weight (kg)', 'number', 'min="25" max="300" step="0.1" inputmode="decimal"') +
+        '<div class="mm-field acc-full"><label class="mm-label" for="member-goal">Goal</label>' +
+          '<select id="member-goal" class="mm-input"><option>Bulking</option><option>Cutting</option><option selected>Maintain</option></select></div>' +
       '</div>' +
       '<p class="acc-bmi" id="member-bmi" aria-live="polite"></p>' +
 
@@ -89,13 +91,31 @@
   $('member-height').addEventListener('input', showBmi);
   $('member-weight').addEventListener('input', showBmi);
 
-  var toastTimer;
-  function toast(msg) {
-    var t = $('mm-toast');
-    if (!t) return;
-    t.textContent = msg; t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  // "New member" card: slides in from the left, pauses, then slides out to the right
+  function notify(m) {
+    var old = document.querySelector('.acc-notice');
+    if (old) old.remove();
+
+    function add(parent, tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;   // textContent keeps typed text from injecting markup
+      parent.appendChild(n);
+      return n;
+    }
+    var card = document.createElement('div');
+    card.className = 'acc-notice';
+    card.setAttribute('role', 'status');
+    add(card, 'p', 'acc-notice__title', 'New member account created');
+    add(card, 'p', 'acc-notice__name', m.first + ' ' + m.last);
+    var list = add(card, 'dl', 'acc-notice__list');
+    [['Height', m.heightCm + ' cm'], ['Weight', m.weightKg + ' kg'], ['Goal', m.goal]].forEach(function (row) {
+      var box = add(list, 'div');
+      add(box, 'dt', '', row[0]);
+      add(box, 'dd', '', row[1]);
+    });
+    card.addEventListener('animationend', function () { card.remove(); });
+    document.body.appendChild(card);
   }
 
   form.addEventListener('submit', function (e) {
@@ -118,10 +138,10 @@
     GTG_ACCOUNTS.create({
       role: 'member', first: first, middle: middle, last: last, email: email, phone: phone,
       sex: $('member-sex').value,
-      heightCm: b.height, weightKg: b.weight, bmi: b.value, bmiCategory: b.category
-    }, pass).then(function () {
+      goal: $('member-goal').value, heightCm: b.height, weightKg: b.weight, bmi: b.value, bmiCategory: b.category
+    }, pass).then(function (account) {
       modal.close();
-      toast('Account created for ' + first + ' ' + last + '.');
+      notify(account);
     }).catch(function (err) {
       showError(err.message);
       saveBtn.disabled = false;
