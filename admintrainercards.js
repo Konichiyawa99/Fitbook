@@ -1,7 +1,8 @@
-/* GTG Fitness – Trainer Management (admin)
+/* GTG Fitness – Trainer Management (admin + owner)
    - Cards are all the same size (same look as the member page)
    - The arrow on a card extends it to show the trainer's details
-   - "Edit details" and the dashed "+" panel open admintrainerprofile.html
+   - "Edit details" and the dashed "+" panel open the trainer profile page of the SAME role
+     (admintrainermanagement.html -> admintrainerprofile.html, ownertrainermanagement.html -> ownertrainerprofile.html)
    Data is saved in localStorage under "gtg_trainers" so other pages can read it later. */
 (function () {
   'use strict';
@@ -22,6 +23,17 @@
   var grid = document.getElementById('tm-grid');
   var emptyMsg = document.getElementById('tm-empty');
   var filterSel = document.getElementById('category-filter');
+
+  /* ---------- which side are we on? ----------
+     Works out the role from this page's own file name, so nothing is hard coded per page:
+       admintrainermanagement.html -> "admin" -> admintrainerprofile.html
+       ownertrainermanagement.html -> "owner" -> ownertrainerprofile.html
+     Any other prefix (e.g. a future "manager") works the same way. Falls back to admin. */
+  var PROFILE_PAGE = (function () {
+    var file = (window.location.pathname.split('/').pop() || '').toLowerCase();
+    var m = file.match(/^(.+)trainermanagement\.html?$/);
+    return (m ? m[1] : 'admin') + 'trainerprofile.html';
+  })();
 
   /* ---------- small helpers ---------- */
 
@@ -142,7 +154,7 @@
   // "+" panel: just a plus centred on a white card (no label, no inner box)
   function buildAddCard() {
     return h('a', {
-      class: 'trainer-card tm-card tm-add-card', href: 'admintrainerprofile.html?new=1',
+      class: 'trainer-card tm-card tm-add-card', href: PROFILE_PAGE + '?new=1',
       'aria-label': 'Add a new trainer'
     }, [
       h('span', { class: 'tm-add-card__plus', 'aria-hidden': 'true', text: '+' })
@@ -225,7 +237,7 @@
       h('div', { class: 'tm-details__actions' }, [
         h('a', {
           class: 'tm-btn tm-btn--primary',
-          href: 'admintrainerprofile.html?id=' + encodeURIComponent(t.id)
+          href: PROFILE_PAGE + '?id=' + encodeURIComponent(t.id)
         }, ['Edit details'])
       ])
     ]);
