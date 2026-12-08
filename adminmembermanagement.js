@@ -22,6 +22,7 @@
   var modal = $('class-modal'), form = $('class-form'), nameEl = $('class-name'), errEl = $('class-error');
   var fileEl = $('class-photo'), previewBox = $('class-photo-preview'), previewImg = previewBox.querySelector('img');
   var pickBtn = $('class-photo-pick'), clearBtn = $('class-photo-clear');
+  var priceEl = $('class-price');
   var photoData = '';
 
   function el(tag, cls, text) {
@@ -175,6 +176,9 @@
     var name = nameEl.value.trim();
     if (!name) { showError('Enter a class name.'); nameEl.focus(); return; }
     if (!slugify(name)) { showError('Use letters or numbers in the class name.'); return; }
+    var priceText = priceEl.value.trim();
+    var price = Number(priceText);
+    if (priceText === '' || !Number.isFinite(price) || price < 0) { showError('Enter the price per session. A class can\u2019t be added without a price.'); priceEl.focus(); return; }
     if (classes.some(function (c) { return c.name.toLowerCase() === name.toLowerCase(); })) {
       showError('A class with that name already exists.'); return;
     }
@@ -201,7 +205,7 @@
       return c.from('tbl_classcategory').insert({
         class_key: key, categoryname: name, description: '',
         image_url: image ? image.url : '', image_path: image ? image.path : null,
-        options: { session: [], month: [] }, updated_at: new Date().toISOString()
+        options: { session: [[1, Math.round(price)]], month: [] }, updated_at: new Date().toISOString()
       }).select(COLS).maybeSingle().then(function (res) {
         if (res.error || !res.data) {
           if (image) c.storage.from(BUCKET).remove([image.path]);     // don't leave an unused photo behind
@@ -210,7 +214,7 @@
       });
     }).then(function () {
       closeModal();
-      toast(name + ' added. Set its prices in Class Management.');
+      toast(name + ' added.');
       return loadClasses();
     }).catch(function (err) {
       console.error('Could not add the class:', err);

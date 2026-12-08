@@ -423,6 +423,13 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    // a new class can't be saved without a price: at least one session or month option is required
+    if (!current && !options.session.length && !options.month.length) {
+      showError('Add a price before saving: use \u201C+ Add session\u201D or \u201C+ Add month\u201D and fill in the number and price.');
+      (addBtn || editName).focus();
+      return;
+    }
+
     classKey = current ? current.class_key : (slug(name) || 'class') + '-' + Date.now();
     setSaving(true);
     showError('');
