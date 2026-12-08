@@ -5,10 +5,10 @@
  * - Cross-origin and authenticated API requests bypass the cache.
  * Bump CACHE_VERSION whenever you change a file in PRECACHE.
  */
-const CACHE_VERSION = 'gtg-trainer-v10';
+const CACHE_VERSION = 'gtg-trainer-v11';
 const PRECACHE = [
   'trainerdashboard.html', 'trainercalendar.html', 'trainermyschedule.html',
-  'trainerprogress.html', 'trainerattendance.html', 'traineravailability.html', 'edit-profile-trainer.html', 'offline.html',
+  'trainerprogress.html', 'trainerattendance.html', 'traineravailability.html', 'edit-profile-trainer.html', 'offline.html', 'trainercommission.html', 'commission.js', 'commission.css',
   'app.css', 'logo.png', 'responsive.css', 'edit-profile.css', 'trainer.css',
   'trainer-availability.js', 'measurement.js', 'trainer.js', 'pwa.js', 'shell.js', 'logout.js', 'attendance-channel.js', 'attendance-channel.css',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'

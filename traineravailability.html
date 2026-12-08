@@ -4,7 +4,7 @@
 <link rel="icon" type="image/png" href="favicon.png" />
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Trainer Availability · GTG Fitness Trainer</title>
+<title>My Availability · GTG Fitness Trainer</title>
 <meta name="description" content="Request time off and set when you are not available at GTG Fitness." />
 
 <!-- Progressive web app -->
@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="trainer.css?v=1" />
 <style>
-/* ---------- Trainer Availability: light-green calendar + Request Absence panel ---------- */
+/* ---------- My Availability: light-green calendar + Request Absence panel ---------- */
 .avail-card .big-calendar__cell:not(.big-calendar__cell--blank) { background-color: #dff3e3; }
 .avail-card .big-calendar__cell:not(.big-calendar__cell--blank):hover { background-color: #cdebd3; }
 .avail-card .big-calendar__cell.is-today { box-shadow: inset 0 0 0 2px #3962a7; }
@@ -104,6 +104,7 @@
 @media (max-width: 720px) { .absence-flag { font-size: 0.55rem; padding: 0 4px; } }
 </style>
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
+<link rel="stylesheet" href="commission.css?v=1" />
 </head>
 <body data-page="availability">
 
@@ -153,7 +154,8 @@
       <li><a href="trainercalendar.html">Calendar</a></li>
       <li><a href="trainerattendance.html">Attendance</a></li>
       <li><a href="trainerprogress.html">Member Progress</a></li>
-      <li class="is-active"><a href="traineravailability.html" aria-current="page">Trainer Availability</a></li>
+      <li><a href="trainercommission.html">Commission</a></li>
+      <li class="is-active"><a href="traineravailability.html" aria-current="page">My Availability</a></li>
     </ul>
     <div class="app-sidebar__logout">
       <a href="index.html" aria-label="Log out">
@@ -167,7 +169,7 @@
   </nav>
 
   <main class="app-main">
-    <h1 class="page-title">Trainer Availability</h1>
+    <h1 class="page-title">My Availability</h1>
 
     <section class="card big-calendar-card avail-card" aria-label="Availability calendar">
         <div class="calendar-controls">
@@ -253,7 +255,7 @@
   // Specific days a coach is away, e.g. 'Coach Ken': ['2026-11-20']  (like tbl_TrainerAvailability = Unavailable)
   var DAYS_OFF = {};
 
-  // Changes a trainer makes on the Trainer Availability page are saved in this browser
+  // Changes a trainer makes on the My Availability page are saved in this browser
   // and picked up here, so the member booking page respects them.
   var DEFAULT_SCHEDULE = JSON.parse(JSON.stringify(SCHEDULE));
   try {
@@ -263,7 +265,7 @@
     Object.keys(savedOff).forEach(function (c) { if (Array.isArray(savedOff[c])) DAYS_OFF[c] = savedOff[c]; });
   } catch (e) { /* no saved changes */ }
 
-  // Absence requests a trainer makes on the Trainer Availability page (saved in this browser):
+  // Absence requests a trainer makes on the My Availability page (saved in this browser):
   //   { id, date: 'YYYY-MM-DD', allDay, from, to, reason, image, repeat, weekday }
   // "repeat" = set as default: the same hours are blocked every week on that weekday, from `date` onward.
   var ABSENCES = {};
@@ -364,7 +366,7 @@
 })();
 </script>
 <script>
-/* Trainer Availability: uses the member calendar (calendar.js) as it is.
+/* My Availability: uses the member calendar (calendar.js) as it is.
  * calendar.js draws the month and fires "date-selected" / "date-cleared";
  * this script shows the Request Absence panel and marks days that have an absence. */
 (function () {
@@ -574,5 +576,6 @@
 </script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
+<script src="commission.js?v=1"></script>
 </body>
 </html>
