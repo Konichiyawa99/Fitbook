@@ -1,16 +1,28 @@
-/* GTG Fitness – Trainer profile (admin)
+/* GTG Fitness - Trainer profile (owner and admin).
    Opened from Trainer Management:
-     admintrainerprofile.html?id=<trainer id>   edit an existing trainer
-     admintrainerprofile.html?new=1             add a new trainer
-   "Back" returns to Trainer Management without saving.
-   Data is saved in localStorage under "gtg_trainers" (same key as Trainer Management). */
+     <page>?id=<trainerid>   edit an existing trainer
+     <page>?new=1            add a new trainer
+   Left: the profile form.  Right: calendar of the days the trainer is NOT available.
+
+   Trainers are saved in Supabase:
+     tbl_employee  first/last name, phone, photo
+     tbl_trainer   specialties, bio, rating, working days, shift
+     tbl_user      the trainer's login (linked by email; gets the Trainer role)
+   Photos are uploaded to the "profile-images" bucket (trainers/ folder).
+   Run setups/supabase-trainer-migration.sql first.
+
+   Absence requests still come from the trainer's Availability page, which is not on Supabase yet:
+   they are read from localStorage "gtg_trainer_absences" and "gtg_trainer_daysoff". */
 (function () {
   'use strict';
 
-  var BACK = 'admintrainermanagement.html';
-  var STORAGE_KEY = 'gtg_trainers';
+  var IS_OWNER = /owner/i.test(window.location.pathname.split('/').pop());
+  var BACK = IS_OWNER ? 'ownertrainermanagement.html' : 'admintrainermanagement.html';
+  var CAN_RATE = IS_OWNER;            // only the owner can set the star rating
+  var BUCKET = 'profile-images';
   var CATEGORIES = ['Yoga', 'Zumba', 'Taekwondo', 'Muay Thai', 'Boxing', 'Gym'];
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var DAY_NAMES_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
                 'August', 'September', 'October', 'November', 'December'];
   var FIRST_HOUR = 5;   // schedule strip shows 5 AM ...
@@ -55,154 +67,353 @@
   function fmtHour(hr) { return (((hr + 11) % 12) + 1) + (hr < 12 ? ' AM' : ' PM'); }
   function catClass(c) { return 'tag tag--' + c.toLowerCase().replace(/\s+/g, ''); }
 
-  /* ---------- data ---------- */
+  /* ---------- data (Supabase) ---------- */
 
-  function load() {
-    try {
-      var list = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(list)) return list;
-    } catch (e) { /* ignore */ }
-    return [];
+  var KEYS = { 'Yoga': 'yoga', 'Zumba': 'zumba', 'Taekwondo': 'taekwondo', 'Muay Thai': 'muaythai', 'Boxing': 'boxing', 'Gym': 'gym' };
+  var LABELS = {};
+  Object.keys(KEYS).forEach(function (label) { LABELS[KEYS[label]] = label; });
+
+  var COLS = 'trainerid,specialty,specialties,bio,rating,work_days,shift_start,shift_end,' +
+    'tbl_employee(employeeid,userid,firstname,lastname,phonenumber,profile_image_url,tbl_user(email))';
+
+  function getClient() {
+    if (!window.GTG_SUPABASE_READY) return Promise.reject(new Error('supabase-client.js is not loaded on this page.'));
+    return window.GTG_SUPABASE_READY;
   }
 
-  function persist() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trainers));
-      return true;
-    } catch (e) {
-      window.alert('Could not save. The browser storage may be full; try a smaller photo.');
-      return false;
+  function hhmm(v, fallback) { return v ? String(v).slice(0, 5) : fallback; }
+
+  function rowToDraft(r) {
+    var e = r.tbl_employee || {};
+    var u = e.tbl_user || {};
+    var keys = Array.isArray(r.specialties) && r.specialties.length ? r.specialties
+      : (r.specialty ? [String(r.specialty).toLowerCase().replace(/\s+/g, '')] : []);
+    return {
+      id: String(r.trainerid), trainerId: r.trainerid, employeeId: e.employeeid,
+      first: e.firstname || '', last: e.lastname || '',
+      name: 'Coach ' + (e.firstname || '').trim(),     // the absence lists are filed under this name
+      photo: e.profile_image_url || '', bio: r.bio || '', rating: Number(r.rating) || 0,
+      categories: keys.filter(function (k) { return LABELS[k]; }).map(function (k) { return LABELS[k]; }),
+      email: u.email || '', linkedEmail: u.email || '', phone: e.phonenumber || '',
+      weekly: Array.isArray(r.work_days) ? r.work_days.map(Number) : [1, 2, 3, 4, 5],
+      shift: { start: hhmm(r.shift_start, '09:00'), end: hhmm(r.shift_end, '17:00') },
+      overrides: {}
+    };
+  }
+
+  function fetchTrainer(id) {
+    return getClient().then(function (c) {
+      return c.from('tbl_trainer').select(COLS).eq('trainerid', id).maybeSingle();
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return res.data ? rowToDraft(res.data) : null;
+    });
+  }
+
+  // data: URL (a freshly chosen photo) -> upload and return its public URL. Links and '' pass through.
+  function uploadPhoto(c, photo) {
+    if (!photo || photo.indexOf('data:') !== 0) return Promise.resolve(photo || '');
+    var path = 'trainers/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.jpg';
+    return fetch(photo).then(function (r) { return r.blob(); }).then(function (blob) {
+      return c.storage.from(BUCKET).upload(path, blob, { cacheControl: '3600', contentType: 'image/jpeg', upsert: false });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return c.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    });
+  }
+
+  function need(res, what) {
+    if (res.error) throw res.error;
+    if (!res.data) throw new Error(what + ' was not saved. Only Owner or Admin accounts can edit trainers.');
+    return res.data;
+  }
+
+  // Link the trainer's login account by email and give it the Trainer role (Owner/Admin keep theirs).
+  // Returns a note for the person saving, or '' when everything worked.
+  async function linkAccount(c, employeeId, email) {
+    var safe = email.replace(/[\\%_]/g, '\\$&');
+    var found = await c.from('tbl_user').select('userid,usertypeid').ilike('email', safe).maybeSingle();
+    if (found.error) throw found.error;
+    if (!found.data) {
+      return 'Saved, but no account with the email ' + email + ' exists yet. The trainer needs to sign up on the site first; then open this profile and save again to link the account.';
     }
+    var taken = await c.from('tbl_employee').select('employeeid')
+      .eq('userid', found.data.userid).neq('employeeid', employeeId).limit(1);
+    if (taken.error) throw taken.error;
+    if (taken.data && taken.data.length) return 'Saved, but that account is already linked to another employee.';
+
+    need(await c.from('tbl_employee').update({ userid: found.data.userid })
+      .eq('employeeid', employeeId).select('employeeid').maybeSingle(), 'The account link');
+
+    var types = await c.from('tbl_usertype').select('usertypeid,typename');
+    if (types.error) throw types.error;
+    var list = types.data || [];
+    var current = list.filter(function (x) { return x.usertypeid === found.data.usertypeid; })[0];
+    var trainerType = list.filter(function (x) { return x.typename === 'Trainer'; })[0];
+    var keepsRole = current && /^(Owner|Admin|Trainer)$/.test(current.typename);
+    if (!keepsRole && trainerType) {
+      need(await c.from('tbl_user').update({ usertypeid: trainerType.usertypeid })
+        .eq('userid', found.data.userid).select('userid').maybeSingle(), 'The Trainer role');
+    }
+    return '';
   }
 
-  var trainers = load();
+  async function saveTrainer(t, isNew) {
+    var c = await getClient();
+    var photo = await uploadPhoto(c, t.photo);
+    var emp = { firstname: t.first, lastname: t.last, phonenumber: t.phone || null, profile_image_url: photo || null };
+    var keys = t.categories.map(function (x) { return KEYS[x]; });
+    var tr = {
+      specialty: t.categories[0] || null, specialties: keys, bio: t.bio || null,
+      work_days: t.weekly, shift_start: t.shift.start, shift_end: t.shift.end
+    };
+    if (CAN_RATE) tr.rating = t.rating;
+    var employeeId = t.employeeId;
+
+    if (isNew) {
+      employeeId = need(await c.from('tbl_employee').insert(emp).select('employeeid').maybeSingle(), 'The trainer').employeeid;
+      tr.employeeid = employeeId;
+      var made = await c.from('tbl_trainer').insert(tr).select('trainerid').maybeSingle();
+      if (made.error || !made.data) {
+        await c.from('tbl_employee').delete().eq('employeeid', employeeId);   // don't leave a half-made trainer
+        need(made, 'The trainer');
+      }
+    } else {
+      need(await c.from('tbl_employee').update(emp).eq('employeeid', employeeId).select('employeeid').maybeSingle(), 'The profile');
+      need(await c.from('tbl_trainer').update(tr).eq('trainerid', t.trainerId).select('trainerid').maybeSingle(), 'The trainer details');
+    }
+
+    var email = (t.email || '').trim();
+    if (email && email.toLowerCase() !== (t.linkedEmail || '').toLowerCase()) return linkAccount(c, employeeId, email);
+    return '';
+  }
+
+  async function deleteTrainer(t) {
+    var c = await getClient();
+    var gone = await c.from('tbl_trainer').delete().eq('trainerid', t.trainerId).select('trainerid');
+    if (gone.error) {
+      if (gone.error.code === '23503') throw new Error('This trainer is assigned to scheduled classes, so they can’t be deleted. Reassign or remove those classes first.');
+      throw gone.error;
+    }
+    if (!gone.data || !gone.data.length) throw new Error('Not deleted. Only Owner or Admin accounts can delete trainers.');
+    await c.from('tbl_employee').delete().eq('employeeid', t.employeeId);   // best effort: it may still be referenced elsewhere
+  }
+
   var params = new URLSearchParams(window.location.search);
   var isNew = params.get('new') === '1';
-  var original = isNew ? null : trainers.filter(function (x) { return x.id === params.get('id'); })[0];
   var today = new Date();
 
-  if (!isNew && !original) {
-    root.appendChild(h('p', { class: 'trainers-empty', text: 'That trainer could not be found.' }));
-    return;
+  function blankDraft() {
+    return {
+      id: 'new', first: '', last: '', name: '', photo: '', bio: '', rating: 0, categories: [],
+      email: '', linkedEmail: '', phone: '', weekly: [1, 2, 3, 4, 5], shift: { start: '09:00', end: '17:00' }, overrides: {}
+    };
   }
 
-  // Work on a copy so nothing changes until "Save changes" is pressed
-  var draft = isNew ? {
-    id: 't' + Date.now(), name: '', photo: '', bio: '', rating: 5, categories: [],
-    email: '', phone: '', weekly: [1, 2, 3, 4, 5], shift: { start: '09:00', end: '17:00' }, overrides: {}
-  } : JSON.parse(JSON.stringify(original));
-  if (!draft.overrides) draft.overrides = {};
+  function start(draft) {
 
-  var state = {
-    month: new Date(today.getFullYear(), today.getMonth(), 1),
-    selected: dateKey(today)
-  };
+  /* ---------- absences (what the trainer filled in on their Availability page) ----------
+     localStorage "gtg_trainer_absences" = {
+       "Coach Ken": [ {
+         date: "2026-11-24",          // yyyy-mm-dd
+         allDay: true,                // false = only from..until
+         from: "07:00", until: "12:00",   // 24h "HH:MM" or "7:00 AM"
+         repeatWeekly: false,         // "Set as default: repeat every <weekday>"
+         reason: "Doctor's appointment",
+         proof: "data:image/jpeg;base64,..."   // optional picture (data URL or image link)
+       } ]
+     }
+     "gtg_trainer_daysoff" = { "Coach Ken": ["2026-11-20"] }   // older list, no reason */
 
-  /* ---------- availability (calendar + schedule) ---------- */
+  var ABSENCE_KEY = 'gtg_trainer_absences';
+  var DAYSOFF_KEY = 'gtg_trainer_daysoff';
 
-  function weeklyOn(t, key) { return t.weekly.indexOf(parseKey(key).getDay()) !== -1; }
-  function isOn(t, key) {
-    if (t.overrides && Object.prototype.hasOwnProperty.call(t.overrides, key)) return t.overrides[key] === 'on';
-    return weeklyOn(t, key);
+  function readStore(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || '{}');
+      return v && typeof v === 'object' ? v : {};
+    } catch (e) { return {}; }
   }
-  function toggleDate(t, key) {
-    var next = !isOn(t, key);
-    t.overrides = t.overrides || {};
-    if (next === weeklyOn(t, key)) delete t.overrides[key];   // back to the normal weekly pattern
-    else t.overrides[key] = next ? 'on' : 'off';
+
+  function normalizeAbsence(a) {
+    // Trainer Availability page saves: { date, allDay, from, to, reason, image, repeat, weekday }
+    return {
+      date: a.date,
+      allDay: a.allDay !== false,
+      from: a.from,
+      until: a.until || a.to,
+      repeatWeekly: !!(a.repeatWeekly || a.repeat),
+      reason: a.reason || '',
+      proof: a.proof || a.image || ''
+    };
   }
+
+  function readAbsences(t) {
+    var out = [];
+    var all = readStore(ABSENCE_KEY);
+    [t.name, t.id].forEach(function (k) {
+      if (k && Array.isArray(all[k])) all[k].forEach(function (a) { if (a && a.date) out.push(normalizeAbsence(a)); });
+    });
+    var off = readStore(DAYSOFF_KEY);
+    [t.name, t.id].forEach(function (k) {
+      if (k && Array.isArray(off[k])) off[k].forEach(function (d) {
+        out.push({ date: d, allDay: true, reason: '', proof: '' });
+      });
+    });
+    return out;
+  }
+
+  var absences = readAbsences(draft);
+
+  // all absence entries that apply to one date (a "repeat every weekday" request covers later weeks too)
+  function absencesOn(key) {
+    var day = parseKey(key);
+    return absences.filter(function (a) {
+      if (a.date === key) return true;
+      if (!a.repeatWeekly) return false;
+      var start = parseKey(a.date);
+      return day > start && day.getDay() === start.getDay();
+    });
+  }
+
+  function timeLabel(v) {
+    if (!v) return '';
+    if (/AM|PM/i.test(v)) return v.toUpperCase().replace(/^0/, '');
+    return /^\d{1,2}:\d{2}$/.test(v) ? fmtTime(v.length === 4 ? '0' + v : v) : v;
+  }
+
+  function isWorkingDay(key) { return draft.weekly.indexOf(parseKey(key).getDay()) !== -1; }
 
   /* ---------- page ---------- */
+
+  var state = {
+    year: today.getFullYear(),
+    month: today.getMonth(),
+    selected: dateKey(today)
+  };
 
   var title = document.getElementById('tp-title');
   title.textContent = isNew ? 'Add Trainer' : 'Edit Trainer Profile';
   document.title = title.textContent + ' \u00B7 GTG Fitness';
 
-  var availCard = h('section', { class: 'tp-card', 'aria-label': 'Availability' }, []);
-  root.appendChild(h('div', { class: 'tp-layout' }, [buildForm(), availCard]));
-  availCard.appendChild(buildManagePanel(draft));
+  var calHost = h('div', { class: 'ab-cal' });
+  var detailHost = h('div', { class: 'ab-detail', 'aria-live': 'polite' });
+  var calCard = h('section', { class: 'tp-card', 'aria-label': 'Trainer absences' }, [
+    h('h2', { class: 'tm-panel__title', text: 'Availability' }),
+    calHost,
+    detailHost
+  ]);
+  root.appendChild(h('div', { class: 'tp-layout' }, [buildForm(), calCard]));
+  drawCalendar();
 
-  function buildManagePanel(t) {
-    var cal = h('div', { class: 'tm-cal' });
-    var sched = h('div', { class: 'tm-sched' });
-    var panel = h('div', { class: 'tm-panel tm-manage' }, [
-      h('h3', { class: 'tm-panel__title', text: 'Availability' }),
-      cal,
-      h('div', { class: 'tm-legend' }, [
-        h('span', { class: 'tm-legend__item tm-legend__item--on', text: 'On gym' }),
-        h('span', { class: 'tm-legend__item tm-legend__item--off', text: 'Not in gym' }),
-        h('span', { class: 'tm-legend__hint', text: 'Click a date to switch it.' })
-      ]),
-      h('h3', { class: 'tm-panel__title', text: 'Schedule' }),
-      sched
-    ]);
-    drawCalendar(t, cal, sched);
-    return panel;
-  }
+  /* ----- calendar ----- */
 
-  function drawCalendar(t, calEl, schedEl) {
-    clear(calEl);
-    var y = state.month.getFullYear(), m = state.month.getMonth();
+  function drawCalendar() {
+    clear(calHost);
+    var y = state.year, m = state.month;
     var todayKey = dateKey(today);
 
-    function shift(delta) {
-      state.month = new Date(y, m + delta, 1);
-      drawCalendar(t, calEl, schedEl);
-    }
+    // month + year pickers (same look as the member calendar)
+    var monthSel = h('select', { class: 'ab-select', 'aria-label': 'Month' }, MONTHS.map(function (name, i) {
+      var o = h('option', { value: String(i), text: name });
+      if (i === m) o.selected = true;
+      return o;
+    }));
+    var yearSel = h('select', { class: 'ab-select', 'aria-label': 'Year' }, [-1, 0, 1, 2].map(function (d) {
+      var yr = today.getFullYear() + d;
+      var o = h('option', { value: String(yr), text: String(yr) });
+      if (yr === y) o.selected = true;
+      return o;
+    }));
+    monthSel.addEventListener('change', function () { state.month = +monthSel.value; drawCalendar(); });
+    yearSel.addEventListener('change', function () { state.year = +yearSel.value; drawCalendar(); });
+    calHost.appendChild(h('div', { class: 'ab-pick' }, [monthSel, yearSel]));
 
-    calEl.appendChild(h('div', { class: 'tm-cal__nav' }, [
-      h('button', { type: 'button', 'aria-label': 'Previous month', onclick: function () { shift(-1); }, text: '\u2039' }),
-      h('strong', { text: MONTHS[m] + ' ' + y }),
-      h('button', { type: 'button', 'aria-label': 'Next month', onclick: function () { shift(1); }, text: '\u203A' })
-    ]));
-
-    var g = h('div', { class: 'tm-cal__grid' });
-    DAY_NAMES.forEach(function (d) { g.appendChild(h('span', { class: 'tm-cal__dow', text: d })); });
-    for (var b = 0; b < new Date(y, m, 1).getDay(); b++) g.appendChild(h('span', { 'aria-hidden': 'true' }));
+    var grid = h('div', { class: 'ab-grid' });
+    ['Sun', 'Mon', 'Tue', 'Wed', 'Thurs', 'Fri', 'Sat'].forEach(function (d) {
+      grid.appendChild(h('div', { class: 'ab-dow', text: d }));
+    });
+    var first = new Date(y, m, 1).getDay();
+    for (var b = 0; b < first; b++) grid.appendChild(h('div', { class: 'ab-cell ab-cell--blank', 'aria-hidden': 'true' }));
 
     var total = new Date(y, m + 1, 0).getDate();
     for (var d = 1; d <= total; d++) {
       (function (day) {
         var key = y + '-' + pad(m + 1) + '-' + pad(day);
-        var on = isOn(t, key);
-        var cls = 'tm-cal__day ' + (on ? 'is-on' : 'is-off') +
+        var list = absencesOn(key);
+        var working = isWorkingDay(key);
+        var cls = 'ab-cell' + (list.length ? ' is-absent' : (working ? ' is-free' : ' is-off')) +
           (key === state.selected ? ' is-selected' : '') + (key === todayKey ? ' is-today' : '');
-        g.appendChild(h('button', {
+        var kids = [h('span', { class: 'ab-num', text: String(day) })];
+        if (list.length) {
+          var whole = list.some(function (a) { return a.allDay !== false; });
+          kids.push(h('span', { class: 'ab-badge', text: whole ? 'Absent' : 'Part-day' }));
+        } else if (!working) {
+          kids.push(h('span', { class: 'ab-dayoff', text: 'Day off' }));
+        }
+        grid.appendChild(h('button', {
           type: 'button', class: cls,
-          'aria-label': MONTHS[m] + ' ' + day + ', ' + (on ? 'on gym' : 'not in gym') + '. Click to switch.',
-          onclick: function () {
-            toggleDate(t, key);
-            state.selected = key;
-            drawCalendar(t, calEl, schedEl);
-          }
-        }, [h('span', { class: 'tm-cal__num', text: String(day) })]));
+          'aria-label': MONTHS[m] + ' ' + day + (list.length ? ', absent' : (working ? ', available' : ', usual day off')),
+          onclick: function () { state.selected = key; drawCalendar(); }
+        }, kids));
       })(d);
     }
-    calEl.appendChild(g);
-    drawSchedule(t, schedEl);
+    calHost.appendChild(grid);
+
+    calHost.appendChild(h('div', { class: 'ab-legend' }, [
+      h('span', { class: 'ab-legend__item ab-legend__item--free', text: 'Available' }),
+      h('span', { class: 'ab-legend__item ab-legend__item--absent', text: 'Absent' }),
+      h('span', { class: 'ab-legend__item ab-legend__item--off', text: 'Usual day off' })
+    ]));
+    calHost.appendChild(h('p', { class: 'ab-hint', text: 'Press a date to see the reason and proof.' }));
+    drawDetail();
   }
 
-  function drawSchedule(t, el) {
-    clear(el);
-    var on = isOn(t, state.selected);
-    var label = parseKey(state.selected).toLocaleDateString('en-PH',
-      { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    var startMin = toMin(t.shift.start), endMin = toMin(t.shift.end);
+  function drawDetail() {
+    clear(detailHost);
+    var key = state.selected;
+    var list = absencesOn(key);
+    var label = parseKey(key).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    detailHost.appendChild(h('h3', { class: 'ab-detail__date', text: label }));
 
-    el.appendChild(h('div', { class: 'tm-sched__head' }, [
-      h('strong', { text: label }),
-      h('span', {
-        class: 'tm-chip ' + (on ? 'tm-chip--on' : 'tm-chip--off'),
-        text: on ? 'On gym \u00B7 ' + fmtTime(t.shift.start) + ' \u2013 ' + fmtTime(t.shift.end) : 'Not in gym'
-      })
-    ]));
-
-    var hours = h('div', { class: 'tm-sched__hours' });
-    for (var hr = FIRST_HOUR; hr <= LAST_HOUR; hr++) {
-      var working = on && hr * 60 >= startMin && (hr + 1) * 60 <= endMin;
-      hours.appendChild(h('span', { class: 'tm-hour ' + (working ? 'is-on' : 'is-off'), text: fmtHour(hr) }));
+    if (!list.length) {
+      detailHost.appendChild(h('p', { class: 'ab-detail__none',
+        text: isWorkingDay(key) ? 'Available. No absence was requested for this day.' : 'Usual day off. No absence was requested for this day.' }));
+      return;
     }
-    el.appendChild(hours);
+
+    list.forEach(function (a) {
+      var when = a.allDay !== false ? 'Not available all day'
+        : 'Not available ' + timeLabel(a.from) + ' \u2013 ' + timeLabel(a.until);
+      var box = h('div', { class: 'ab-req' }, [
+        h('p', { class: 'ab-req__when' }, [h('span', { class: 'tm-chip tm-chip--off', text: when })]),
+        a.repeatWeekly ? h('p', { class: 'ab-req__meta', text: 'Repeats every ' + DAY_NAMES_LONG[parseKey(a.date).getDay()] }) : null,
+        h('p', { class: 'ab-req__label', text: 'Reason' }),
+        h('p', { class: 'ab-req__reason', text: a.reason ? a.reason : 'No reason was given.' }),
+        h('p', { class: 'ab-req__label', text: 'Proof' })
+      ]);
+      if (a.proof) {
+        var img = h('img', { class: 'ab-proof', src: a.proof, alt: 'Proof uploaded by the trainer', title: 'Click to enlarge',
+          onerror: function () { this.replaceWith(h('p', { class: 'ab-req__reason', text: 'The proof image could not be loaded.' })); } });
+        img.addEventListener('click', function () { openLightbox(a.proof); });
+        box.appendChild(img);
+      } else {
+        box.appendChild(h('p', { class: 'ab-req__reason', text: 'No picture was uploaded.' }));
+      }
+      detailHost.appendChild(box);
+    });
+  }
+
+  function openLightbox(src) {
+    var overlay = h('div', { class: 'ab-lightbox', role: 'dialog', 'aria-label': 'Proof image', tabindex: '-1' }, [
+      h('img', { src: src, alt: 'Proof, full size' })
+    ]);
+    function close() { document.removeEventListener('keydown', onKey); overlay.remove(); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    overlay.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    overlay.focus();
   }
 
   /* ---------- profile form ---------- */
@@ -223,7 +434,8 @@
     var t = draft;
     var draftPhoto = t.photo || '';
 
-    var nameIn = h('input', { class: 'tm-input', id: uid + 'name', type: 'text', maxlength: '40', value: t.name, placeholder: 'e.g. Coach Alex' });
+    var firstIn = h('input', { class: 'tm-input', id: uid + 'first', type: 'text', maxlength: '40', value: t.first, placeholder: 'e.g. Alex' });
+    var lastIn = h('input', { class: 'tm-input', id: uid + 'last', type: 'text', maxlength: '40', value: t.last, placeholder: 'e.g. Santos' });
     var urlIn = h('input', {
       class: 'tm-input', id: uid + 'photo', type: 'text',
       value: /^https?:/i.test(draftPhoto) ? draftPhoto : '', placeholder: 'Paste an image link, or upload'
@@ -237,7 +449,7 @@
       if (n === (t.rating || 5)) o.selected = true;
       return o;
     }));
-    var emailIn = h('input', { class: 'tm-input', id: uid + 'email', type: 'email', value: t.email, placeholder: 'name@gtgfitness.com' });
+    var emailIn = h('input', { class: 'tm-input', id: uid + 'email', type: 'email', value: t.email, placeholder: 'the email they sign in with' });
     var phoneIn = h('input', { class: 'tm-input', id: uid + 'phone', type: 'tel', value: t.phone, placeholder: '09XX XXX XXXX' });
     var startIn = h('input', { class: 'tm-input', id: uid + 'start', type: 'time', value: t.shift.start });
     var endIn = h('input', { class: 'tm-input', id: uid + 'end', type: 'time', value: t.shift.end });
@@ -261,7 +473,7 @@
       preview.src = draftPhoto || PLACEHOLDER;
     });
 
-    // Uploaded photos are shrunk to 400px so they fit in browser storage
+    // Uploaded photos are shrunk to 400px before they are uploaded
     fileIn.addEventListener('change', function () {
       var file = fileIn.files[0];
       if (!file) return;
@@ -288,14 +500,15 @@
 
     var uploadBtn = h('button', { type: 'button', class: 'tm-btn tm-btn--ghost', onclick: function () { fileIn.click(); } }, ['Upload photo']);
 
-    var form = h('form', { class: 'tp-card tp-form', novalidate: true, 'aria-label': isNew ? 'Add trainer' : 'Edit ' + t.name }, [
+    var form = h('form', { class: 'tp-card tp-form', novalidate: true, 'aria-label': isNew ? 'Add trainer' : 'Edit ' + (t.first || 'trainer') }, [
       h('h2', { class: 'tm-panel__title', text: 'Profile' }),
       h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [urlIn, uploadBtn, fileIn])]),
-      field('Name', nameIn),
-      field('Rating', ratingIn),
+      field('First name', firstIn),
+      field('Last name', lastIn),
+      CAN_RATE ? field('Rating', ratingIn) : null,
       field('Bio', bioIn, true),
       h('div', { class: 'tm-field tm-field--wide' }, [h('span', { class: 'tm-label', text: 'Specialties' }), catBox]),
-      field('Email', emailIn),
+      field('Login email', emailIn),
       field('Phone', phoneIn),
       field('Shift starts', startIn),
       field('Shift ends', endIn),
@@ -305,9 +518,12 @@
         isNew ? null : h('button', {
           type: 'button', class: 'tm-btn tm-btn--danger',
           onclick: function () {
-            if (!window.confirm('Delete ' + (t.name || 'this trainer') + '? This cannot be undone.')) return;
-            trainers = trainers.filter(function (x) { return x.id !== t.id; });
-            if (persist()) window.location.href = BACK;
+            if (!window.confirm('Delete ' + (t.first || 'this trainer') + '? This cannot be undone.')) return;
+            deleteTrainer(t).then(function () { window.location.href = BACK; })
+              .catch(function (err) {
+                console.error('Could not delete the trainer:', err);
+                showError(err && err.message ? err.message : 'Could not delete the trainer.');
+              });
           }
         }, ['Delete trainer']),
         h('a', { class: 'tm-btn tm-btn--ghost', href: BACK }, ['Cancel']),
@@ -317,27 +533,39 @@
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var name = nameIn.value.trim();
-      if (!name) { showError('Please enter a name.', nameIn); return; }
+      var first = firstIn.value.trim(), last = lastIn.value.trim();
+      if (!first) { showError('Please enter a first name.', firstIn); return; }
+      if (!last) { showError('Please enter a last name.', lastIn); return; }
+      if (emailIn.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailIn.value.trim())) { showError('Enter a valid login email, or leave it empty.', emailIn); return; }
       if (!startIn.value || !endIn.value) { showError('Please set the shift start and end times.', startIn); return; }
       if (endIn.value <= startIn.value) { showError('The shift must end after it starts.', endIn); return; }
 
-      t.name = name;
-      t.photo = draftPhoto;
-      t.bio = bioIn.value.trim();
-      t.rating = +ratingIn.value;
-      t.email = emailIn.value.trim();
-      t.phone = phoneIn.value.trim();
-      t.shift = { start: startIn.value, end: endIn.value };
-      t.categories = Array.prototype.map.call(catBox.querySelectorAll('input:checked'), function (i) { return i.value; });
-      t.weekly = Array.prototype.map.call(dayBox.querySelectorAll('input:checked'), function (i) { return DAY_NAMES.indexOf(i.value); });
-      if (isNew) trainers.unshift(t);
-      else trainers = trainers.map(function (x) { return x.id === t.id ? t : x; });
-      if (persist()) window.location.href = BACK;
+      var saveBtn = form.querySelector('button[type="submit"]');
+      var next = {
+        trainerId: t.trainerId, employeeId: t.employeeId, linkedEmail: t.linkedEmail,
+        first: first, last: last, photo: draftPhoto, bio: bioIn.value.trim(),
+        rating: CAN_RATE ? +ratingIn.value : t.rating,
+        email: emailIn.value.trim(), phone: phoneIn.value.trim(),
+        shift: { start: startIn.value, end: endIn.value },
+        categories: Array.prototype.map.call(catBox.querySelectorAll('input:checked'), function (i) { return i.value; }),
+        weekly: Array.prototype.map.call(dayBox.querySelectorAll('input:checked'), function (i) { return DAY_NAMES.indexOf(i.value); })
+      };
+      error.hidden = true;
+      saveBtn.disabled = true;
+      saveTrainer(next, isNew).then(function (note) {
+        if (note) window.alert(note);
+        window.location.href = BACK;
+      }).catch(function (err) {
+        console.error('Could not save the trainer:', err);
+        saveBtn.disabled = false;
+        showError(err && err.message ? err.message : 'Could not save the trainer.');
+      });
     });
 
     return form;
   }
+
+  }   // end of start()
 
   // Close the settings menu when clicking elsewhere (same as the other pages)
   document.addEventListener('click', function (e) {
@@ -345,4 +573,17 @@
       if (!d.contains(e.target)) d.removeAttribute('open');
     });
   });
+
+  var notFound = function (msg) { root.appendChild(h('p', { class: 'trainers-empty', text: msg })); };
+  if (isNew) start(blankDraft());
+  else {
+    var wanted = parseInt(params.get('id'), 10);
+    if (!isFinite(wanted)) notFound('That trainer could not be found.');
+    else fetchTrainer(wanted).then(function (d) {
+      if (d) start(d); else notFound('That trainer could not be found.');
+    }).catch(function (err) {
+      console.error('Could not load the trainer:', err);
+      notFound('The trainer could not be loaded right now. Please try again later.');
+    });
+  }
 })();
