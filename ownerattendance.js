@@ -1,4 +1,4 @@
-/* GTG Fitness - Owner Attendance (Supabase)
+/* GTG Fitness - Owner/Admin Attendance (Supabase)
  * Load AFTER supabase-client.js and attendance-channel.js.
  * Reads employee and member attendance from their existing Supabase tables,
  * then supplies the combined records to the existing attendance widget.
@@ -88,7 +88,7 @@
   }
 
   function showError(message) {
-    console.error('Owner attendance:', message);
+    console.error('Staff attendance:', message);
     var host = document.querySelector('[data-attendance-channel]');
     if (!host) return;
     var notice = host.querySelector('[data-owner-attendance-error]');
@@ -286,7 +286,7 @@
 
   function init() {
     var host = document.querySelector(
-      '[data-attendance-channel][data-actor="owner"]'
+      '[data-attendance-channel][data-actor="owner"], [data-attendance-channel][data-actor="admin"]'
     );
     if (!host) return;
     var form = document.createElement('form');
@@ -320,7 +320,7 @@
     refresh();
     // Refresh every 30 seconds.
     refreshTimer = window.setInterval(refresh, REFRESH_MS);
-    // Refresh when the Owner returns to this browser tab.
+    // Refresh when staff return to this browser tab.
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
         refresh();

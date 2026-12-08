@@ -16,6 +16,8 @@ Run `supabase-feedback-migration.sql` as well to add rating, target, and review-
 
 Run `supabase-booking-payments.sql` after the dashboard migration for member checkout, scheduling, owner review and staff revenue reports. It preserves existing payments and adds the default recurring calendar times for the starter classes. Dated schedules take precedence for that class and day. The single-session calendar price comes from the smallest session pack, divided by its session count.
 
+Run `supabase-staff-calendar.sql` for the owner and admin calendars. Class events use `tbl_schedule` so they appear in booking slots; training, maintenance and holiday events use the new `staff_calendar_event` table. Run this migration before saving those event types. The class selector lists active rows from `tbl_classes`.
+
 Members can reserve a place and pay at the desk, or submit a receipt reference for a payment already made. An owner verifies the receipt in Payment Management. Reports count verified amounts on the date of verification in Asia/Manila (older records use their payment date). Undoing verification removes that amount from revenue.
 
 ## 2. Configure the website

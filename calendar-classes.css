@@ -65,3 +65,5 @@
 
 /* admin / owner: the class cards sit under the event form, so give them some air */
 #event-form + .day-classes { margin-top: 18px; }
+.event-card button { border: 0; background: none; color: #163554; padding: 0; font: 600 0.82rem var(--font-body, Inter, sans-serif); cursor: pointer; }
+.event-card button:hover { text-decoration: underline; }
