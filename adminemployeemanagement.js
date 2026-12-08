@@ -185,7 +185,7 @@
     var show = LOGIN_POSITIONS.indexOf(f.position.value) !== -1;
     Array.prototype.forEach.call(form.querySelectorAll('[data-login]'), function (n) { n.style.display = show ? '' : 'none'; });
     $('emp-login-hint').textContent = accountOf(editing) ? 'Leave the password blank to keep the current one.'
-      : editing ? 'No login yet. Enter an email and password to create one.'
+      : editing ? 'No Account yet. Enter an email and password to create one.'
       : 'The employee will sign in with this email and password.';
   }
 
