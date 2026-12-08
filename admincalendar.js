@@ -10,7 +10,7 @@
   const form = $('event-form'), list = $('event-list'), saveButton = $('save-event');
   let db, classes = [], trainers = [];
   let selectedDate = '', selectedCell = null, loaded = false;
-  let slotVersion = 0;
+  let slotVersion = 0, editingId = null;
 
   function iso(day) { return year + '-' + String(+monthSelect.value + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0'); }
   function time(value) { return String(value || '').slice(0, 5); }
@@ -30,6 +30,56 @@
     classSelect.value = ''; trainerSelect.value = ''; $('repeat').value = '0';
     $('start-time').value = ''; $('end-time').value = '';
     list.replaceChildren();
+    setEditing(null);
+  }
+  // Edit mode: the form updates one existing class instead of creating new ones.
+  function setEditing(id) {
+    editingId = id;
+    saveButton.textContent = id ? 'Update Event' : 'Save Event';
+    $('repeat').disabled = !!id;
+    const repeat = $('repeat').closest('label') || document.querySelector('label[for="repeat"]');
+    if (repeat) repeat.style.display = id ? 'none' : '';
+    $('repeat').style.display = id ? 'none' : '';
+    let cancel = $('cancel-edit');
+    if (id && !cancel) {
+      cancel = document.createElement('button'); cancel.id = 'cancel-edit'; cancel.type = 'button';
+      cancel.className = 'btn-cancel-edit'; cancel.textContent = 'Cancel';
+      cancel.addEventListener('click', resetForm);
+      saveButton.insertAdjacentElement('afterend', cancel);
+    }
+    if (!id && cancel) cancel.remove();
+  }
+  async function startEdit(scheduleId) {
+    if (!db) return;
+    const result = await db.from('tbl_schedule').select('scheduleid,classesid,trainerid,time,duration_minutes')
+      .eq('scheduleid', scheduleId).maybeSingle();
+    if (result.error || !result.data) { window.alert('Could not load this class: ' + (result.error ? result.error.message : 'not found')); return; }
+    const row = result.data, start = time(row.time), mins = Number(row.duration_minutes) || 60;
+    const end = Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + mins;
+    classSelect.value = String(row.classesid); trainerSelect.value = String(row.trainerid || '');
+    $('start-time').value = start;
+    $('end-time').value = String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
+    list.replaceChildren();
+    setEditing(scheduleId);
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  async function removeSlot(slot) {
+    if (!db || !slot.schedule_id) return;
+    if (!window.confirm('Delete ' + slot.class_name + ' at ' + label(slot.starts) + '?')) return;
+    try {
+      const [b, a] = await Promise.all([
+        db.from('tbl_booking').select('scheduleid', { count: 'exact', head: true }).eq('scheduleid', slot.schedule_id),
+        db.from('tbl_memberattendance').select('scheduleid', { count: 'exact', head: true }).eq('scheduleid', slot.schedule_id)
+      ]);
+      if (b.error) throw b.error;
+      if (a.error) throw a.error;
+      if ((b.count || 0) + (a.count || 0) > 0) throw new Error('Members already booked or attended this class, so it cannot be deleted.');
+      const result = await db.from('tbl_schedule').delete().eq('scheduleid', slot.schedule_id);
+      if (result.error) throw result.error;
+      if (editingId === slot.schedule_id) resetForm();
+      list.textContent = 'Class deleted.';
+      await loadSlots();
+    } catch (error) { window.alert('Could not delete class: ' + error.message); }
   }
   function selectDate(cell, day) {
     if (selectedCell) selectedCell.classList.remove('is-selected');
@@ -74,6 +124,16 @@
       if (slot.filled >= slot.capacity) {
         const full = document.createElement('span'); full.className = 'cls-card__tag';
         full.textContent = 'Full'; card.appendChild(full);
+      }
+      if (slot.schedule_id) {
+        const actions = document.createElement('div'); actions.className = 'cls-card__actions';
+        const edit = document.createElement('button'); edit.type = 'button';
+        edit.className = 'cls-card__edit'; edit.textContent = 'Edit';
+        edit.addEventListener('click', () => startEdit(slot.schedule_id));
+        const del = document.createElement('button'); del.type = 'button';
+        del.className = 'cls-card__delete'; del.textContent = 'Delete';
+        del.addEventListener('click', () => removeSlot(slot));
+        actions.append(edit, del); card.appendChild(actions);
       }
       host.appendChild(card);
     });
@@ -127,6 +187,23 @@
     if (!classesid || !trainerid) { window.alert(!classesid ? 'Select a class.' : 'Select a trainer.'); return; }
     if (!start || !end || end <= start) { window.alert('Choose a start and end time on the same day.'); return; }
     const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    if (editingId) {
+      saveButton.disabled = true;
+      try {
+        const dup = await db.from('tbl_schedule').select('scheduleid,time').eq('classesid', classesid)
+          .eq('scheduledate', selectedDate).neq('scheduleid', editingId);
+        if (dup.error) throw dup.error;
+        if (dup.data.some(r => time(r.time) === start)) throw new Error('That class is already scheduled at this time.');
+        const upd = await db.from('tbl_schedule').update({ classesid, trainerid, time: start,
+          duration_minutes: minutes(end) - minutes(start), from_timetable: false }).eq('scheduleid', editingId);
+        if (upd.error) throw upd.error;
+        resetForm();
+        list.textContent = 'Class updated.';
+        await loadSlots();
+      } catch (error) { window.alert('Could not update class: ' + error.message); }
+      finally { saveButton.disabled = false; }
+      return;
+    }
     const dates = repeatDates(Number($('repeat').value));
     saveButton.disabled = true;
     try {

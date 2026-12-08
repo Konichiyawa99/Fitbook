@@ -108,9 +108,11 @@
     thead.appendChild(htr); table.appendChild(thead);
     var tbody = el('tbody'); table.appendChild(tbody);
     scroll.appendChild(table);
+    // same as the Attendance page: the blue header always shows, the message sits under it
     var empty = el('p', 'ac-empty', 'Loading attendance\u2026');
+    scroll.appendChild(empty);
 
-    card.appendChild(head); card.appendChild(scroll); card.appendChild(empty);
+    card.appendChild(head); card.appendChild(scroll);
     container.appendChild(card);
 
     var rows = [];
@@ -136,7 +138,6 @@
         tr.appendChild(st);
         tbody.appendChild(tr);
       });
-      scroll.hidden = !shown.length;
       empty.hidden = !!shown.length;
       if (!shown.length) empty.textContent = 'No attendance recorded for this period.';
     }
@@ -160,7 +161,7 @@
         draw();
       }).catch(function (err) {
         console.error('Could not load the attendance log:', err);
-        rows = []; tbody.textContent = ''; scroll.hidden = true; empty.hidden = false;
+        rows = []; tbody.textContent = ''; empty.hidden = false;
         empty.textContent = 'The attendance log could not be loaded right now.';
       }).then(function () { busy = false; });
     }

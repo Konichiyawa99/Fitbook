@@ -64,6 +64,22 @@
 }
 
 /* admin / owner: the class cards sit under the event form, so give them some air */
-#event-form + .day-classes { margin-top: 18px; }
+#event-form + .day-classes { margin-top: 12px; }
+/* the form must not stretch to fill the panel, otherwise the class card is pushed to the bottom */
+#event-form { flex: 0 0 auto; }
+.app-aside--schedule { justify-content: flex-start; }
+
+/* admin / owner: Edit and Delete on each class card */
+.cls-card__actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; }
+.cls-card__edit, .cls-card__delete {
+  border: 0; border-radius: 6px; padding: 5px 14px; cursor: pointer;
+  font: 700 0.78rem/1.4 var(--font-body, Inter, sans-serif);
+}
+.cls-card__edit { background: #163554; color: #fff; }
+.cls-card__edit:hover { background: #244f7f; }
+.cls-card__delete { background: #fff; color: #b3261e; box-shadow: inset 0 0 0 1px #e3a7a3; }
+.cls-card__delete:hover { background: #fdeceb; }
+.btn-cancel-edit { margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; background: #fff; color: #163554; font-weight: 600; cursor: pointer; }
+
 .event-card button { border: 0; background: none; color: #163554; padding: 0; font: 600 0.82rem var(--font-body, Inter, sans-serif); cursor: pointer; }
 .event-card button:hover { text-decoration: underline; }
