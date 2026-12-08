@@ -26,7 +26,7 @@
     toast.classList.add('is-visible');
     toast.classList.toggle('is-error', !!isError);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.classList.remove('is-visible'); }, 3000);
+    toastTimer = setTimeout(function () { toast.classList.remove('is-visible'); }, isError ? 10000 : 3000);
   }
 
   function el(tag, attrs, text) {
@@ -527,8 +527,14 @@
       .select('trainerid,employeeid,firstname,lastname,email,specialty,specialties')
       .eq('userid', accountResult.data.userid)
       .maybeSingle();
-    if (trainerResult.error) throw trainerResult.error;
-    var trainer = trainerResult.data;
+    var trainer = null;
+    if (trainerResult.error) {
+      // not fatal: personal details come from tbl_user, so the page should still work
+      console.error('Could not read tbl_trainer:', trainerResult.error);
+      showToast('Could not load your trainer details: ' + trainerResult.error.message, true);
+    } else {
+      trainer = trainerResult.data;
+    }
 
     if (!trainer) {
       showToast('No trainer profile is linked to this account yet. Please contact an admin.', true);
