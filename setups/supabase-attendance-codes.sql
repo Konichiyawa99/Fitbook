@@ -16,7 +16,7 @@ begin
   select m.memberid into v_member from public.tbl_member m
   join public.tbl_user u on u.userid = m.userid where u.authid = auth.uid();
   if v_member is null then raise exception 'Member account required'; end if;
-  if p_code !~ '^GTG-[A-F0-9]{8}$' then raise exception 'Invalid attendance code'; end if;
+  if p_code !~ '^[A-HJ-NP-Z2-9]{6}$' then raise exception 'Invalid attendance code'; end if;
   delete from public.gtg_attendance_code where memberid = v_member or expires_at < now();
   insert into public.gtg_attendance_code(code,memberid,expires_at)
   values (p_code,v_member,now() + interval '5 minutes');

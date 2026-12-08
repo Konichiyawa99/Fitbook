@@ -133,9 +133,7 @@
     async function generate() {
       var who = me();
       var exp = Date.now() + LIFETIME_MS;
-      var bytes = new Uint8Array(4);
-      window.crypto.getRandomValues(bytes);
-      var nonce = 'GTG-' + Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').toUpperCase();
+      var nonce = randomPart();
       try {
         var client = await window.GTG_SUPABASE_READY;
         var result = await client.rpc('issue_attendance_code', { p_code: nonce });
@@ -153,7 +151,7 @@
 
     btn.addEventListener('click', generate);
     var existing = load();
-    if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^GTG-[A-F0-9]{8}$/.test(existing.code)) show(existing);
+    if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^[A-HJ-NP-Z2-9]{6}$/.test(existing.code)) show(existing);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
