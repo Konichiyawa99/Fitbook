@@ -43,9 +43,15 @@
     lastSnapshot = snapshot;
     enrollments = Pay.list().filter(p => p.enrollment).map(p => p.enrollment);
     if (draftEnr) enrollments.unshift(draftEnr);
+    if (focusDate && /^\d{4}-\d{2}-\d{2}$/.test(focusDate) && active() && active().booked[focusDate]) {
+      var fp = focusDate.split('-');
+      monthSelect.value = String(Number(fp[1]) - 1);
+      selectedDate = { month: Number(fp[1]) - 1, day: Number(fp[2]) };
+      focusDate = null;
+    }
     renderBanner(); renderGrid(); renderAside(false);
   }
-  async function persist(enr,key,session) {
+  async function persist(enr,key,session,replaceKey) {
     if (enr === draftEnr) {   // not paid yet: keep the picked dates in this browser until payment
       if (session) enr.booked[key] = session;
       else delete enr.booked[key];
@@ -53,8 +59,9 @@
       return true;
     }
     try {
-      await Pay.rpc('save_package_session',{p_id:Number(enr.paymentId),p_day:key,p_session:session});
-      if (session) enr.booked[key] = session;
+      await Pay.rpc('save_package_session',{p_id:Number(enr.paymentId),p_day:key,p_session:session,p_replace:replaceKey || null});
+      if (replaceKey) delete enr.booked[replaceKey];
+      if (session) enr.booked[key] = Object.assign({ status: 'pending' }, session);   // a new / changed session waits for the trainer again
       else delete enr.booked[key];
       return true;
     } catch (err) { window.alert(err.message || 'Session could not be saved.'); return false; }
@@ -68,7 +75,16 @@
   var banner = document.getElementById('pay-banner');
   function payOf(enr) { return (enr && enr.paymentId && Pay) ? Pay.get(enr.paymentId) : null; }
   function payRejected() { var p = payOf(active()); return !!p && p.status === 'rejected'; }
+  function renderMyScheduleButton() {
+    var wrap = document.getElementById('my-schedule-wrap');
+    if (!wrap) return;
+    var paid = !draftEnr && Pay.list().some(function (p) { return p.enrollment && p.status !== 'rejected'; });
+    wrap.hidden = !paid;
+    var enr = active();
+    document.getElementById('my-schedule-btn').href = 'myschedule.html' + (enr && enr.paymentId ? '?pay=' + encodeURIComponent(enr.paymentId) : '');
+  }
   function renderBanner() {
+    renderMyScheduleButton();
     if (!banner) return;
     if (draftEnr) {
       var picked = bookedCount(draftEnr);
@@ -102,10 +118,23 @@
   }
 
   var selectedDate = null;
+  var replacing = null;      // key of a REJECTED session the member is moving to a different date
+  var focusDate = new URLSearchParams(location.search).get('date');   // from My Schedule
   var menuKey = null;
   var longPressTimer = null;
   var suppressClick = false;
 
+  var STATUS_TEXT = {
+    pending:   ['Waiting for trainer',  'Your trainer has not answered yet. You can still edit or cancel this session until they confirm it.'],
+    confirmed: ['Confirmed by trainer', 'Your trainer accepted this session. It can no longer be edited or refunded.'],
+    rejected:  ['Rejected by trainer',  'Your trainer could not take this session. It cannot be cancelled, but you can change it or pick a different date.']
+  };
+  function statusOf(sess) { return sess && STATUS_TEXT[sess.status] ? sess.status : null; }   // drafts have no status
+  function statusHtml(sess) {
+    var st = statusOf(sess);
+    if (!st) return '';
+    return '<p><span class="ms-chip ms-chip--' + st + '">' + STATUS_TEXT[st][0] + '</span></p><p class="ms-note">' + STATUS_TEXT[st][1] + '</p>';
+  }
   function bookedOf(enr) { return enr ? enr.booked : {}; }
   function bookedCount(enr) { return Object.keys(bookedOf(enr)).length; }
   function sessionsLeft(enr) { return enr.total === null ? Infinity : enr.total - bookedCount(enr); }
@@ -155,7 +184,10 @@
 
   function hideMenu() { menu.hidden = true; menuKey = null; }
   function openMenu(key, x, y) {
+    var sess = bookedOf(active())[key];
+    if (statusOf(sess) === 'confirmed') return;   // accepted by the trainer: no edit, no refund
     menuKey = key;
+    menu.querySelector('[data-act="cancel"]').hidden = statusOf(sess) === 'rejected';   // rejected: change only
     menu.hidden = false;
     menu.style.left = Math.min(x, window.innerWidth - 170) + 'px';
     menu.style.top = Math.min(y, window.innerHeight - 100) + 'px';
@@ -196,13 +228,15 @@
         // past dates, no enrollment, or every enrolled session already scheduled -> can't pick a free date
         var limit = lastPickable();
         if (limit && date >= limit) btn.disabled = true;
-        if ((date < startOfTomorrow && !booked[key]) || !enr || payRejected() || (!booked[key] && sessionsLeft(enr) <= 0)) btn.disabled = true;
+        if ((date < startOfTomorrow && !booked[key]) || !enr || payRejected() || (!booked[key] && sessionsLeft(enr) <= 0 && !replacing)) btn.disabled = true;
         if (date.getTime() === startOfToday.getTime()) btn.classList.add('is-today');
         if (selectedDate && selectedDate.month === month && selectedDate.day === day) btn.classList.add('is-selected');
         if (booked[key]) btn.classList.add('has-booking');
+        if (statusOf(booked[key])) btn.classList.add('has-booking--' + statusOf(booked[key]));
 
         btn.addEventListener('click', function () {
           if (suppressClick) { suppressClick = false; return; }
+          if (booked[key]) replacing = null;
           selectedDate = { month: month, day: day };
           renderGrid();
           renderAside(false);
@@ -244,6 +278,15 @@
       return;
     }
 
+    if (!selectedDate && replacing) {
+      var rp = replacing.split('-');
+      aside.innerHTML = '<p class="sched-empty">Pick a new date</p>' +
+        '<p class="sched-left sched-left--center">Replacing your rejected session on ' + MONTHS[Number(rp[1]) - 1] + ' ' + Number(rp[2]) + '<br>' + counterText(enr) + '</p>' +
+        '<div class="sched-row"><button type="button" class="sched-apply sched-apply--ghost" id="sched-stop-replace" style="color:#163050">Never mind</button></div>';
+      document.getElementById('sched-stop-replace').addEventListener('click', function () { replacing = null; renderGrid(); renderAside(false); });
+      return;
+    }
+
     if (!selectedDate) {
       aside.innerHTML = '<p class="sched-empty">' + (sessionsLeft(enr) <= 0 ? 'All sessions scheduled' : 'Select a Date') + '</p>' +
         '<p class="sched-left sched-left--center">' + enrLabel(enr) + '<br>' + counterText(enr) + '</p>';
@@ -254,17 +297,34 @@
     var existing = booked[key];
     var dateText = MONTHS[selectedDate.month] + ' ' + selectedDate.day + ', ' + year;
 
+    var exStatus = statusOf(existing);
+    if (existing && exStatus === 'confirmed') editing = false;   // accepted by the trainer: read only
+
     if (existing && !editing) {
-      aside.innerHTML =
-        '<h2 class="sched-date-title">Booked Session</h2>' +
-        detailsHtml(dateText, existing.time, enr, existing.type, existing.level, existing.trainer) +
-        '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>' +
-        '<div class="sched-row">' +
+      var buttons = '';
+      if (exStatus === 'confirmed') buttons = '';
+      else if (exStatus === 'rejected') {
+        buttons = '<div class="sched-row">' +
+          '<button type="button" class="sched-apply" id="sched-move">Pick a different date</button>' +
+          '<button type="button" class="sched-apply sched-apply--ghost" id="sched-edit" style="color:#163050">Change time / trainer</button>' +
+        '</div>';
+      } else {
+        buttons = '<div class="sched-row">' +
           '<button type="button" class="sched-apply" id="sched-edit">Edit</button>' +
           '<button type="button" class="sched-apply sched-apply--ghost" id="sched-cancel">Cancel session</button>' +
         '</div>';
-      document.getElementById('sched-edit').addEventListener('click', function () { renderAside(true); });
-      document.getElementById('sched-cancel').addEventListener('click', function () { cancelSession(key); });
+      }
+      aside.innerHTML =
+        '<h2 class="sched-date-title">Booked Session</h2>' +
+        detailsHtml(dateText, existing.time, enr, existing.type, existing.level, existing.trainer) +
+        statusHtml(existing) +
+        '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>' + buttons;
+      var editBtn = document.getElementById('sched-edit');
+      if (editBtn) editBtn.addEventListener('click', function () { renderAside(true); });
+      var cancelBtn = document.getElementById('sched-cancel');
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { cancelSession(key); });
+      var moveBtn = document.getElementById('sched-move');
+      if (moveBtn) moveBtn.addEventListener('click', function () { replacing = key; selectedDate = null; renderGrid(); renderAside(false); });
       return;
     }
 
@@ -355,11 +415,12 @@
         document.getElementById('sched-error').hidden = false;
         return;
       }
-      if (!existing && sessionsLeft(enr) <= 0) return;   // no sessions left
+      if (!existing && sessionsLeft(enr) <= 0 && !replacing) return;   // no sessions left
       this.disabled = true;
-      var saved = await persist(enr,key,{type:type,level:level,time:pickedTime,trainer:pickedTrainer});
+      var saved = await persist(enr,key,{type:type,level:level,time:pickedTime,trainer:pickedTrainer},existing ? null : replacing);
       this.disabled = false;
       if (!saved) return;
+      replacing = null;
       renderGrid();
       aside.innerHTML =
         '<h2 class="sched-date-title">' + (existing ? 'Session updated!' : (draftEnr ? 'Date added!' : 'Session booked!')) + '</h2>' +
@@ -402,7 +463,7 @@
                 window.alert('Your payment was sent, but some dates could not be saved:\n' + failed.join('\n') + '\nPlease pick them again.');
                 window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id);
               } else {
-                window.location.href = 'payments.html?pay=' + encodeURIComponent(payment.id);
+                window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id);
               }
             });
           }
@@ -423,6 +484,7 @@
 
   async function cancelSession(key) {
     var enr = active();
+    if (statusOf(bookedOf(enr)[key]) === 'rejected' || statusOf(bookedOf(enr)[key]) === 'confirmed') return;   // no cancelling / refunds after the trainer answered
     var parts = key.split('-');
     var label = MONTHS[Number(parts[1])-1] + ' ' + parts[2] + ', ' + year;
     if (!window.confirm('Cancel your ' + enr.className + ' session on ' + label + '?')) return;

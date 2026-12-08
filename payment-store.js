@@ -32,7 +32,7 @@
     if (row.item_kind === 'package') {
       var booked = {};
       (b.package_session || []).forEach(function (s) {
-        booked[s.day] = { type: s.session_type, level: s.difficulty, time: clockTime(s.starts), trainer: s.trainer };
+        booked[s.day] = { type: s.session_type, level: s.difficulty, time: clockTime(s.starts), trainer: s.trainer, status: s.trainer_status || 'pending' };
       });
       enr = { id: id, paymentId: id, classKey: details.classKey, className: name, variantLabel: details.variant,
         pkgLabel: row.package_label, total: b.session_limit, booked: booked };
@@ -56,7 +56,7 @@
     }
     var loaded = [];
     for (var start = 0; ; start += 500) {
-      var query = db.from('tbl_payment').select('paymentid,memberid,paymentstatus,paymentdate,checked_at,item_kind,item_name,package_label,amountpaid,paymentmethod,referenceno,contact_email,order_details,tbl_member(firstname,lastname),tbl_subscriptionplan(planname),tbl_booking(scheduleid,session_limit,tbl_schedule(scheduledate,tbl_classes(classesname)),package_session(day,starts,trainer,session_type,difficulty))')
+      var query = db.from('tbl_payment').select('paymentid,memberid,paymentstatus,paymentdate,checked_at,item_kind,item_name,package_label,amountpaid,paymentmethod,referenceno,contact_email,order_details,tbl_member(firstname,lastname),tbl_subscriptionplan(planname),tbl_booking(scheduleid,session_limit,tbl_schedule(scheduledate,tbl_classes(classesname)),package_session(day,starts,trainer,session_type,difficulty,trainer_status))')
         .order('paymentid',{ascending:false}).range(start,start+499);
       if (!owner) query = query.eq('memberid',memberId);
       var result = await query;

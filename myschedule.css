@@ -1,0 +1,49 @@
+/* My Schedule: button, status chips and status colours (booking.html, myschedule.html, trainermyschedule.html) */
+
+.sched-topbar { display: flex; justify-content: flex-end; margin: 0 0 0.8rem; }
+.sched-topbar[hidden] { display: none; }
+.sched-my-btn {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.55rem 1.3rem; border-radius: 999px;
+  background: #163050; color: #fff; font-weight: 700; font-size: 0.9rem; text-decoration: none;
+  transition: background .15s ease;
+}
+.sched-my-btn:hover { background: #1f4670; }
+.sched-my-btn:focus-visible { outline: 3px solid #7aa7d6; outline-offset: 2px; }
+.sched-my-btn svg { width: 16px; height: 16px; }
+
+/* booked dates on the calendar, coloured by the trainer's decision */
+.big-calendar__cell.has-booking--pending::before   { background: #e0a526; }
+.big-calendar__cell.has-booking--confirmed::before { background: #2e9e57; }
+.big-calendar__cell.has-booking--rejected::before  { background: #d6453d; }
+
+.ms-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.8rem 0 0; font-size: 0.78rem; color: #6a6a68; }
+.ms-legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.35rem; background: var(--dot); }
+
+/* status chip + session cards in the side panel */
+.ms-chip {
+  display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+}
+.ms-chip--pending   { background: #fdf0cf; color: #7a5600; }
+.ms-chip--confirmed { background: #d9f2e0; color: #1d6a35; }
+.ms-chip--rejected  { background: #fbdcdc; color: #a3261c; }
+.ms-card { padding: 0.9rem 0; border-top: 1px solid #dcdcda; }
+.ms-card:first-of-type { border-top: 0; padding-top: 0; }
+.ms-card__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.6rem; }
+.ms-card__head strong { font-size: 0.95rem; }
+.ms-note { margin: 0.2rem 0 0.7rem; font-size: 0.8rem; line-height: 1.45; color: #5a5a58; }
+.ms-card .sched-apply { text-decoration: none; display: inline-block; }
+
+/* trainer: session requests panel */
+.req-panel { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid #dcdcda; }
+.req-panel h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.req-item { padding: 0.7rem 0; border-top: 1px solid #ececea; font-size: 0.85rem; line-height: 1.45; }
+.req-item:first-of-type { border-top: 0; }
+.req-item__top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.req-item__actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.req-btn { border: 0; border-radius: 999px; padding: 0.4rem 1.1rem; font: inherit; font-weight: 700; cursor: pointer; color: #fff; background: #2e9e57; }
+.req-btn--reject { background: #ececea; color: #c0392b; }
+.req-btn:disabled { opacity: 0.5; cursor: default; }
+.req-empty, .req-error { margin: 0; font-size: 0.82rem; color: #8a8a88; }
+.req-error { color: #c0392b; }
