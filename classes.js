@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           var count = Number(row[0]);
           var single = count === 1;
           return {
+            unit: 'session', units: count,
             group: 'Basic Classes',
             text: single ? 'Gym use' : count + ' sessions',
             label: single ? 'Walk-in · Gym use' : 'Basic Classes · ' + count + ' sessions',
@@ -97,6 +98,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         }).concat(months.map(function (row) {
           var count = Number(row[0]);
           return {
+            unit: 'month', units: count,
             group: 'All-Inclusive',
             text: count + (count === 1 ? ' month' : ' months'),
             label: 'All-Inclusive · ' + count + (count === 1 ? ' month' : ' months'),
@@ -106,10 +108,10 @@ document.addEventListener('DOMContentLoaded', async function () {
       } else {
         var packages = sessions.map(function (row) {
           var count = Number(row[0]);
-          return { label: count + (count === 1 ? ' Session' : ' Sessions'), price: Number(row[1]) };
+          return { unit: 'session', units: count, label: count + (count === 1 ? ' Session' : ' Sessions'), price: Number(row[1]) };
         }).concat(months.map(function (row) {
           var count = Number(row[0]);
-          return { label: count + (count === 1 ? ' Month' : ' Months'), price: Number(row[1]) };
+          return { unit: 'month', units: count, label: count + (count === 1 ? ' Month' : ' Months'), price: Number(row[1]) };
         }));
         PACKAGES[record.class_key] = packages;
         if (record.class_key === 'boxing') {
@@ -456,30 +458,14 @@ document.addEventListener('DOMContentLoaded', async function () {
       total: sessAmount + extraAmount() + equipmentTotal(),
       what: what,
       kind: 'class',
+      purchase: { kind: 'package', classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
+        extra: extraSessions, variant: bookedVariant, equipment: Object.fromEntries(equipment.map(function (item) { return [item.id, item.qty]; })) },
       className: bookedClassName,
       category: pkgText,
       sessions: enrolled,
       doneLabel: 'View payment status',
       onConfirm: function (payment) {
-        // save the enrollment (linked to the payment record, which starts as pending)
-        var enr = {
-          id: String(Date.now()),
-          paymentId: payment.id,
-          className: bookedClassName,
-          classKey: bookedClassKey,
-          variantLabel: bookedVariant,
-          pkgLabel: bookedPkg,
-          total: enrolled,
-          booked: {}
-        };
-        try {
-          var list = JSON.parse(localStorage.getItem('gtg_enrollments') || '[]');
-          list.push(enr);
-          localStorage.setItem('gtg_enrollments', JSON.stringify(list));
-          localStorage.setItem('gtg_active_enrollment', enr.id);
-        } catch (err) { /* storage unavailable: booking page will ask to enroll again */ }
-
-        function goBook() { window.location.href = 'booking.html'; }
+        function goBook() { window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id); }
 
         // 3) ask if they want to share their measurements (optional), then 4) pick the sessions
         function askMeasurements() {

@@ -498,11 +498,21 @@
       reader.readAsDataURL(file);
     });
 
+    // their name sits above the Upload photo button and follows what is typed in First / Last name
+    var nameLine = h('p', { class: 'tp-photo__name', text: '' });
+    function showName() {
+      var n = (firstIn.value.trim() + ' ' + lastIn.value.trim()).trim();
+      nameLine.textContent = n || (isNew ? 'New trainer' : 'Trainer');
+    }
+    firstIn.addEventListener('input', showName);
+    lastIn.addEventListener('input', showName);
+    showName();
+
     var uploadBtn = h('button', { type: 'button', class: 'tm-btn tm-btn--ghost', onclick: function () { fileIn.click(); } }, ['Upload photo']);
 
     var form = h('form', { class: 'tp-card tp-form', novalidate: true, 'aria-label': isNew ? 'Add trainer' : 'Edit ' + (t.first || 'trainer') }, [
       h('h2', { class: 'tm-panel__title', text: 'Profile' }),
-      h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [uploadBtn, fileIn])   /* upload only: no image-link box */]),
+      h('div', { class: 'tp-photo' }, [preview, h('div', { class: 'tp-photo__ctl' }, [nameLine, uploadBtn, fileIn])   /* upload only: no image-link box */]),
       field('First name', firstIn),
       field('Last name', lastIn),
       CAN_RATE ? field('Rating', ratingIn) : null,
