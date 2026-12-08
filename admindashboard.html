@@ -37,9 +37,9 @@
       </summary>
       <div class="settings-panel">
         <div class="settings-panel__profile">
-          <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
+          <img alt="" />
           <div>
-            <p class="settings-panel__profile-name">Santos, Rue</p>
+            <p class="settings-panel__profile-name">Loading…</p>
             <p class="settings-panel__profile-sub">Admin</p>
           </div>
         </div>
@@ -76,7 +76,7 @@
 
   <main class="app-main">
 
-    <h1 class="page-title">Good morning, Rue!</h1>
+    <h1 class="page-title" id="greeting">Welcome!</h1>
     <p class="page-subtitle page-subtitle--keep">Here's today's gym performance and operational summary.</p>
 
     <div class="stat-row">
@@ -118,25 +118,25 @@
 
   <aside class="app-aside" aria-label="Profile summary">
     <div class="profile-card">
-      <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=150&q=80" alt="" />
+      <img alt="" />
       <div>
-        <p class="profile-card__name">Santos, Rue</p>
-        <p class="profile-card__age">20 years old</p>
+        <p class="profile-card__name">Loading…</p>
+        <p class="profile-card__age"></p>
       </div>
     </div>
 
     <dl class="profile-stats">
       <div>
         <dt>Height</dt>
-        <dd>6'1</dd>
+        <dd>—</dd>
       </div>
       <div>
         <dt>Weight</dt>
-        <dd>65 kg</dd>
+        <dd>—</dd>
       </div>
       <div>
         <dt>Gender</dt>
-        <dd>Female</dd>
+        <dd>—</dd>
       </div>
     </dl>
 
@@ -170,6 +170,7 @@
 </script>
 <script src="supabase-client.js"></script>
 <script src="auth.js"></script>
+<script src="admin-shell-profile.js?v=1"></script>
 <script src="payment-store.js?v=20"></script>
 <script src="dashboard-revenue.js"></script>
 <script src="logout.js?v=1"></script>
