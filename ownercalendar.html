@@ -115,14 +115,6 @@ rel="stylesheet">
 
     <div class="schedule-card__body" id="event-form" style="display:none;">
 
-      <label for="event-type">Event Type</label>
-      <select id="event-type">
-        <option value="Class">Class</option>
-        <option value="Training">Personal Training</option>
-        <option value="Maintenance">Maintenance</option>
-        <option value="Holiday">Holiday</option>
-      </select>
-
       <div id="class-field">
         <label for="class-select">Class</label>
         <select id="class-select">
@@ -153,13 +145,18 @@ rel="stylesheet">
                   placeholder="Enter event details"></textarea>
       </div>
 
-      <button id="save-event" type="button">
+      <label for="repeat">Repeat</label>
+        <select id="repeat">
+            <option value="0">This day only</option>
+            <option value="7">Every week</option>
+            <option value="1">Every day</option>
+        </select>
+
+        <button id="save-event" type="button">
         Save Event
       </button>
-      <hr>
-      <div id="event-list">
-        <h3>Events for Selected Day</h3>
-      </div>
+
+        <p id="event-list" role="status"></p>
     </div>
   </aside>
 </div>
@@ -172,14 +169,12 @@ rel="stylesheet">
   });
 </script>
 
-<script src="admincalendar.js"></script>
+<script src="admincalendar.js?v=3"></script>
 <script src="calendar-today.js"></script>
 
 <script src="auth.js"></script>
 <script src="owner-shell-profile.js?v=1"></script>
-<script src="schedule.js?v=1"></script>
 <script src="calendar-class-images.js?v=1"></script>
-<script src="calendar-classes.js?v=3"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
 </body>

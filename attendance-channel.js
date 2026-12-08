@@ -207,6 +207,7 @@
 
     var me = identity({ actor: host.getAttribute('data-actor') });
     var seesOthers = me.actor !== 'member';
+    var only = host.getAttribute('data-roles');                    // management pages: show one role only
     var isStaff = seesOthers;                                      // staff can log walk-ins and check people out
 
     host.classList.add('ac-page');
@@ -236,7 +237,7 @@
     var roleSel = el('select', 'select-native'); roleSel.setAttribute('aria-label', 'Role');
     var clsFilter = el('select', 'select-native'); clsFilter.setAttribute('aria-label', 'Class filter');
     filters.appendChild(rangeSel);
-    if (seesOthers) filters.appendChild(roleSel);
+    if (seesOthers && !only) filters.appendChild(roleSel);
     filters.appendChild(clsFilter);
     head.appendChild(title); head.appendChild(filters);
 
@@ -253,7 +254,7 @@
     scroll.appendChild(empty);
     card.appendChild(head); card.appendChild(scroll);
 
-    host.appendChild(bar);
+    if (!only) host.appendChild(bar);
     if (me.actor === 'member') {
       // members: the Attendance QR sits to the right of the log table (wired up by attendance-qr.js)
       var layout = el('div', 'ac-layout');
@@ -326,7 +327,7 @@
     function render() {
       var today = isoOf(new Date()), wk = weekStart();
       var all = read();
-      var visible = all.filter(function (r) { return canSee(me, r); });
+      var visible = all.filter(function (r) { return canSee(me, r) && (!only || r.actor === only); });
 
       live.textContent = visible.filter(function (r) { return !r.timeOut && r.date === today; }).length + ' in the gym now';
 
