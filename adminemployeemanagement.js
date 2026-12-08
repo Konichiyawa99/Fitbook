@@ -1,6 +1,7 @@
 /* GTG Fitness – Employee Management (owner only)
    Lists every employee from Supabase (no sample data, nothing in localStorage); search and filter the list.
-   Adding and editing happen on owneremployeeprofile.html (trainers open the trainer profile page). */
+   Employees only (Admin and Front Desk); trainers are managed on the Trainer Management page.
+   Adding and editing happen on owneremployeeprofile.html. */
 (function () {
   'use strict';
 
@@ -9,7 +10,7 @@
   document.getElementById('op-skeleton').hidden = true;
   document.getElementById('op-content').hidden = false;
 
-  var POSITIONS = ['Front Desk', 'Admin', 'Trainer'];   // the roles employees can have
+  var POSITIONS = ['Front Desk', 'Admin'];   // employees only; trainers are in Trainer Management
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function $(id) { return document.getElementById(id); }
@@ -49,20 +50,20 @@
      Owners are not listed. Run setups/supabase-employee-management.sql once first. */
   var COLS = 'employeeid,userid,firstname,lastname,phonenumber,profile_image_url,position,status,bio,' +
     'shift_start,shift_end,work_days,hire_date,tbl_user(email),' +
-    'tbl_trainer(trainerid,bio,shift_start,shift_end,work_days),tbl_admin(adminid),tbl_owner(ownerid)';
+    'tbl_trainer(trainerid),tbl_admin(adminid),tbl_owner(ownerid)';
 
   function one(x) { return Array.isArray(x) ? x[0] : x; }
   function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
 
   function fromRow(r) {
-    var tr = one(r.tbl_trainer), ad = one(r.tbl_admin), user = one(r.tbl_user) || {};
-    var position = tr ? 'Trainer' : ad ? 'Admin' : (r.position || 'Front Desk');
-    var src = tr || r;
+    var ad = one(r.tbl_admin), user = one(r.tbl_user) || {};
+    var position = ad ? 'Admin' : (r.position || 'Front Desk');
+    var src = r;
     return {
-      id: String(r.employeeid), employeeId: r.employeeid, trainerId: tr ? tr.trainerid : null,
+      id: String(r.employeeid), employeeId: r.employeeid, isTrainer: !!one(r.tbl_trainer),
       first: r.firstname || '', last: r.lastname || '', position: position,
       status: r.status || 'Active', email: user.email || '', phone: r.phonenumber || '',
-      photo: r.profile_image_url || '', bio: (tr && tr.bio) || r.bio || '',
+      photo: r.profile_image_url || '', bio: r.bio || '',
       start: hhmm(src.shift_start), end: hhmm(src.shift_end),
       days: Array.isArray(src.work_days) ? src.work_days : [1, 2, 3, 4, 5], hired: r.hire_date || '',
       isOwner: !!one(r.tbl_owner)
@@ -82,7 +83,10 @@
       return c.from('tbl_employee').select(COLS).order('lastname', { ascending: true });
     }).then(function (res) {
       if (res.error) throw res.error;
-      return (res.data || []).map(fromRow).filter(function (e) { return !e.isOwner; });
+      // Employees only: owners and trainers are not listed here
+      return (res.data || []).map(fromRow).filter(function (e) {
+        return !e.isOwner && !e.isTrainer && e.position !== 'Trainer';
+      });
     });
   }
 
@@ -138,8 +142,7 @@
 
     var actions = el('div', 'tm-details__actions');
     var edit = el('a', 'tm-btn tm-btn--primary', 'Edit details');
-    edit.href = e.trainerId ? 'ownertrainerprofile.html?id=' + encodeURIComponent(e.trainerId)
-                            : 'owneremployeeprofile.html?id=' + encodeURIComponent(e.employeeId);
+    edit.href = 'owneremployeeprofile.html?id=' + encodeURIComponent(e.employeeId);
     actions.appendChild(edit);
     panel.appendChild(actions);
     return panel;

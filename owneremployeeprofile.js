@@ -183,7 +183,7 @@
       if (res.error) throw res.error;
       if (!res.data) { notFound('That employee could not be found.'); return; }
       var e = fromRow(res.data);
-      if (e.trainerId) { window.location.replace('ownertrainerprofile.html?id=' + e.trainerId); return; }
+      if (e.trainerId) { notFound('This person is a trainer. Trainers are managed in Trainer Management.'); return; }
       if (e.isOwner) { notFound('The owner profile is edited from Edit Profile in the settings menu.'); return; }
       emp = e;
       start();
