@@ -10,7 +10,8 @@
   document.getElementById('op-content').hidden = false;
 
   var KEY = 'gtg_employees';
-  var POSITIONS = ['Admin', 'Front Desk', 'Maintenance', 'Cleaner', 'Sales', 'Other'];
+  var POSITIONS = ['Admin', 'Front Desk', 'Trainer'];
+  var DEFAULT_POSITION = 'Front Desk';   // used for new employees and for old saved entries with a removed position
 
   function $(id) { return document.getElementById(id); }
   var body = $('emp-body'), emptyEl = $('emp-empty'), toastEl = $('op-toast');
@@ -60,14 +61,33 @@
       e('e1', 'Santos', 'Rue', 'Admin', '08:00', '17:00', '2025-01-06', 'Active'),
       e('e2', 'Reyes', 'Marco', 'Front Desk', '06:00', '14:00', '2025-03-17', 'Active'),
       e('e3', 'Dela Cruz', 'Anna', 'Front Desk', '14:00', '22:00', '2025-06-02', 'Active'),
-      e('e4', 'Bautista', 'Joel', 'Maintenance', '09:00', '18:00', '2025-08-11', 'On leave'),
-      e('e5', 'Lim', 'Carla', 'Cleaner', '05:00', '13:00', '2026-01-12', 'Active')
+      e('e4', 'Bautista', 'Joel', 'Trainer', '09:00', '18:00', '2025-08-11', 'On leave'),
+      e('e5', 'Lim', 'Carla', 'Trainer', '05:00', '13:00', '2026-01-12', 'Active')
     ];
   }
+
+  // Old saved lists may still use positions that no longer exist (Maintenance, Cleaner, Sales, Other).
+  // Those are moved to the default position so every employee matches the dropdown and the filter.
+  function fixPositions(list) {
+    var changed = false;
+    list.forEach(function (e) {
+      if (POSITIONS.indexOf(e.position) === -1) { e.position = DEFAULT_POSITION; changed = true; }
+    });
+    return changed;
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw !== null) { var list = JSON.parse(raw); if (Array.isArray(list)) return list; }
+      if (raw !== null) {
+        var list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          if (fixPositions(list)) {
+            try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err2) { /* ignore */ }
+          }
+          return list;
+        }
+      }
     } catch (err) { /* use the sample staff */ }
     return seed();
   }
@@ -163,7 +183,7 @@
       f.last.value = e.last; f.first.value = e.first; f.position.value = e.position; f.status.value = e.status;
       f.email.value = e.email; f.phone.value = e.phone; f.start.value = e.start; f.end.value = e.end; f.hired.value = e.hired;
     } else {
-      f.position.value = 'Front Desk'; f.status.value = 'Active';
+      f.position.value = DEFAULT_POSITION; f.status.value = 'Active';
     }
     modal.showModal();
     f.last.focus();
