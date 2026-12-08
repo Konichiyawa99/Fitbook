@@ -22,7 +22,7 @@
 
   var KEY = 'gtg-member-session';
   var cacheKey = KEY + ':' + (function () {
-    try { return JSON.parse(localStorage.getItem('sb-' + (new URL(window.GTG_SUPABASE_CONFIG.url).hostname.split('.')[0]) + '-auth-token')).user.id; }
+    try { var id = sessionStorage.getItem('gtg-tab-auth-id'); return id || 'page'; }
     catch (e) { return 'page'; }
   })();
   var AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent(
