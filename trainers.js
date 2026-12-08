@@ -1,6 +1,6 @@
 /* GTG Fitness - member Trainers page.
-   Reads the public view vw_trainer_public (name, photo, specialties, bio, rating, shift and working days):
-   no email, phone or other private employee details are exposed. Run setups/supabase-trainer-migration.sql first. */
+   Reads the view vw_trainer_public (name, photo, specialties, bio, rating, shift, working days, email and phone).
+   Run setups/supabase-trainer-details-view.sql first. */
 (function () {
   'use strict';
 
@@ -54,7 +54,7 @@
   }
   function fact(dl, label, value) { dl.appendChild(mk('dt', '', label)); dl.appendChild(mk('dd', '', value || '\u2014')); }
 
-  // read-only: members can look, not change anything. No email or phone is shown.
+  // read-only: members can look, not change anything.
   function buildDetails(row) {
     var panel = mk('div', 'tm-panel tm-details');
     var top = mk('div', 'tm-details__top');
@@ -71,6 +71,8 @@
     var dl = mk('dl', 'tm-facts');
     fact(dl, 'Shift', row.shift_start && row.shift_end ? fmtTime(row.shift_start) + ' \u2013 ' + fmtTime(row.shift_end) : '');
     fact(dl, 'Works', days.length === 7 ? 'Every day' : days.map(function (d) { return DAY_NAMES[d]; }).join(', '));
+    fact(dl, 'Email', row.email);
+    fact(dl, 'Phone', row.phone);
     body.appendChild(dl);
     panel.appendChild(body);
     return panel;
@@ -122,13 +124,17 @@
   empty.textContent = 'Loading trainers…';
   empty.hidden = false;
   var BASE = 'trainerid,firstname,lastname,specialty,specialties,photo_url';
+  var DETAILS = ',bio,rating,work_days,shift_start,shift_end';
   window.GTG_SUPABASE_READY.then(function (client) {
-    // ask for the details too; if the view hasn't been updated yet, fall back to the basics
-    return client.from('vw_trainer_public').select(BASE + ',bio,rating,work_days,shift_start,shift_end').order('firstname')
+    // ask for everything; if the view hasn't been updated yet, step back to what it does have
+    return client.from('vw_trainer_public').select(BASE + DETAILS + ',email,phone').order('firstname')
       .then(function (res) {
         if (!res.error) return res;
-        hasDetails = false;
-        return client.from('vw_trainer_public').select(BASE).order('firstname');
+        return client.from('vw_trainer_public').select(BASE + DETAILS).order('firstname').then(function (r2) {
+          if (!r2.error) return r2;
+          hasDetails = false;
+          return client.from('vw_trainer_public').select(BASE).order('firstname');
+        });
       });
   }).then(function (res) {
     if (res.error) throw res.error;
