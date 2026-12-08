@@ -4,47 +4,101 @@
  *   1) Your details   2) Health (current illness)   3) BMI (height + weight)   4) Gym rules
  *
  * Page setup (memberdashboard.html): in <head>   <link rel="stylesheet" href="member-onboarding.css?v=1" />
- *                                     bottom of <body>   <script src="member-onboarding.js?v=6"></script>
- * This works on its own (front-end only). LATER, to connect a backend, define this BEFORE the script:
- *   window.GTG_ONBOARDING = { load, save, rules? }
- *   load()  -> { completed: false, profile: { first, last, age, gender, heightFeet, heightInches, weightKg, goal } }
- *   save(d) -> { ok: true }     d = { first, last, age, gender, hasIllness, illnessTypes ([strings]), illness (extra notes), heightFeet, heightInches,
- *                                     weightKg, bmi, goal ('bulking'|'cutting'|'maintain'), rulesAccepted, rulesAcceptedAt }
- *   rules() -> optional, resolves an array of strings (otherwise window.GTG_GYM_RULES, otherwise DEFAULT_RULES)
+ *                                     bottom of <body>   <script src="member-onboarding.js?v=7"></script>
+ * Reads and saves the signed-in member's profile in Supabase. Existing accounts
+ * are marked complete by setups/supabase-member-onboarding.sql.
  *
  */
 (function () {
   'use strict';
-  var API = window.GTG_ONBOARDING;
-
-  // FRONT-END ONLY MODE (default): with no backend hook defined, "done" is remembered in this browser
-  // (localStorage), SEPARATELY FOR EACH SIGNED-IN ACCOUNT (key = gtg-onboarding-local:<userId>),
-  // so a new account on the same browser still gets the pop-up.
-  // To see it again for every account, run this in the browser console:
-  //   Object.keys(localStorage).filter(function (k) { return k.indexOf('gtg-onboarding-local') === 0; }).forEach(function (k) { localStorage.removeItem(k); })
-  // When the backend is ready, define window.GTG_ONBOARDING = { load, save } before this script (see top of file).
-  if (!API) {
-    var LOCAL_KEY = 'gtg-onboarding-local';
-    var who = function () {                                   // wait (max 4s) for member-session.js to know who is signed in
-      var m = window.GTG_MEMBER;
-      if (!m || !m.ready) return Promise.resolve(null);
-      return Promise.race([m.ready, new Promise(function (r) { setTimeout(r, 4000); })]).then(function () { return m; });
-    };
-    var keyFor = function (m) { return LOCAL_KEY + ':' + ((m && (m.userId || m.email)) || 'guest'); };
-    API = {
-      load: function () {
-        return who().then(function (m) {
-          return { completed: !!localStorage.getItem(keyFor(m)), profile: m ? { first: m.first, last: m.last } : {} };
-        });
-      },
-      save: function (d) {
-        return who().then(function (m) { localStorage.setItem(keyFor(m), JSON.stringify(d)); return { ok: true }; });
-      }
-    };
+  var activeMemberId = null;
+  async function signedInMember() {
+    var client = await window.GTG_SUPABASE_READY;
+    var user = await client.auth.getUser();
+    if (user.error) throw user.error;
+    if (!user.data.user) return null;
+    var account = await client.from('tbl_user').select('usertypeid').eq('authid', user.data.user.id).single();
+    if (account.error) throw account.error;
+    var type = await client.from('tbl_usertype').select('typename').eq('usertypeid', account.data.usertypeid).single();
+    if (type.error) throw type.error;
+    if (String(type.data.typename).toLowerCase() !== 'member') return null;
+    var member = await client.rpc('current_member_id');
+    if (member.error) throw member.error;
+    return member.data ? { client: client, id: member.data } : null;
   }
-  if (typeof API.load !== 'function' || typeof API.save !== 'function') return;
+  async function importOldAnswers(account, member) {
+    var key = 'gtg-onboarding-local:' + member.userid;
+    var old;
+    try { old = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return member; }
+    if (!old || old.rulesAccepted !== true) return member;
+    var patch = {};
+    if (member.age == null && Number.isInteger(old.age) && old.age >= 5 && old.age <= 110) patch.age = old.age;
+    if (!member.sex && ['Female','Male','Other'].includes(old.gender)) patch.sex = old.gender;
+    if (member.height_feet == null && Number.isInteger(old.heightFeet) && old.heightFeet >= 3 && old.heightFeet <= 8 &&
+        Number.isInteger(old.heightInches) && old.heightInches >= 0 && old.heightInches <= 11) {
+      patch.height_feet = old.heightFeet; patch.height_inches = old.heightInches;
+    }
+    if (member.weight_kg == null && Number(old.weightKg) >= 20 && Number(old.weightKg) <= 400) patch.weight_kg = old.weightKg;
+    if (!member.fitness_goal && ['bulking','cutting','maintain'].includes(old.goal)) patch.fitness_goal = old.goal;
+    if (member.has_illness == null && typeof old.hasIllness === 'boolean') {
+      patch.has_illness = old.hasIllness;
+      patch.illness_types = Array.isArray(old.illnessTypes) ? old.illnessTypes.filter(function (v) { return typeof v === 'string'; }).slice(0, 8) : [];
+      patch.illness_notes = typeof old.illness === 'string' ? old.illness.slice(0, 500) : '';
+    }
+    if (!member.rules_accepted_at && !isNaN(Date.parse(old.rulesAcceptedAt))) patch.rules_accepted_at = old.rulesAcceptedAt;
+    if (!member.onboarding_completed_at && patch.rules_accepted_at &&
+        (member.age != null || patch.age != null) && (member.sex || patch.sex) &&
+        (member.height_feet != null || patch.height_feet != null) &&
+        (member.weight_kg != null || patch.weight_kg != null) &&
+        (member.fitness_goal || patch.fitness_goal) &&
+        (member.has_illness != null || patch.has_illness != null)) {
+      patch.onboarding_completed_at = patch.rules_accepted_at;
+    }
+    if (Object.keys(patch).length) {
+      var saved = await account.client.from('tbl_member').update(patch).eq('memberid', account.id).select('memberid').maybeSingle();
+      if (saved.error) throw saved.error;
+      if (!saved.data) throw new Error('Could not import earlier welcome form answers.');
+    }
+    if (member.onboarding_completed_at || patch.onboarding_completed_at) {
+      try { localStorage.removeItem(key); } catch (e) { /* browser storage may be blocked */ }
+    }
+    return Object.assign(member, patch);
+  }
+  var API = {
+    load: async function () {
+      var account = await signedInMember();
+      if (!account) return { completed: true };
+      activeMemberId = account.id;
+      var result = await account.client.from('tbl_member')
+        .select('userid,firstname,lastname,age,sex,height_feet,height_inches,weight_kg,has_illness,fitness_goal,rules_accepted_at,onboarding_completed_at')
+        .eq('memberid', account.id).single();
+      if (result.error) throw result.error;
+      var m = result.data;
+      try { m = await importOldAnswers(account, m); }
+      catch (error) { console.error('[GTG onboarding] could not import earlier answers:', error); }
+      return { completed: !!m.onboarding_completed_at, profile: {
+        first: m.firstname, last: m.lastname, age: m.age, gender: m.sex,
+        heightFeet: m.height_feet, heightInches: m.height_inches,
+        weightKg: m.weight_kg, goal: m.fitness_goal
+      } };
+    },
+    save: async function (d) {
+      var account = await signedInMember();
+      if (!account || account.id !== activeMemberId) throw new Error('Your account changed. Reload and try again.');
+      var result = await account.client.from('tbl_member').update({
+        firstname: d.first, lastname: d.last, age: d.age, sex: d.gender,
+        height_feet: d.heightFeet, height_inches: d.heightInches, weight_kg: d.weightKg,
+        has_illness: d.hasIllness, illness_types: d.illnessTypes, illness_notes: d.illness,
+        fitness_goal: d.goal, rules_accepted_at: d.rulesAcceptedAt,
+        onboarding_completed_at: d.rulesAcceptedAt
+      }).eq('memberid', account.id).is('onboarding_completed_at', null).select('memberid').maybeSingle();
+      if (result.error) throw result.error;
+      if (!result.data) throw new Error('This profile was already completed or could not be saved.');
+      return { ok: true };
+    }
+  };
 
-  /* EDIT THESE to your real house rules (or send them from the backend with API.rules) */
+  /* EDIT THESE to your real house rules (or set window.GTG_GYM_RULES). */
   var DEFAULT_RULES = [
     'Wipe down equipment after every use.',
     'Re-rack weights and return equipment to its place.',
@@ -193,6 +247,7 @@
     set('#member-weight', p.weightKg + ' kg');
     set('#member-gender', p.gender);
     Array.prototype.forEach.call(document.querySelectorAll('[data-member-name]'), function (el) { el.textContent = p.first + ' ' + p.last; });
+    if (window.GTG_MEMBER) window.GTG_MEMBER.update({ first: p.first, last: p.last });
   }
 
   function next() {
@@ -249,7 +304,7 @@
     if (profile.heightInches != null) data.inch = profile.heightInches;
     if (profile.weightKg != null) data.kg = profile.weightKg;
     if (profile.goal) data.goal = profile.goal;
-    Promise.resolve(typeof API.rules === 'function' ? API.rules() : window.GTG_GYM_RULES).then(function (r) {
+    Promise.resolve(window.GTG_GYM_RULES).then(function (r) {
       if (Array.isArray(r) && r.length) rules = r;
     }).catch(function () { /* keep defaults */ }).then(function () {
       build(); step = 0; render();
