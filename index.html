@@ -12,6 +12,19 @@
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
 <link rel="stylesheet" href="home.css" />
+
+<style>
+  /* Mobile fix: the hero text sat on top of the play button and blocked taps.
+     The text now lets taps pass through, the button sits above it, and on phones
+     the button moves up into the free space between the badge and the text. */
+  .hero-content { pointer-events: none; }
+  .hero-play { z-index: 5; }
+
+  @media (max-width: 768px) {
+    .hero { min-height: 480px; }
+    .hero-play { top: 32%; }
+  }
+</style>
 </head>
 <body>
 
