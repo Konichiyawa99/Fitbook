@@ -53,3 +53,39 @@ $$;
 
 revoke all on function public.register_employee_account(uuid,text,text,text,text,text,text,time,time) from public, anon;
 grant execute on function public.register_employee_account(uuid,text,text,text,text,text,text,time,time) to authenticated;
+
+-- Change an existing staff account between Admin and Trainer in one transaction.
+create or replace function public.change_employee_role(p_employee_id integer, p_role text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare
+  v_user_id integer;
+  v_role_id integer;
+begin
+  if not exists (
+    select 1 from public.tbl_user u
+    join public.tbl_usertype t on t.usertypeid = u.usertypeid
+    where u.authid = auth.uid() and lower(t.typename) = 'owner'
+  ) then raise exception 'Owner access required'; end if;
+  if lower(p_role) not in ('admin', 'trainer') then raise exception 'Invalid staff role'; end if;
+  select userid into v_user_id from public.tbl_employee where employeeid = p_employee_id;
+  if v_user_id is null then raise exception 'Employee not found'; end if;
+  select usertypeid into v_role_id from public.tbl_usertype where lower(typename) = lower(p_role) limit 1;
+  if v_role_id is null then raise exception 'Staff role is missing'; end if;
+
+  if lower(p_role) = 'trainer' then
+    delete from public.tbl_admin where employeeid = p_employee_id;
+    if not exists (select 1 from public.tbl_trainer where employeeid = p_employee_id) then
+      insert into public.tbl_trainer (employeeid) values (p_employee_id);
+    end if;
+  else
+    delete from public.tbl_trainer where employeeid = p_employee_id;
+    if not exists (select 1 from public.tbl_admin where employeeid = p_employee_id) then
+      insert into public.tbl_admin (employeeid, role) values (p_employee_id, 'Admin');
+    end if;
+  end if;
+  update public.tbl_user set usertypeid = v_role_id where userid = v_user_id;
+end;
+$$;
+revoke all on function public.change_employee_role(integer,text) from public, anon;
+grant execute on function public.change_employee_role(integer,text) to authenticated;

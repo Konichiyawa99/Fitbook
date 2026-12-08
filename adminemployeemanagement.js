@@ -74,6 +74,14 @@
     }
     return { id: created.data.user.id, employeeId: registered.data };
   }
+  async function changeStaffRole(employeeId, position) {
+    var client = await window.GTG_SUPABASE_READY;
+    var result = await client.rpc('change_employee_role', {
+      p_employee_id: employeeId, p_role: ROLES[position]
+    });
+    if (result.error) throw new Error('Could not change the database role: ' + result.error.message);
+    return null;
+  }
 
   var toastTimer;
   function toast(msg) {
@@ -212,7 +220,7 @@
     var show = LOGIN_POSITIONS.indexOf(f.position.value) !== -1;
     Array.prototype.forEach.call(form.querySelectorAll('[data-login]'), function (n) { n.style.display = show ? '' : 'none'; });
     $('emp-login-hint').textContent = editing && editing.accountId && !accountOf(editing)
-      ? 'This login is registered in Supabase. Manage credential changes through Supabase Auth.'
+      ? 'Position changes update this Supabase account. Email and password changes require Supabase Auth.'
       : accountOf(editing) ? 'Leave the password blank to keep the current one.'
       : editing ? 'No Account yet. Enter an email and password to create one.'
       : 'The employee will sign in with this email and password.';
@@ -260,9 +268,12 @@
       start: f.start.value, end: f.end.value, hired: f.hired.value
     };
     var loginAllowed = LOGIN_POSITIONS.indexOf(values.position) !== -1;
-    if (target && target.accountId && !account && (pass || f.pass2.value ||
-        values.email !== target.email || values.position !== target.position)) {
-      showError('This account is registered in Supabase. Email, role and password changes need a separate account update.', f.email);
+    if (target && target.employeeId && (pass || f.pass2.value || values.email !== target.email)) {
+      showError('This login is registered in Supabase. Email and password changes need a separate account update.', f.email);
+      return;
+    }
+    if (target && target.employeeId && !ROLES[values.position]) {
+      showError('A registered Admin or Trainer account must keep one of those positions.', f.position);
       return;
     }
     if (!loginAllowed) values.email = (target && target.email) || '';   // ignore anything left in the hidden field
@@ -290,7 +301,9 @@
       role: ROLES[values.position], first: values.first, middle: values.middle, last: values.last,
       email: values.email, phone: values.phone, active: values.status !== 'Inactive'
     };
-    var work = !target && loginAllowed ? registerStaff(values, pass)
+    var work = target && target.employeeId && values.position !== target.position
+      ? changeStaffRole(target.employeeId, values.position)
+      : !target && loginAllowed ? registerStaff(values, pass)
       : !needsLogin ? Promise.resolve(null)
       : account ? GTG_ACCOUNTS.update(account.id, login, pass)
       : GTG_ACCOUNTS.create(login, pass);
