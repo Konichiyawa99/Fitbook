@@ -22,6 +22,3 @@
 .emp-page .tm-btn--danger { margin-right: 0; }
 .emp-page a.tm-add-card { text-decoration: none; }
 .emp-page .tm-details__actions { justify-content: flex-end; }
-
-/* Delete button inside the Edit Employee popup: pinned to the left, Cancel + Save stay on the right */
-.emp-delete { margin-right: auto; }

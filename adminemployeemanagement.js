@@ -15,11 +15,7 @@
   function $(id) { return document.getElementById(id); }
   var emptyEl = $('emp-empty'), toastEl = $('op-toast');
   var searchEl = $('emp-search'), posFilter = $('emp-position-filter'), statusFilter = $('emp-status-filter');
-  var modal = $('emp-modal'), form = $('emp-form'), errorEl = $('emp-error'), confirmModal = $('confirm-modal');
-  var f = {
-    last: $('emp-last'), first: $('emp-first'), position: $('emp-position'), status: $('emp-status'),
-    email: $('emp-email'), phone: $('emp-phone'), start: $('emp-start'), end: $('emp-end'), hired: $('emp-hired')
-  };
+  var confirmModal = $('confirm-modal');
 
   /* ---------- helpers ---------- */
   function el(tag, cls, text) {
@@ -75,6 +71,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(employees)); return true; } catch (err) { return false; }
   }
   var employees = load();
+  if (localStorage.getItem(KEY) === null) persist();   // save the sample staff so the profile page can open them
 
   /* ---------- rendering (same card + arrow design as Trainer Management) ---------- */
   var grid = $('emp-grid');
@@ -181,76 +178,12 @@
     if (!shown.length && employees.length) emptyEl.textContent = 'No employees match your search or filters.';
   }
 
-  /* ---------- add / edit ---------- */
-  POSITIONS.forEach(function (p) {
-    f.position.appendChild(el('option', '', p));
-    posFilter.appendChild(el('option', '', p));
-  });
-
-  var editing = null;
-  function showError(msg, focusEl) { errorEl.textContent = msg; errorEl.hidden = false; if (focusEl) focusEl.focus(); }
+  /* ---------- add / edit (opens the employee profile page) ---------- */
+  POSITIONS.forEach(function (p) { posFilter.appendChild(el('option', '', p)); });
 
   function openForm(e) {
-    editing = e || null;
-    form.reset();
-    errorEl.hidden = true;
-    $('emp-modal-title').textContent = e ? 'Edit Employee' : 'Add Employee';
-    $('emp-save').textContent = e ? 'Save changes' : 'Add employee';
-    $('emp-delete').style.display = e ? '' : 'none';   // Delete only shows when editing an existing employee
-    if (e) {
-      f.last.value = e.last; f.first.value = e.first; f.position.value = e.position; f.status.value = e.status;
-      f.email.value = e.email; f.phone.value = e.phone; f.start.value = e.start; f.end.value = e.end; f.hired.value = e.hired;
-    } else {
-      f.position.value = 'Front Desk'; f.status.value = 'Active';
-    }
-    modal.showModal();
-    f.last.focus();
+    window.location.href = 'owneremployeeprofile.html' + (e ? '?id=' + encodeURIComponent(e.id) : '?new=1');
   }
-
-  $('emp-close').addEventListener('click', function () { modal.close(); });
-  $('emp-cancel').addEventListener('click', function () { modal.close(); });
-  $('emp-delete').addEventListener('click', function () {
-    var target = editing;
-    if (!target) return;
-    modal.close();
-    confirmDelete(target);
-  });
-
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var last = f.last.value.trim().replace(/\s+/g, ' ');
-    var first = f.first.value.trim().replace(/\s+/g, ' ');
-    var email = f.email.value.trim();
-    var phone = f.phone.value.trim();
-
-    if (!last) { showError('Please enter a last name.', f.last); return; }
-    if (!first) { showError('Please enter a first name.', f.first); return; }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('That email address doesn\u2019t look right.', f.email); return; }
-    if (phone && !/^[0-9+()\-\s]{7,20}$/.test(phone)) { showError('Phone numbers can only use digits, spaces, + ( ) and -.', f.phone); return; }
-    if ((f.start.value || f.end.value) && (!f.start.value || !f.end.value || f.start.value === f.end.value)) {
-      showError('Set both shift times, and make them different.', f.start); return;
-    }
-
-    var values = {
-      last: last, first: first, position: f.position.value, status: f.status.value,
-      email: email, phone: phone, start: f.start.value, end: f.end.value, hired: f.hired.value
-    };
-
-    if (editing) {
-      var before = {};
-      Object.keys(values).forEach(function (k) { before[k] = editing[k]; });
-      Object.assign(editing, values);
-      if (!persist()) { Object.assign(editing, before); showError('Could not save. Browser storage may be full.'); return; }
-      toast('Changes saved');
-    } else {
-      var fresh = Object.assign({ id: 'e' + Date.now() }, values);
-      employees.push(fresh);
-      if (!persist()) { employees.pop(); showError('Could not save. Browser storage may be full.'); return; }
-      toast(fullName(fresh) + ' added');
-    }
-    modal.close();
-    render();
-  });
 
   /* ---------- delete ---------- */
   var pendingConfirm = null;
@@ -273,7 +206,7 @@
 
   /* ---------- wiring ---------- */
   [searchEl, posFilter, statusFilter].forEach(function (c) { c.addEventListener('input', render); });
-  [modal, confirmModal].forEach(function (d) {
+  [confirmModal].forEach(function (d) {
     d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
   });
   document.addEventListener('click', function (ev) {
