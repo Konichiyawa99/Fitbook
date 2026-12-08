@@ -397,7 +397,24 @@
         if (!result.data) throw new Error('Your member profile was not updated.');
         if (!currentProfile.member) currentProfile.member = {};
         Object.assign(currentProfile.member, values);
+        renderWelcomeAnswers(currentProfile.member);
       });
+  }
+
+  function renderWelcomeAnswers(m) {
+    var setAnswer = function (id, value) {
+      var node = document.getElementById(id);
+      if (node) node.textContent = value || 'Not set';
+    };
+    var inches = Number(m.height_feet) * 12 + Number(m.height_inches || 0);
+    var bmi = m.height_feet != null && inches > 0 && Number(m.weight_kg) > 0
+      ? (Number(m.weight_kg) / Math.pow(inches * 0.0254, 2)).toFixed(1) : '';
+    setAnswer('profile-bmi', bmi);
+    setAnswer('profile-goal', m.fitness_goal && m.fitness_goal.charAt(0).toUpperCase() + m.fitness_goal.slice(1));
+    setAnswer('profile-illness', m.has_illness == null ? '' : m.has_illness
+      ? (m.illness_types || []).join(', ') || 'Yes' : 'No');
+    setAnswer('profile-illness-notes', m.illness_notes);
+    setAnswer('profile-rules', m.rules_accepted_at && new Date(m.rules_accepted_at).toLocaleDateString('en-PH'));
   }
 
   function profileValueForRow(row, member) {
@@ -468,7 +485,7 @@
     }
 
     var memberResult = await profileClient.from('tbl_member')
-      .select('memberid,firstname,lastname,age,sex,address,phonenumber,height_feet,height_inches,weight_kg,birthdate,profile_image_url')
+      .select('memberid,firstname,lastname,age,sex,address,phonenumber,height_feet,height_inches,weight_kg,birthdate,profile_image_url,has_illness,illness_types,illness_notes,fitness_goal,rules_accepted_at')
       .eq('userid', accountResult.data.userid)
       .maybeSingle();
     if (memberResult.error) throw memberResult.error;
@@ -508,6 +525,7 @@
         });
       });
     });
+    if (memberResult.data) renderWelcomeAnswers(memberResult.data);
     var savedPhoto = memberResult.data && memberResult.data.profile_image_url;
     if (savedPhoto) {
       var profilePhoto = document.getElementById('avatar-preview');
