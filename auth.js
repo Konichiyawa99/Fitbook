@@ -6,6 +6,7 @@
   var LABELS = { guest: 'Guest', member: 'Member', trainer: 'Trainer', admin: 'Admin', owner: 'Owner' };
   var role = 'guest';
   var authResolved = false;
+  var authGeneration = 0;
 
   function loadSupabaseHelper() {
     if (window.GTG_SUPABASE_READY) return Promise.resolve();
@@ -39,6 +40,22 @@
               return name ? String(name).toLowerCase() : 'member';
             });
         });
+    });
+  }
+
+  function syncSessionRole(client) {
+    var generation = ++authGeneration;
+    return currentRole(client).then(function (nextRole) {
+      // A background tab can resume after another tab has changed accounts.
+      // Ignore stale lookups and reapply access for the current session.
+      if (generation !== authGeneration) return role;
+      role = Object.prototype.hasOwnProperty.call(LEVELS, nextRole) ? nextRole : 'member';
+      authResolved = true;
+      applyAccess();
+      return role;
+    }).catch(function (error) {
+      console.error('GTG authentication could not be refreshed:', error);
+      return role;
     });
   }
 
@@ -132,6 +149,19 @@
   });
 
   window.GTG_AUTH_READY = ready;
+  ready.then(function (result) {
+    if (!result.client) return;
+    result.client.auth.onAuthStateChange(function () {
+      // Supabase emits auth events in every tab when the shared session changes.
+      syncSessionRole(result.client);
+    });
+    window.addEventListener('storage', function (event) {
+      if (!event.key || event.key.indexOf('sb-') === 0) syncSessionRole(result.client);
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) syncSessionRole(result.client);
+    });
+  });
   window.GTGAuth = {
     get role() { return role; },
     get label() { return LABELS[pageMinimum() || role]; },
