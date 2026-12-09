@@ -67,13 +67,27 @@ begin
  return pid;
 end $$;
 
-create or replace function public.save_package_session(p_id int,p_day date,p_session jsonb)
+-- Only ONE version of save_package_session may exist (two versions make PostgREST fail with
+-- "Could not choose the best candidate function"), so the old 3-argument one is dropped first.
+drop function if exists public.save_package_session(int,date,jsonb);
+create or replace function public.save_package_session(p_id int,p_day date,p_session jsonb,p_replace date default null)
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
-declare mid int:=public.current_member_id(); pay public.tbl_payment%rowtype; lim int; t time;
+declare mid int:=public.current_member_id(); pay public.tbl_payment%rowtype; lim int; t time; cur public.package_session%rowtype; had boolean;
 begin
  select * into strict pay from public.tbl_payment where paymentid=p_id and memberid=mid and item_kind='package' for update;
  if lower(pay.paymentstatus) not in ('pending','verified') then raise exception 'This payment was rejected.'; end if;
- if p_session is null then delete from public.package_session where bookingid=pay.bookingid and day=p_day; return; end if;
+ select * into cur from public.package_session where bookingid=pay.bookingid and day=p_day;
+ had:=found;
+ if p_session is null then
+   if had and cur.trainer_status='confirmed' then raise exception 'The trainer already confirmed this session. It can no longer be cancelled or refunded.'; end if;
+   if had and cur.trainer_status='rejected' then raise exception 'A rejected session cannot be cancelled. Change it or pick a different date.'; end if;
+   delete from public.package_session where bookingid=pay.bookingid and day=p_day; return;
+ end if;
+ if had and cur.trainer_status='confirmed' then raise exception 'The trainer already confirmed this session. It can no longer be edited.'; end if;
+ if p_replace is not null then
+   delete from public.package_session where bookingid=pay.bookingid and day=p_replace and trainer_status='rejected';
+   if not found then raise exception 'Only a rejected session can be moved to a different date.'; end if;
+ end if;
  if p_day <= (now() at time zone 'Asia/Manila')::date then raise exception 'Classes can only be booked from the next day. Same-day booking is not available.'; end if;
  t:=(p_session->>'time')::time;
  if (p_day+t) at time zone 'Asia/Manila' <= now() or nullif(trim(p_session->>'trainer'),'') is null
@@ -87,6 +101,7 @@ begin
    then raise exception 'All sessions in this package are booked.'; end if;
  insert into public.package_session(bookingid,memberid,day,starts,trainer,session_type,difficulty)
  values(pay.bookingid,mid,p_day,t,p_session->>'trainer',p_session->>'type',p_session->>'level')
- on conflict(bookingid,day) do update set starts=excluded.starts,trainer=excluded.trainer,session_type=excluded.session_type,difficulty=excluded.difficulty;
+ on conflict(bookingid,day) do update set starts=excluded.starts,trainer=excluded.trainer,session_type=excluded.session_type,
+   difficulty=excluded.difficulty,trainer_status='pending',reviewed_at=null;
 exception when unique_violation then raise exception 'This time is already booked. Choose another time.';
 end $$;
