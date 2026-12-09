@@ -1,9 +1,25 @@
--- Run ONCE in the Supabase SQL editor (after supabase-attendance-codes.sql and
--- supabase-trainer-attendance-codes.sql).
--- Attendance QR codes no longer expire after 5 minutes. One code is used for both IN and OUT:
--- the first admin/owner scan checks the person in (the code stays), the next scan checks them
--- out and only then is the code deleted. Each member/trainer has one code at a time:
--- generating a new one replaces the old one.
+-- Fitbook / GTG Fitness - Persistent Attendance QR (one QR for the whole visit)
+--
+-- WHAT CHANGES
+--   Before: the QR code was deleted the moment the front desk scanned it (check-in), and
+--           it expired after 5 minutes.
+--   Now:    the member/trainer generates ONE QR. It is NOT deleted on check-in and never
+--           expires. The same QR is the day's scanner: the first scan = check IN, the next
+--           scan = check OUT, and only the check-out deletes the code.
+--
+-- WHY IT IS DONE THIS WAY
+--   * The check-in/out decision comes from the attendance table (is there an open row with
+--     no timeout?), so the code does not need to be thrown away to know the state.
+--   * Deleting on check-out makes a used QR worthless afterwards, so it cannot be reused
+--     or shared; the next visit needs a freshly generated code.
+--   * Each person has one active code at a time: generating a new one replaces the old one.
+--   * The member's QR card polls attendance_code_active(); it keeps showing the code while
+--     checked in, and resets to "Generate QR" once the code is deleted at check-out.
+--
+-- HOW TO RUN
+--   Run ONCE in the Supabase SQL editor, AFTER supabase-attendance-codes.sql and
+--   supabase-trainer-attendance-codes.sql. No front-end change is needed.
+--   (Safe to re-run: every function is "create or replace".)
 
 create or replace function public.issue_attendance_code(p_code text)
 returns void language plpgsql security definer set search_path = public
