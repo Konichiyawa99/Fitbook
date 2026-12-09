@@ -125,7 +125,7 @@
       var rec = current;
       if (!rec) return;
       try {
-        if (!(await stillActive(rec.code)) && current === rec) reset('Your QR was scanned. Generate a new one the next time you check in or out.');
+        if (!(await stillActive(rec.code)) && current === rec) reset('You are checked out. Generate a new QR the next time you visit.');
       } catch (e) { /* offline or signed out: keep showing the code and try again */ }
     }
     function watch(rec) {
@@ -142,10 +142,10 @@
         box.classList.add('is-ready'); box.classList.remove('is-expired');
         codeEl.textContent = rec.nonce || rec.code.slice(-8); codeEl.hidden = false;
         timerEl.hidden = false; timerEl.classList.remove('is-expired');
-        timerEl.textContent = 'Valid until the front desk scans it';
+        timerEl.textContent = 'Valid until you check out';
         btn.textContent = 'Generate new QR';
         btn.disabled = false;
-        if (hint) hint.textContent = 'Show this code at the gym. It stays here until it is scanned, then it is deleted automatically.';
+        if (hint) hint.textContent = 'Show this code at the gym. The front desk scans it to check you in, and scans the same code again to check you out. It is deleted after check-out.';
         watch(rec);
       }).catch(function (error) {
         btn.disabled = false;
