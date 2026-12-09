@@ -1,4 +1,4 @@
-/* GTG Fitness - Attendance QR (member).
+/* GTG Fitness - Attendance QR (member or trainer).
  * Wires up the "Attendance QR" card that sits to the right of the log table on attendance.html
  * (the card itself is built by attendance-channel.js; load this file AFTER it).
  *
@@ -29,7 +29,9 @@
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
   function me() {
     var ch = window.GTG_ATTENDANCE_CHANNEL;
-    return ch && ch.identity ? ch.identity({ actor: 'member' }) : { userId: 'member', name: 'Member' };
+    var host = document.querySelector('[data-attendance-channel]');
+    var actor = host && host.dataset.actor === 'trainer' ? 'trainer' : 'member';
+    return ch && ch.identity ? ch.identity({ actor: actor }) : { userId: actor, name: actor };
   }
   function parseCode(codeText) {
     try {

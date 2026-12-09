@@ -263,8 +263,8 @@
     card.appendChild(head); card.appendChild(scroll);
 
     if (!only) host.appendChild(bar);
-    if (me.actor === 'member') {
-      // members: the Attendance QR sits to the right of the log table (wired up by attendance-qr.js)
+    if (me.actor === 'member' || me.actor === 'trainer') {
+      // Members and trainers show their own QR beside the attendance log.
       var layout = el('div', 'ac-layout');
       layout.appendChild(card);
       layout.appendChild(qrCard());
