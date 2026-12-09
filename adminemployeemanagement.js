@@ -219,7 +219,7 @@
   var addModal = $('emp-add-modal');
   var addForm = $('emp-add-form'), addErr = $('emp-add-error'), addSave = $('emp-add-save'), loginBox = $('emp-add-login');
   var f = {};
-  ['first', 'last', 'position', 'phone', 'start', 'end', 'email', 'pass', 'pass2'].forEach(function (k) { f[k] = $('add-' + k); });
+  ['first', 'last', 'position', 'status', 'phone', 'start', 'end', 'hired', 'email', 'pass', 'pass2'].forEach(function (k) { f[k] = $('add-' + k); });
 
   function needsLogin() { return LOGIN_POSITIONS.indexOf(f.position.value) !== -1; }
   function addError(msg, focusEl) { addErr.textContent = msg; addErr.hidden = !msg; if (msg && focusEl) focusEl.focus(); }
@@ -251,7 +251,8 @@
 
   async function createEmployee(v) {
     var c = await client();
-    var shift = { shift_start: v.start || null, shift_end: v.end || null };
+    var details = { status: v.status, shift_start: v.start || null, shift_end: v.end || null };
+    if (v.hired) details.hire_date = v.hired;   // left out when empty so the database default (today) is used
 
     if (v.login) {
       var signup = await signupClient().auth.signUp({
@@ -266,17 +267,15 @@
         p_phone: v.phone || null, p_address: null, p_shift_start: v.start || null, p_shift_end: v.end || null
       });
       if (reg.error) throw reg.error;
-      if (v.start || v.end) {
-        var upd = await c.from('tbl_employee').update(Object.assign({ position: v.position }, shift)).eq('employeeid', reg.data);
-        if (upd.error) throw upd.error;
-      }
+      var upd = await c.from('tbl_employee').update(Object.assign({ position: v.position }, details)).eq('employeeid', reg.data);
+      if (upd.error) throw upd.error;
       return reg.data;
     }
 
     // Front Desk: an employee record only, no login
     var ins = await c.from('tbl_employee').insert(Object.assign({
       firstname: v.first, lastname: v.last, phonenumber: v.phone || null, position: v.position
-    }, shift)).select('employeeid').maybeSingle();
+    }, details)).select('employeeid').maybeSingle();
     if (ins.error) throw ins.error;
     if (!ins.data) throw new Error('The employee could not be saved (no permission).');
     return ins.data.employeeid;
@@ -310,6 +309,7 @@
 
       var values = {
         first: first, last: last, position: f.position.value, phone: phone,
+        status: f.status.value, hired: f.hired.value,
         start: f.start.value, end: f.end.value, login: login, email: email, password: f.pass.value
       };
       adding = true;
