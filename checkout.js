@@ -10,7 +10,7 @@
     desk:  'Pay at Front Desk'
   };
 
-  var dialog, els = {}, order = null;
+  var dialog, els = {}, order = null, base = null, choices = null, mode = null;
 
   function peso(n) { return '\u20B1' + Number(n).toLocaleString('en-PH'); }
 
@@ -29,6 +29,13 @@
 '  <div class="order-summary">',
 '    <ul class="order-summary__list" id="co-summary-list"></ul>',
 '    <p class="order-summary__total"><span>Total</span> <strong id="co-summary-total">\u20B10</strong></p>',
+'  </div>',
+'  <div class="field-group" id="co-mode-group" hidden>',
+'    <label id="co-mode-label">Payment option:</label>',
+'    <div class="channel-grid" role="radiogroup" aria-labelledby="co-mode-label">',
+'      <label class="channel-option"><input type="radio" name="co-mode" value="0" checked /><span class="channel-option__text" id="co-mode-text-0">Full Payment</span></label>',
+'      <label class="channel-option"><input type="radio" name="co-mode" value="1" /><span class="channel-option__text" id="co-mode-text-1">Pay for This Session</span></label>',
+'    </div>',
 '  </div>',
 '  <div class="field-group">',
 '    <label id="co-method-label">Select Payment Channel:</label>',
@@ -77,13 +84,16 @@
     document.body.appendChild(dialog);
 
     var ids = ['form-view', 'success-view', 'summary-list', 'summary-total', 'email',
-               'gcash-panel', 'maya-panel', 'bank-panel', 'desk-panel',
+               'mode-group', 'gcash-panel', 'maya-panel', 'bank-panel', 'desk-panel',
                'gcash-ref', 'maya-ref', 'bank-ref', 'error', 'confirm-btn',
                'success-title', 'success-line', 'done-btn'];
     ids.forEach(function (id) { els[id] = document.getElementById('co-' + id); });
 
     dialog.querySelectorAll('input[name="co-method"]').forEach(function (r) {
       r.addEventListener('change', function () { showChannel(selected()); });
+    });
+    dialog.querySelectorAll('input[name="co-mode"]').forEach(function (r) {
+      r.addEventListener('change', function () { if (choices) pickChoice(Number(r.value)); });
     });
     dialog.querySelectorAll('[data-co-close]').forEach(function (b) {
       b.addEventListener('click', function () { if (!els['confirm-btn'].disabled) dialog.close(); });
@@ -159,9 +169,33 @@
         id: String(id), status: 'pending',
         channel: channel, via: via, email: els.email.value.trim(),
         total: order.total, lines: order.lines || [], what: what,
-        reference: reference
+        reference: reference, mode: mode
       });
     }
+  }
+
+  function renderSummary(o) {
+    els['summary-list'].innerHTML = '';
+    (o.lines || []).forEach(function (line) {
+      var li = document.createElement('li');
+      var a = document.createElement('span');
+      var b = document.createElement('span');
+      a.textContent = line.label;
+      b.textContent = peso(line.amount);
+      li.appendChild(a); li.appendChild(b);
+      els['summary-list'].appendChild(li);
+    });
+    els['summary-total'].textContent = peso(o.total);
+  }
+
+  // Two ways to pay (packages of 2+ sessions): the order shown and sent changes with the chosen option.
+  function pickChoice(i) {
+    var c = choices[i];
+    var key = order.requestKey;
+    order = Object.assign({}, base, c.order || {});
+    order.requestKey = key;
+    mode = c.key;
+    renderSummary(order);
   }
 
   window.GTGCheckout = {
@@ -176,17 +210,17 @@
       els['success-view'].hidden = true;
       els['done-btn'].textContent = o.doneLabel || 'Done';
 
-      els['summary-list'].innerHTML = '';
-      (o.lines || []).forEach(function (line) {
-        var li = document.createElement('li');
-        var a = document.createElement('span');
-        var b = document.createElement('span');
-        a.textContent = line.label;
-        b.textContent = peso(line.amount);
-        li.appendChild(a); li.appendChild(b);
-        els['summary-list'].appendChild(li);
-      });
-      els['summary-total'].textContent = peso(o.total);
+      base = o;
+      choices = Array.isArray(o.choices) && o.choices.length > 1 ? o.choices : null;
+      mode = null;
+      els['mode-group'].hidden = !choices;
+      if (choices) {
+        choices.forEach(function (c, i) { var t = document.getElementById('co-mode-text-' + i); if (t) t.textContent = c.label; });
+        dialog.querySelector('input[name="co-mode"][value="0"]').checked = true;
+        pickChoice(0);
+      } else {
+        renderSummary(o);
+      }
 
       ['email', 'bank-ref', 'gcash-ref', 'maya-ref'].forEach(function (k) {
         els[k].value = '';
