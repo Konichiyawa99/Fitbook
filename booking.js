@@ -168,7 +168,7 @@
     return escapeHtml(enr.className + ' · ' + enr.pkgLabel);
   }
   function sessionTypesFor(key) {
-    if (key === 'boxing') return ['Group Class', 'Personal Training', 'Buddy Training'];
+    if (key === 'boxing' || key === 'muaythai') return ['Group Class', 'Solo Training', 'Buddy Training'];
     if (key === 'gym') return ['Gym Use', 'Group Class'];
     return ['Group Class', 'Private Session'];
   }

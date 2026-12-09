@@ -148,11 +148,13 @@ document.addEventListener('DOMContentLoaded', async function () {
   var RATES = { boxing: 400, muaythai: 400, taekwondo: 400, yoga: 400, zumba: 400, personal: 400, buddy: 400 };
   var MAX_EXTRA = 10;
 
-  // Boxing only: optional training type with its own packages.
+  // Boxing and Muay Thai: Solo or Buddy training (always one of the two; Solo is the default).
   var VARIANTS = [
-    { key: 'personal', label: 'Personal Training' },
-    { key: 'buddy',    label: 'Buddy Training' }
+    { key: 'solo',  label: 'Solo Training' },
+    { key: 'buddy', label: 'Buddy Training' }
   ];
+  var VARIANT_CLASSES = ['boxing', 'muaythai'];
+  function hasVariants() { return VARIANT_CLASSES.indexOf(currentClassKey) > -1; }
 
   // Equipment comes from equipment-data.js (shared with the Equipment page).
   var CATALOG = {};
@@ -173,7 +175,6 @@ document.addEventListener('DOMContentLoaded', async function () {
   var extraGroup = document.getElementById('extra-group');
   var sessionQtyEl = document.getElementById('session-qty');
   var sessionPriceLine = document.getElementById('session-price-line');
-  var sessionHint = document.getElementById('session-hint');
   var sessionMinus = document.getElementById('session-minus');
   var sessionPlus = document.getElementById('session-plus');
   var bookingBreakdown = document.getElementById('booking-breakdown');
@@ -185,26 +186,23 @@ document.addEventListener('DOMContentLoaded', async function () {
   var packageGroup = document.getElementById('package-group');
   var packageLabel = document.getElementById('package-label');
   var stepBack = document.getElementById('step-back');
-  var paymodeGroup = document.getElementById('paymode-group');
-  var paymodeOptionsEl = document.getElementById('paymode-options');
-  var paymodeSessionBtn = document.getElementById('paymode-session-btn');
-  var paymodeSessionSub = document.getElementById('paymode-session-sub');
+  var equipmentCount = document.getElementById('equipment-count');
 
   var currentClassKey = null;
   var currentClassName = '';
   var selectedPkg = null;         // chosen package object
-  var variant = null;             // null | 'personal' | 'buddy' (boxing only)
+  var variant = null;             // null | 'solo' | 'buddy' (boxing and Muay Thai only)
   var pkgGroup = null;            // gym only: null (step 1) | 'Basic Classes' | 'All-Inclusive'
   var extraSessions = 0;          // added with the \u2212 / + stepper
   var equipmentQty = {};          // { itemId: quantity }
-  var payMode = 'full';           // 'full' = the whole package | 'session' = one session only
+  var payMode = 'full';           // always the whole package (a 1-session package covers paying per session)
 
   function formatPeso(amount) {
     return '\u20B1' + amount.toLocaleString('en-PH');
   }
 
   function pkgKey() {
-    return (currentClassKey === 'boxing' && variant) ? variant : currentClassKey;
+    return currentClassKey;
   }
 
   function packagesFor() {
@@ -246,7 +244,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   function extraAmount() { return extraSessions * rate(); }
 
   function renderVariants() {
-    variantGroup.hidden = currentClassKey !== 'boxing';
+    variantGroup.hidden = !hasVariants();
     variantOptionsEl.innerHTML = '';
     VARIANTS.forEach(function (v) {
       var btn = document.createElement('button');
@@ -335,7 +333,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     packageGroup.hidden = gymStep1 || payMode === 'session';
     stepBack.hidden = !gymStep2;
     var gymType = GYM_TYPES.filter(function (t) { return t.key === pkgGroup; })[0];
-    packageLabel.textContent = gymType ? gymType.prompt : 'Choose a package';
+    packageLabel.textContent = gymType ? gymType.prompt : 'Sessions';
     equipmentGroup.hidden = gymStep1 || equipmentFor(currentClassKey).length === 0;
 
     variantOptionsEl.querySelectorAll('.session-option').forEach(function (btn) {
@@ -347,25 +345,13 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     // extra sessions: priced per session
     var one = singleSession();
-    paymodeGroup.hidden = currentClassKey === 'gym';
-    paymodeOptionsEl.querySelectorAll('.session-option').forEach(function (btn) {
-      btn.classList.toggle('is-selected', btn.getAttribute('data-paymode') === payMode);
-    });
-    paymodeSessionBtn.disabled = !one;
-    paymodeSessionSub.textContent = one
-      ? formatPeso(one.price) + ' for 1 session \u00B7 book and pay one at a time'
-      : 'Not available for this class';
     extraGroup.hidden = gymStep1 || !rate() || payMode === 'session';
     sessionQtyEl.textContent = extraSessions;
     sessionMinus.disabled = extraSessions <= 0;
     sessionPlus.disabled = !selectedPkg || extraSessions >= MAX_EXTRA;
     sessionPriceLine.textContent = rate() ? '(per session ' + formatPeso(rate()) + ')' : '';
-    sessionHint.textContent = !selectedPkg
-      ? ''
-      : (extraSessions
-          ? extraSessions + (extraSessions === 1 ? ' extra session' : ' extra sessions') + ': +' + formatPeso(extraAmt)
-          : 'Need more? Tap + to add extra sessions.');
-
+    var eqItems = selectedEquipment().reduce(function (n, item) { return n + item.qty; }, 0);
+    equipmentCount.textContent = eqItems ? eqItems + (eqItems === 1 ? ' item' : ' items') : '';
     equipmentFor(currentClassKey).forEach(function (item) {
       var qtyNode = equipmentList.querySelector('[data-eq-qty="' + item.id + '"]');
       var minus = equipmentList.querySelector('[data-eq="' + item.id + '"][data-dir="-1"]');
@@ -388,8 +374,9 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   function resetBooking() {
     selectedPkg = null;
-    variant = null;
+    variant = hasVariants() ? 'solo' : null;
     pkgGroup = null;
+    if (equipmentGroup.removeAttribute) equipmentGroup.removeAttribute('open');
     extraSessions = 0;
     payMode = 'full';
     equipmentQty = {};
@@ -411,27 +398,16 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
   });
 
-  // Boxing type (Personal / Buddy): tap again to go back to the regular packages
+  // Session type (Solo / Buddy)
   variantOptionsEl.addEventListener('click', function (e) {
     var btn = e.target.closest('.session-option');
     if (!btn) return;
     var key = btn.getAttribute('data-variant');
-    variant = (variant === key) ? null : key;
+    variant = key;
     selectedPkg = null;
     extraSessions = 0;
     applyPayMode();
     renderPackages();
-    updateBookingUI();
-  });
-
-  // Payment option: Full Payment / Pay for This Session Only
-  paymodeOptionsEl.addEventListener('click', function (e) {
-    var btn = e.target.closest('.session-option');
-    if (!btn || btn.disabled) return;
-    payMode = btn.getAttribute('data-paymode');
-    selectedPkg = null;
-    extraSessions = 0;
-    applyPayMode();
     updateBookingUI();
   });
 

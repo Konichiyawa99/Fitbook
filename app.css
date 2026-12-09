@@ -3272,3 +3272,30 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .classes-grid.classes-grid--member .class-card { --cc-btn-w: 10.25rem; flex: 0 0 15.9rem; width: 15.9rem; max-width: 100%; box-sizing: border-box; }
 .classes-grid.classes-grid--member .class-card .class-card__img { width: 9.95rem; height: 9.95rem; max-width: 100%; aspect-ratio: 1; object-fit: cover; margin-left: auto; margin-right: auto; }
 .classes-grid.classes-grid--member .class-card .btn { width: auto; min-width: var(--cc-btn-w); max-width: 100%; align-self: center; }
+
+/* ---- Booking popup redesign: Session type / Sessions / Add more sessions / Equipment / Total ---- */
+.booking-modal .field-group > label { display: block; margin-bottom: 0.45rem; font-size: 0.95rem; font-weight: 800; color: var(--text-dark); }
+.session-options--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.4rem; }
+.session-options--grid .session-option { width: 100%; padding: 0.8rem 0.6rem; text-align: center; }
+.booking-modal .qty-row { justify-content: flex-start; gap: 0.9rem; }
+.qty-price { font-size: 0.88rem; font-weight: 600; color: var(--text-muted); }
+
+.equip-collapse { border-top: 1.5px solid #e3e6ea; padding-top: 0.75rem; }
+.equip-collapse[hidden] { display: none; }
+.equip-collapse > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  list-style: none; cursor: pointer; font-size: 0.95rem; font-weight: 800; color: var(--text-dark);
+  -webkit-tap-highlight-color: transparent;
+}
+.equip-collapse > summary::-webkit-details-marker { display: none; }
+.equip-collapse > summary::after {
+  content: ""; flex: none; width: 9px; height: 9px; margin-left: auto;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform .15s ease;
+}
+.equip-collapse[open] > summary::after { transform: rotate(225deg); }
+.equip-collapse__count { font-size: 0.82rem; font-weight: 700; color: var(--navy-accent-hover, #2b6cb0); }
+.equip-collapse .equipment-list { margin-top: 0.7rem; }
+
+.booking-footer { margin-top: 1rem; padding-top: 0.9rem; border-top: 1.5px solid #e3e6ea; }
+.booking-total__label { font-size: 0.85rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }

@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=51" />
+<link rel="stylesheet" href="app.css?v=52" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 <script src="supabase-client.js"></script>
 <script src="member-guard.js?v=2"></script>
@@ -107,24 +107,10 @@
       </button>
     </div>
 
+    <!-- Boxing and Muay Thai: Solo or Buddy training (one is always chosen, Solo by default) -->
     <div class="field-group" id="variant-group" hidden>
-      <label>Boxing type <span class="optional-tag">(optional)</span></label>
-      <div class="session-options" id="variant-options"></div>
-    </div>
-
-    <!-- How to pay: the whole package now, or just one session -->
-    <div class="field-group" id="paymode-group" hidden>
-      <label>Payment option</label>
-      <div class="session-options paymode-options" id="paymode-options">
-        <button type="button" class="session-option is-selected" data-paymode="full">
-          <span class="paymode__title">Full Payment</span>
-          <span class="paymode__sub">Pay for all sessions in your package</span>
-        </button>
-        <button type="button" class="session-option" data-paymode="session" id="paymode-session-btn">
-          <span class="paymode__title">Pay for This Session Only</span>
-          <span class="paymode__sub" id="paymode-session-sub">Pay for one session at a time</span>
-        </button>
-      </div>
+      <label>Session type</label>
+      <div class="session-options session-options--grid" id="variant-options"></div>
     </div>
 
     <!-- Gym use, step 1: what kind of access? -->
@@ -135,12 +121,12 @@
 
     <div class="field-group" id="package-group">
       <button type="button" class="step-back" id="step-back" hidden>&larr; Back</button>
-      <label id="package-label">Choose a package</label>
-      <div class="session-options" id="session-options"></div>
+      <label id="package-label">Sessions</label>
+      <div class="session-options session-options--grid" id="session-options"></div>
     </div>
 
     <div class="field-group" id="extra-group" hidden>
-      <label>Add more sessions? <span class="optional-tag">(optional)</span></label>
+      <label>Add more sessions?</label>
       <div class="qty-row">
         <div class="qty-stepper" id="session-stepper">
           <button type="button" class="qty-btn" id="session-minus" aria-label="Fewer extra sessions">&minus;</button>
@@ -149,18 +135,18 @@
         </div>
         <span class="qty-price" id="session-price-line"></span>
       </div>
-      <p class="qty-hint" id="session-hint">Pick a package first.</p>
     </div>
 
-    <div class="field-group" id="equipment-group" hidden>
-      <label>Equipment <span class="optional-tag">(optional)</span></label>
+    <!-- Equipment: collapsed until the member wants it -->
+    <details class="field-group equip-collapse" id="equipment-group" hidden>
+      <summary><span>Equipment <span class="optional-tag">(optional)</span></span><span class="equip-collapse__count" id="equipment-count"></span></summary>
       <ul class="equipment-list" id="equipment-list"></ul>
-    </div>
+    </details>
 
     <p class="booking-breakdown" id="booking-breakdown" hidden></p>
 
     <div class="booking-footer">
-      <p class="booking-total">Total: <strong id="booking-total-amount">₱0</strong></p>
+      <p class="booking-total"><span class="booking-total__label">Total</span> <strong id="booking-total-amount">₱0</strong></p>
       <button type="button" class="btn btn-navy booking-continue-btn" id="booking-continue-btn" disabled>Continue</button>
     </div>
   </div>
@@ -174,7 +160,7 @@
 <script src="checkout.js?v=21"></script>
 <script src="supabase-client.js"></script>
 <script src="class-catalog.js?v=1"></script>
-<script src="classes.js?v=21"></script>
+<script src="classes.js?v=22"></script>
 <script src="member-session.js?v=1"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>

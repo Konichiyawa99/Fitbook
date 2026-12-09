@@ -6,8 +6,7 @@
   var CHANNELS = {
     gcash: 'GCash',
     maya:  'Maya',
-    bank:  'Bank Transfer',
-    cash:  'Pay at Front Desk'
+    bank:  'Bank Transfer'
   };
 
   var dialog, els = {}, order = null;
@@ -39,8 +38,6 @@
 '        <span class="channel-option__text channel-option__text--maya">maya</span></label>',
 '      <label class="channel-option channel-option--wide"><input type="radio" name="co-method" value="bank" />',
 '        <span class="channel-option__text">Bank Transfer</span></label>',
-'      <label class="channel-option channel-option--wide"><input type="radio" name="co-method" value="cash" />',
-'        <span class="channel-option__text">Pay at Front Desk</span></label>',
 '    </div>',
 '  </div>',
 '  <label for="co-email" class="visually-hidden">Email</label>',
@@ -56,10 +53,6 @@
 '  <div id="co-bank-panel" hidden>',
 '    <p class="field-hint">Use the gym’s bank transfer details from the front desk, then enter your payment reference.</p>',
 '    <input type="text" id="co-bank-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
-'  </div>',
-'  <div id="co-cash-panel" hidden>',
-'    <h3>Pay at the Front Desk</h3>',
-'    <p class="cash-note">Your order is reserved as pending. Pay the total at the GTG Fitness front desk; the owner will mark it verified once the cash is received.</p>',
 '  </div>',
 '  <p id="co-error" role="alert"></p>',
 '  <div class="payment-modal__actions">',
@@ -78,7 +71,7 @@
     document.body.appendChild(dialog);
 
     var ids = ['form-view', 'success-view', 'summary-list', 'summary-total', 'email',
-               'gcash-panel', 'maya-panel', 'bank-panel', 'cash-panel',
+               'gcash-panel', 'maya-panel', 'bank-panel',
                'gcash-ref', 'maya-ref', 'bank-ref', 'error', 'confirm-btn',
                'success-title', 'success-line', 'done-btn'];
     ids.forEach(function (id) { els[id] = document.getElementById('co-' + id); });
@@ -100,7 +93,7 @@
   }
 
   function showChannel(channel) {
-    ['gcash', 'maya', 'bank', 'cash'].forEach(function (k) {
+    ['gcash', 'maya', 'bank'].forEach(function (k) {
       els[k + '-panel'].hidden = k !== channel;
     });
     var settings = (window.GTG_SUPABASE_CONFIG || {}).paymentChannels || {};
@@ -126,8 +119,8 @@
     var channel = selected();
     var email = els.email.value.trim();
     if (!email || !els.email.reportValidity()) { els.email.focus(); return; }
-    var reference = channel === 'cash' ? '' : els[channel + '-ref'].value.trim();
-    if (channel !== 'cash' && !reference) { els[channel + '-ref'].focus(); return; }
+    var reference = els[channel + '-ref'].value.trim();
+    if (!reference) { els[channel + '-ref'].focus(); return; }
     var via = CHANNELS[channel];
     var what = order.what || 'Your order';
     var id;
@@ -149,13 +142,8 @@
     }
 
     els['success-title'].textContent = 'Payment submitted!';
-    if (channel === 'cash') {
-      els['success-line'].textContent = what + '. Please pay ' + peso(order.total) +
-        ' at the front desk. Your payment stays pending until the owner confirms it.';
-    } else {
-      els['success-line'].textContent = what + ' via ' + via +
-        '. Your payment is now pending: the owner will verify it and your status will update.';
-    }
+    els['success-line'].textContent = what + ' via ' + via +
+      '. Your payment is now pending: the owner will verify it and your status will update.';
 
     els['form-view'].hidden = true;
     els['success-view'].hidden = false;

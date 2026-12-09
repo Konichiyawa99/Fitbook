@@ -39,7 +39,7 @@ begin
    select * into strict catalog from public.tbl_classcategory where class_key=p_order->>'classKey';
    if unit is null or unit not in ('session','month') or extra not between 0 and 10 or units is null or units<1 then raise exception 'Invalid package.'; end if;
    select (p->>1)::numeric into strict amount from jsonb_array_elements(catalog.options->unit) p where (p->>0)::int=units;
-   if coalesce(p_order->>'variant','')<>'' and (catalog.class_key<>'boxing' or p_order->>'variant' not in ('Personal Training','Buddy Training'))
+   if coalesce(p_order->>'variant','')<>'' and (catalog.class_key not in ('boxing','muaythai') or p_order->>'variant' not in ('Solo Training','Personal Training','Buddy Training'))
       then raise exception 'Unknown training option.'; end if;
    if extra>0 and catalog.class_key not in ('boxing','muaythai','taekwondo','yoga','zumba') then raise exception 'Extra sessions unavailable.'; end if;
    amount:=amount+extra*400; allowed_sessions:=case when unit='session' then units+extra end;
