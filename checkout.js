@@ -49,7 +49,7 @@
 '  <label for="co-email" class="visually-hidden">Email</label>',
 '  <input type="email" id="co-email" class="input-native" placeholder="Email" autocomplete="email" />',
 '  <div id="co-gcash-panel">',
-'    <p class="field-hint">Use the gym’s GCash details from the front desk, then enter your payment reference.</p>',
+'    <p class="field-hint">Scan the GCash QR, pay the total shown above, then enter your payment reference.</p>',
 '    <input type="text" id="co-gcash-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
 '  </div>',
 '  <div id="co-maya-panel" hidden>',
@@ -111,15 +111,16 @@
       els[k + '-panel'].hidden = k !== channel;
     });
     var settings = (window.GTG_SUPABASE_CONFIG || {}).paymentChannels || {};
-    var merchant = settings[channel];
-    if (merchant && ['gcash', 'maya', 'bank'].includes(channel)) {
+    var merchant = settings[channel] || {};
+    if (['gcash', 'maya', 'bank'].includes(channel)) {
       var panel = els[channel + '-panel'];
       if (merchant.instructions) panel.querySelector('.field-hint').textContent = merchant.instructions;
-      if (merchant.qrImage && !panel.querySelector('.qr-payment')) {
+      var qrImage = merchant.qrImage || (channel === 'gcash' ? 'gcash-payment-qr.png' : '');
+      if (qrImage && !panel.querySelector('.qr-payment')) {
         var box = document.createElement('div');
-        box.className = 'qr-payment';
+        box.className = 'qr-payment' + (channel === 'gcash' ? ' qr-payment--gcash' : '');
         var qr = document.createElement('img');
-        qr.src = merchant.qrImage;
+        qr.src = qrImage;
         qr.alt = CHANNELS[channel] + ' merchant QR code';
         box.appendChild(qr);
         panel.prepend(box);
