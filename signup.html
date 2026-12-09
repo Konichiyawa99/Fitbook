@@ -129,6 +129,12 @@
           </div>
 
           <div class="field">
+            <svg class="field__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path></svg>
+            <label for="middle-name" class="visually-hidden">Middle Name (optional)</label>
+            <input type="text" id="middle-name" name="middle-name" placeholder="Middle Name (optional)" autocomplete="additional-name" maxlength="40" />
+          </div>
+
+          <div class="field">
             <svg class="field__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <rect x="2" y="4" width="20" height="16" rx="2"></rect>
               <path d="m2 6 10 7 10-7"></path>
@@ -228,6 +234,7 @@
     var bad = [];
     var first = document.getElementById('first-name');
     var last  = document.getElementById('last-name');
+    var middle = document.getElementById('middle-name');   // optional
     var email = document.getElementById('email');
     var pw    = document.getElementById('password');
     var cpw   = document.getElementById('confirm-password');
@@ -262,8 +269,10 @@
         password: pw.value,
         options: {
           data: {
-            username: first.value.trim() + ' ' + last.value.trim(),
+            // full name reads "First Middle Last"; the middle name is left out when it is blank
+            username: [first.value.trim(), middle.value.trim(), last.value.trim()].filter(Boolean).join(' '),
             first_name: first.value.trim(),
+            middle_name: middle.value.trim(),
             last_name: last.value.trim()
           }
         }

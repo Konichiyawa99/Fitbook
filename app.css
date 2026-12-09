@@ -2919,6 +2919,22 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   font-size: 1rem;
 }
 
+/* ---- Class booking popup: Full Payment / Pay for This Session Only ---- */
+.paymode-options .session-option {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+}
+.paymode__title { font-size: 0.95rem; font-weight: 800; }
+.paymode__sub { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); line-height: 1.25; }
+.paymode-options .session-option:disabled { opacity: 0.5; cursor: not-allowed; }
+.paymode-options .session-option:disabled:hover { border-color: transparent; }
+@media (max-width: 480px) { .paymode-options { flex-direction: column; } }
+
 .step-back {
   background: none;
   border: 0;

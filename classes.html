@@ -112,6 +112,21 @@
       <div class="session-options" id="variant-options"></div>
     </div>
 
+    <!-- How to pay: the whole package now, or just one session -->
+    <div class="field-group" id="paymode-group" hidden>
+      <label>Payment option</label>
+      <div class="session-options paymode-options" id="paymode-options">
+        <button type="button" class="session-option is-selected" data-paymode="full">
+          <span class="paymode__title">Full Payment</span>
+          <span class="paymode__sub">Pay for all sessions in your package</span>
+        </button>
+        <button type="button" class="session-option" data-paymode="session" id="paymode-session-btn">
+          <span class="paymode__title">Pay for This Session Only</span>
+          <span class="paymode__sub" id="paymode-session-sub">Pay for one session at a time</span>
+        </button>
+      </div>
+    </div>
+
     <!-- Gym use, step 1: what kind of access? -->
     <div class="field-group" id="type-group" hidden>
       <label>Choose a package</label>

@@ -6,7 +6,6 @@
   var CHANNELS = {
     gcash: 'GCash',
     maya:  'Maya',
-    card:  'Card terminal',
     bank:  'Bank Transfer',
     cash:  'Pay at Front Desk'
   };
@@ -38,12 +37,10 @@
 '        <img class="gcash-logo" src="https://upload.wikimedia.org/wikipedia/commons/5/52/GCash_logo.svg" alt="GCash" /></label>',
 '      <label class="channel-option"><input type="radio" name="co-method" value="maya" />',
 '        <span class="channel-option__text channel-option__text--maya">maya</span></label>',
-'      <label class="channel-option"><input type="radio" name="co-method" value="card" />',
-'        <span class="channel-option__text">Card at front desk</span></label>',
-'      <label class="channel-option"><input type="radio" name="co-method" value="bank" />',
+'      <label class="channel-option channel-option--wide"><input type="radio" name="co-method" value="bank" />',
 '        <span class="channel-option__text">Bank Transfer</span></label>',
 '      <label class="channel-option channel-option--wide"><input type="radio" name="co-method" value="cash" />',
-'        <span class="channel-option__text">Pay at Front Desk (Cash)</span></label>',
+'        <span class="channel-option__text">Pay at Front Desk</span></label>',
 '    </div>',
 '  </div>',
 '  <label for="co-email" class="visually-hidden">Email</label>',
@@ -55,10 +52,6 @@
 '  <div id="co-maya-panel" hidden>',
 '    <p class="field-hint">Use the gym’s Maya details from the front desk, then enter your payment reference.</p>',
 '    <input type="text" id="co-maya-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
-'  </div>',
-'  <div id="co-card-panel" hidden>',
-'    <p class="field-hint">Pay at the gym’s card terminal and enter the receipt reference.</p>',
-'    <input type="text" id="co-card-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
 '  </div>',
 '  <div id="co-bank-panel" hidden>',
 '    <p class="field-hint">Use the gym’s bank transfer details from the front desk, then enter your payment reference.</p>',
@@ -85,8 +78,8 @@
     document.body.appendChild(dialog);
 
     var ids = ['form-view', 'success-view', 'summary-list', 'summary-total', 'email',
-               'gcash-panel', 'maya-panel', 'card-panel', 'bank-panel', 'cash-panel',
-               'gcash-ref', 'maya-ref', 'card-ref', 'bank-ref', 'error', 'confirm-btn',
+               'gcash-panel', 'maya-panel', 'bank-panel', 'cash-panel',
+               'gcash-ref', 'maya-ref', 'bank-ref', 'error', 'confirm-btn',
                'success-title', 'success-line', 'done-btn'];
     ids.forEach(function (id) { els[id] = document.getElementById('co-' + id); });
 
@@ -107,7 +100,7 @@
   }
 
   function showChannel(channel) {
-    ['gcash', 'maya', 'card', 'bank', 'cash'].forEach(function (k) {
+    ['gcash', 'maya', 'bank', 'cash'].forEach(function (k) {
       els[k + '-panel'].hidden = k !== channel;
     });
     var settings = (window.GTG_SUPABASE_CONFIG || {}).paymentChannels || {};
@@ -201,7 +194,7 @@
       });
       els['summary-total'].textContent = peso(o.total);
 
-      ['email', 'card-ref', 'bank-ref', 'gcash-ref', 'maya-ref'].forEach(function (k) {
+      ['email', 'bank-ref', 'gcash-ref', 'maya-ref'].forEach(function (k) {
         els[k].value = '';
       });
       dialog.querySelector('input[name="co-method"][value="gcash"]').checked = true;

@@ -170,6 +170,10 @@ document.addEventListener('DOMContentLoaded', async function () {
   var packageGroup = document.getElementById('package-group');
   var packageLabel = document.getElementById('package-label');
   var stepBack = document.getElementById('step-back');
+  var paymodeGroup = document.getElementById('paymode-group');
+  var paymodeOptionsEl = document.getElementById('paymode-options');
+  var paymodeSessionBtn = document.getElementById('paymode-session-btn');
+  var paymodeSessionSub = document.getElementById('paymode-session-sub');
 
   var currentClassKey = null;
   var currentClassName = '';
@@ -178,6 +182,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   var pkgGroup = null;            // gym only: null (step 1) | 'Basic Classes' | 'All-Inclusive'
   var extraSessions = 0;          // added with the \u2212 / + stepper
   var equipmentQty = {};          // { itemId: quantity }
+  var payMode = 'full';           // 'full' = the whole package | 'session' = one session only
 
   function formatPeso(amount) {
     return '\u20B1' + amount.toLocaleString('en-PH');
@@ -205,6 +210,21 @@ document.addEventListener('DOMContentLoaded', async function () {
     var m = /^(\d+) Sessions?$/.exec(pkg.label);
     if (m) return Number(m[1]);
     return /^Walk-in/.test(pkg.label) ? 1 : null;
+  }
+
+  // The single-session package of this class (null when it only sells bundles / memberships)
+  function singleSession() {
+    if (currentClassKey === 'gym') return null;
+    return packagesFor().filter(function (p) { return sessionsOf(p) === 1; })[0] || null;
+  }
+
+  // Pay for This Session Only = the class's 1-session package, so it is priced by the server like any other
+  function applyPayMode() {
+    if (payMode === 'session') {
+      var one = singleSession();
+      if (one) { selectedPkg = one; extraSessions = 0; }
+      else { payMode = 'full'; selectedPkg = null; }
+    }
   }
 
   function rate() { return RATES[pkgKey()] || 0; }
@@ -297,7 +317,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     var gymStep1 = currentClassKey === 'gym' && !pkgGroup;
     var gymStep2 = currentClassKey === 'gym' && !!pkgGroup;
     typeGroup.hidden = !gymStep1;
-    packageGroup.hidden = gymStep1;
+    packageGroup.hidden = gymStep1 || payMode === 'session';
     stepBack.hidden = !gymStep2;
     var gymType = GYM_TYPES.filter(function (t) { return t.key === pkgGroup; })[0];
     packageLabel.textContent = gymType ? gymType.prompt : 'Choose a package';
@@ -311,7 +331,16 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
 
     // extra sessions: priced per session
-    extraGroup.hidden = gymStep1 || !rate();
+    var one = singleSession();
+    paymodeGroup.hidden = currentClassKey === 'gym';
+    paymodeOptionsEl.querySelectorAll('.session-option').forEach(function (btn) {
+      btn.classList.toggle('is-selected', btn.getAttribute('data-paymode') === payMode);
+    });
+    paymodeSessionBtn.disabled = !one;
+    paymodeSessionSub.textContent = one
+      ? formatPeso(one.price) + ' for 1 session \u00B7 book and pay one at a time'
+      : 'Not available for this class';
+    extraGroup.hidden = gymStep1 || !rate() || payMode === 'session';
     sessionQtyEl.textContent = extraSessions;
     sessionMinus.disabled = extraSessions <= 0;
     sessionPlus.disabled = !selectedPkg || extraSessions >= MAX_EXTRA;
@@ -347,6 +376,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     variant = null;
     pkgGroup = null;
     extraSessions = 0;
+    payMode = 'full';
     equipmentQty = {};
     renderVariants();
     renderTypes();
@@ -374,7 +404,19 @@ document.addEventListener('DOMContentLoaded', async function () {
     variant = (variant === key) ? null : key;
     selectedPkg = null;
     extraSessions = 0;
+    applyPayMode();
     renderPackages();
+    updateBookingUI();
+  });
+
+  // Payment option: Full Payment / Pay for This Session Only
+  paymodeOptionsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('.session-option');
+    if (!btn || btn.disabled) return;
+    payMode = btn.getAttribute('data-paymode');
+    selectedPkg = null;
+    extraSessions = 0;
+    applyPayMode();
     updateBookingUI();
   });
 
@@ -438,6 +480,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     });
 
     var what = selectedPkg.label + (extraSessions ? ' + ' + extraSessions + ' extra' : '') + ' for ' + title;
+    if (payMode === 'session') what += ' (paying per session)';
     if (eqCount > 0) what += ' + ' + eqCount + (eqCount === 1 ? ' equipment item' : ' equipment items');
 
     var baseSessions = sessionsOf(selectedPkg);
@@ -469,7 +512,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         total: sessAmount + extraAmount() + equipmentTotal(),
         what: what,
         kind: 'class',
-        purchase: { kind: 'package', classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
+        purchase: { kind: 'package', payMode: payMode, classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
           extra: extraSessions, variant: bookedVariant, equipment: Object.fromEntries(equipment.map(function (item) { return [item.id, item.qty]; })) },
         className: bookedClassName,
         category: pkgText,
