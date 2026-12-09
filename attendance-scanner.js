@@ -52,6 +52,7 @@
     '.ac-scan__msg{margin:0;padding:.85rem 1.25rem;font-size:.92rem;font-weight:600;text-align:center;color:var(--text-muted,#6f6f6f);min-height:2.9rem}' +
     '.ac-scan__msg.is-ok{background:#dff5e1;color:#1f7a2e}' +
     '.ac-scan__msg.is-err{background:#fde7e5;color:#b3261e}' +
+    '.ac-scan__flip{position:absolute;top:.7rem;right:.7rem;z-index:2;width:44px;height:44px;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;color:#fff;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}.ac-scan__flip svg{width:24px;height:24px}.ac-scan__flip:active{background:rgba(0,0,0,.75)}' +
     '.ac-scan__actions{display:flex;justify-content:flex-end;padding:.25rem 1.25rem 1.1rem}' +
     '.ac-scan__actions .btn{padding:.6rem 1.25rem;font-size:.92rem}';
   var style = document.createElement('style');
@@ -121,8 +122,9 @@
   }
   function getDecoder(video) {
     if (decoderPromise) return decoderPromise;
-    if ('BarcodeDetector' in window) {
-      var det = new window.BarcodeDetector({ formats: ['qr_code'] });
+    var det = null;
+    try { if ('BarcodeDetector' in window) det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }   // iOS: missing or no QR support -> use jsQR
+    if (det) {
       decoderPromise = Promise.resolve(function () {
         return det.detect(video).then(function (r) { return r && r[0] ? r[0].rawValue : null; }, function () { return null; });
       });
@@ -152,6 +154,25 @@
   function loadFacing() { try { return localStorage.getItem(FACING_KEY) === 'user' ? 'user' : 'environment'; } catch (e) { return 'environment'; } }
   function saveFacing(v) { try { localStorage.setItem(FACING_KEY, v); } catch (e) { /* storage blocked */ } }
   var facing = loadFacing();
+
+
+  // iOS Safari is picky: try the preferred lens first, then fall back to any camera if the constraint is rejected.
+  function openStream(face) {
+    var md = navigator.mediaDevices;
+    return md.getUserMedia({ video: { facingMode: { ideal: face } }, audio: false }).catch(function (err) {
+      if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) throw err;
+      return md.getUserMedia({ video: true, audio: false });
+    });
+  }
+  function playVideo(v) {
+    v.muted = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    var p = v.play();
+    return (p && p.catch ? p.catch(function (e) { if (e && e.name === 'AbortError') return; throw e; }) : Promise.resolve())
+      .then(function () {
+        if (v.readyState >= 1 && v.videoWidth) return;
+        return new Promise(function (ok) { v.addEventListener('loadedmetadata', ok, { once: true }); setTimeout(ok, 2000); });
+      });
+  }
 
   function setMsg(text, kind) {
     msg.textContent = text;
@@ -223,7 +244,9 @@
   }
 
   function updateFlip() {
-    if (flipBtn) flipBtn.textContent = facing === 'environment' ? 'Use front camera' : 'Use back camera';
+    if (!flipBtn) return;
+    var label = facing === 'environment' ? 'Switch to front camera' : 'Switch to back camera';
+    flipBtn.setAttribute('aria-label', label); flipBtn.title = label;
   }
 
   function start() {
@@ -234,11 +257,11 @@
     }
     lastText = ''; lastAt = 0; busy = false;
     var mine = ++session;
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+    openStream(facing)
       .then(function (s) {
         if (mine !== session) { s.getTracks().forEach(function (t) { t.stop(); }); return null; }   // closed or switched while loading
         stream = s; video.srcObject = s;
-        return video.play();
+        return playVideo(video);
       })
       .then(function () { return mine === session ? getDecoder(video) : null; })
       .then(function (decode) {
@@ -262,9 +285,10 @@
     dlg.setAttribute('aria-labelledby', 'ac-scan-title');
     dlg.innerHTML =
       '<div class="ac-scan__top"><h3 class="ac-scan__title" id="ac-scan-title">Scan attendance</h3></div>' +
-      '<div class="ac-scan__view"><video playsinline muted></video><div class="ac-scan__frame" aria-hidden="true"></div></div>' +
+      '<div class="ac-scan__view"><video playsinline muted></video><div class="ac-scan__frame" aria-hidden="true"></div>' +
+        '<button type="button" class="ac-scan__flip" data-flip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3.2l-1.3-2h-7L7.2 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"></path><path d="M15.5 12.5a3.5 3.5 0 0 0-6.2-2.2L8.5 11.2M8.5 15a3.5 3.5 0 0 0 6.2 2.2l.8-.9"></path><path d="M8.5 9v2.2h2.2M15.5 17v-2.2h-2.2"></path></svg></button></div>' +
       '<p class="ac-scan__msg" role="status" aria-live="polite"></p>' +
-      '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-flip style="margin-right:auto"></button><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
+      '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
     document.body.appendChild(dlg);
     video = dlg.querySelector('video');
     video.muted = true; video.setAttribute('playsinline', '');

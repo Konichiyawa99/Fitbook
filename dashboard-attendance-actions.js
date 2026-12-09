@@ -70,6 +70,25 @@
   function saveFacing(v) { try { localStorage.setItem(FACING_KEY, v); } catch (e) { /* storage blocked */ } }
   var facing = loadFacing();
 
+
+  // iOS Safari is picky: try the preferred lens first, then fall back to any camera if the constraint is rejected.
+  function openStream(face) {
+    var md = navigator.mediaDevices;
+    return md.getUserMedia({ video: { facingMode: { ideal: face } }, audio: false }).catch(function (err) {
+      if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) throw err;
+      return md.getUserMedia({ video: true, audio: false });
+    });
+  }
+  function playVideo(v) {
+    v.muted = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    var p = v.play();
+    return (p && p.catch ? p.catch(function (e) { if (e && e.name === 'AbortError') return; throw e; }) : Promise.resolve())
+      .then(function () {
+        if (v.readyState >= 1 && v.videoWidth) return;
+        return new Promise(function (ok) { v.addEventListener('loadedmetadata', ok, { once: true }); setTimeout(ok, 2000); });
+      });
+  }
+
   function setMsg(el, text, kind) { el.textContent = text; el.className = 'ac-scan__msg' + (kind ? ' is-' + kind : ''); }
 
   function loadScript(src) {
@@ -135,7 +154,9 @@
     })(0);
   }
   function updateFlip() {
-    if (flipBtn) flipBtn.textContent = facing === 'environment' ? 'Use front camera' : 'Use back camera';
+    if (!flipBtn) return;
+    var label = facing === 'environment' ? 'Switch to front camera' : 'Switch to back camera';
+    flipBtn.setAttribute('aria-label', label); flipBtn.title = label;
   }
   function startCam() {
     setMsg(smsg, 'Starting camera\u2026');
@@ -144,10 +165,10 @@
     }
     lastText = ''; lastAt = 0; busy = false;
     var mine = ++session;
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+    openStream(facing)
       .then(function (s) {
         if (mine !== session) { s.getTracks().forEach(function (t) { t.stop(); }); return null; }   // closed or switched while loading
-        stream = s; video.srcObject = s; return video.play();
+        stream = s; video.srcObject = s; return playVideo(video);
       })
       .then(function () { return mine === session ? getDecoder() : null; })
       .then(function (decode) { if (!decode || mine !== session || !stream) return; running = true; setMsg(smsg, 'Point the camera at a QR code.'); loop(decode); })
@@ -164,9 +185,10 @@
       sd = document.createElement('dialog'); sd.className = 'ac-scan'; sd.setAttribute('aria-labelledby', 'ac-scan-title');
       sd.innerHTML =
         '<div class="ac-scan__top"><h3 class="ac-scan__title" id="ac-scan-title">Scan attendance</h3></div>' +
-        '<div class="ac-scan__view"><video playsinline muted></video><div class="ac-scan__frame" aria-hidden="true"></div></div>' +
+        '<div class="ac-scan__view"><video playsinline muted></video><div class="ac-scan__frame" aria-hidden="true"></div>' +
+        '<button type="button" class="ac-scan__flip" data-flip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3.2l-1.3-2h-7L7.2 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"></path><path d="M15.5 12.5a3.5 3.5 0 0 0-6.2-2.2L8.5 11.2M8.5 15a3.5 3.5 0 0 0 6.2 2.2l.8-.9"></path><path d="M8.5 9v2.2h2.2M15.5 17v-2.2h-2.2"></path></svg></button></div>' +
         '<p class="ac-scan__msg" role="status" aria-live="polite"></p>' +
-        '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-flip style="margin-right:auto"></button><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
+        '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
       document.body.appendChild(sd);
       video = sd.querySelector('video'); video.muted = true; video.setAttribute('playsinline', '');
       smsg = sd.querySelector('.ac-scan__msg');
