@@ -159,6 +159,15 @@
     if (video) video.srcObject = null;
   }
 
+  // After a successful scan: turn the camera off right away (so the same QR is never read twice),
+  // leave the confirmation on screen for a moment, then close the dialog.
+  var closeTimer = null;
+  function closeAfterSuccess() {
+    stop();
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () { if (dlg && dlg.open) dlg.close(); }, 1200);
+  }
+
   function onCode(text) {
     var now = Date.now();
     if (busy || (text === lastText && now - lastAt < COOLDOWN_MS)) return;
@@ -167,6 +176,7 @@
       Promise.resolve().then(function () { return window.GTG_ATTENDANCE_SCAN(text); })
         .then(function (result) {
           setMsg('\u2713 ' + result.name + ' checked ' + (result.action === 'out' ? 'out' : 'in'), 'ok');
+          closeAfterSuccess();
         }).catch(function (error) { setMsg(error.message || 'Could not record attendance.', 'err'); })
         .then(function () { busy = false; });
       return;
@@ -178,6 +188,7 @@
         if (!result.ok) { setMsg(result.reason, 'err'); return; }
         setMsg('\u2713 ' + result.name + (result.action === 'out' ? ' checked out' : ' checked in') + ' \u00b7 ' + time12(new Date()), 'ok');
         if (navigator.vibrate) navigator.vibrate(80);
+        closeAfterSuccess();
       }).catch(function () {
         setMsg('Could not record attendance. Please try again.', 'err');
       }).then(function () { busy = false; });
@@ -188,6 +199,7 @@
       var r = record(entry);
       setMsg((r.out ? '\u2713 ' + r.name + ' checked out' : '\u2713 ' + r.name + ' checked in') + ' \u00b7 ' + time12(new Date()), 'ok');
       if (navigator.vibrate) navigator.vibrate(80);
+      closeAfterSuccess();
     }).catch(function () {
       setMsg('Could not read that QR code. Please try again.', 'err');
     }).then(function () { busy = false; });
@@ -252,6 +264,7 @@
 
   function open() {
     if (!dlg) build();
+    clearTimeout(closeTimer);
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     start();
   }

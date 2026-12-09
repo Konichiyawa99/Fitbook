@@ -102,6 +102,14 @@
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     if (video) video.srcObject = null;
   }
+  // After a successful scan: turn the camera off right away (so the same QR is never read twice),
+  // leave the confirmation on screen for a moment, then close the dialog.
+  var closeTimer = null;
+  function closeAfterSuccess() {
+    stopCam();
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () { if (sd && sd.open) sd.close(); }, 1200);
+  }
   function onCode(text) {
     var now = Date.now();
     if (busy || (text === lastText && now - lastAt < COOLDOWN_MS)) return;
@@ -109,6 +117,7 @@
     submit(text, false).then(function (r) {
       if (!r.ok) { setMsg(smsg, r.reason || 'That QR code is not recognised.', 'err'); return; }
       setMsg(smsg, okText(r), 'ok'); if (navigator.vibrate) navigator.vibrate(80);
+      closeAfterSuccess();
     }).catch(function () { setMsg(smsg, 'Could not record attendance. Please try again.', 'err'); })
       .then(function () { busy = false; });
   }
@@ -152,6 +161,7 @@
       sd.addEventListener('click', function (e) { if (e.target === sd) sd.close(); });
       sd.addEventListener('close', stopCam);
     }
+    clearTimeout(closeTimer);
     openDialog(sd); startCam();
   }
 
