@@ -6,7 +6,7 @@
   const now = new Date(), year = now.getFullYear();
   const monthSelect = $('month-select'), grid = $('big-calendar');
   const list = $('session-list'), title = $('schedule-title'), count = $('schedule-count');
-  let db, trainerId, rows = [], selectedDay = null;
+  let db, trainerId, rows = [], assigned = [], selectedDay = null;
   if (!monthSelect || !grid || !list) return;
 
   const pad = n => String(n).padStart(2, '0');
@@ -71,16 +71,21 @@
         cell.type = 'button'; cell.dataset.day = day; cell.append(document.createTextNode(day));
         const sessions = dayRows(day);
         if (sessions.length) {
-          const dots = document.createElement('span'); dots.className = 'class-dots'; dots.setAttribute('aria-hidden', 'true');
-          sessions.forEach(row => {
-            const dot = document.createElement('span');
-            dot.className = `class-dot class-dot--${classKey(row.tbl_classes?.classesname)}`;
-            dots.appendChild(dot);
+          const classes = document.createElement('span'); classes.className = 'trainer-calendar-classes';
+          sessions.slice(0, 2).forEach(row => {
+            const name = row.tbl_classes?.classesname || 'Class';
+            const item = document.createElement('span'); item.className = `trainer-calendar-class tag--${classKey(name)}`;
+            item.textContent = `${timeLabel(row.time)} ${name}`;
+            classes.appendChild(item);
           });
-          cell.appendChild(dots);
+          if (sessions.length > 2) {
+            const more = document.createElement('span'); more.className = 'trainer-calendar-more';
+            more.textContent = `+${sessions.length - 2} more`; classes.appendChild(more);
+          }
+          cell.appendChild(classes);
         }
         if (dateKey(day) === `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`) cell.classList.add('is-today');
-        cell.setAttribute('aria-label', `${months[month]} ${day}, ${year}, ${sessions.length} classes`);
+        cell.setAttribute('aria-label', `${months[month]} ${day}, ${year}, ${sessions.length} classes${sessions.length ? ': ' + sessions.map(row => `${timeLabel(row.time)} ${row.tbl_classes?.classesname || 'Class'}`).join(', ') : ''}`);
         cell.addEventListener('click', () => showDay(day));
       }
       grid.appendChild(cell);
@@ -99,7 +104,7 @@
     if (result.error) throw result.error;
     rows = result.data || []; render();
     const legend = $('legend-tags'); legend.replaceChildren();
-    [...new Set(rows.map(row => row.tbl_classes?.classesname).filter(Boolean))].forEach(name => {
+    [...new Set([...assigned, ...rows.map(row => row.tbl_classes?.classesname)].filter(Boolean))].forEach(name => {
       const tag = document.createElement('span'); tag.className = `tag tag--${classKey(name)}`;
       tag.textContent = name; legend.appendChild(tag);
     });
@@ -122,10 +127,12 @@
       const employee = await db.from('tbl_employee').select('employeeid').eq('userid', account.data.userid).maybeSingle();
       if (employee.error) throw employee.error;
       if (!employee.data) { message('Your trainer profile is not linked. Ask an owner or admin to link it in Trainer Management.'); return; }
-      const trainer = await db.from('tbl_trainer').select('trainerid').eq('employeeid', employee.data.employeeid).maybeSingle();
+      const trainer = await db.from('tbl_trainer').select('trainerid,specialty,specialties').eq('employeeid', employee.data.employeeid).maybeSingle();
       if (trainer.error) throw trainer.error;
       if (!trainer.data) { message('Your trainer profile is not linked. Ask an owner or admin to link it in Trainer Management.'); return; }
       trainerId = trainer.data.trainerid;
+      assigned = Array.isArray(trainer.data.specialties) && trainer.data.specialties.length
+        ? trainer.data.specialties : [trainer.data.specialty].filter(Boolean);
       await loadMonth();
       window.addEventListener('focus', () => loadMonth().catch(error => message(error.message)));
       document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMonth().catch(error => message(error.message)); });
