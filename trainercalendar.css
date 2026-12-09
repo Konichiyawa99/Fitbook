@@ -794,6 +794,45 @@ summary:focus-visible {
 .class-dot--zumba     { background-color: var(--tag-zumba-bg);     border-color: var(--tag-zumba-text); }
 .class-dot--taekwondo { background-color: var(--tag-taekwondo-bg); border-color: var(--tag-taekwondo-text); }
 
+.big-calendar__cell:has(.trainer-calendar-classes) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: right;
+}
+
+.trainer-calendar-classes {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.25rem;
+  text-align: left;
+}
+
+.trainer-calendar-class,
+.trainer-calendar-more {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.trainer-calendar-class {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background-color: var(--tag-gym-bg);
+}
+
+.trainer-calendar-class.tag--yoga { background-color: var(--tag-yoga-bg); }
+.trainer-calendar-class.tag--zumba { background-color: var(--tag-zumba-bg); }
+.trainer-calendar-class.tag--taekwondo { background-color: var(--tag-taekwondo-bg); }
+.trainer-calendar-class.tag--muaythai { background-color: var(--tag-muaythai-bg); }
+.trainer-calendar-class.tag--boxing { background-color: var(--tag-boxing-bg); }
+
+.trainer-calendar-more { color: var(--text-muted); }
+
 .class-legend {
   display: flex;
   flex-wrap: wrap;

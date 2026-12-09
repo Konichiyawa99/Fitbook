@@ -18,6 +18,8 @@ Run `supabase-booking-payments.sql` after the dashboard migration for member che
 
 Run `supabase-staff-calendar.sql` for the owner and admin calendars. Class events use `tbl_schedule` so they appear in booking slots; training, maintenance and holiday events use the new `staff_calendar_event` table. Run this migration before saving those event types. The class selector lists active rows from `tbl_classes`.
 
+For attendance QR codes, run `supabase-attendance-codes.sql`, then `supabase-trainer-attendance-codes.sql`. The second script keeps member codes working and lets linked trainers check in through `tbl_employeeattendance`.
+
 Members can reserve a place and pay at the desk, or submit a receipt reference for a payment already made. An owner verifies the receipt in Payment Management. Reports count verified amounts on the date of verification in Asia/Manila (older records use their payment date). Undoing verification removes that amount from revenue.
 
 ## 2. Configure the website

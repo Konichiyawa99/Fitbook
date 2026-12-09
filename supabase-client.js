@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (window.GTG_SUPABASE_READY) return;
 
   function loadScript(src) {
     return new Promise(function (resolve, reject) {

@@ -1,7 +1,7 @@
 /* GTG Fitness – Employee Management (owner only)
    Lists every employee from Supabase (no sample data, nothing in localStorage); search and filter the list.
    Employees only (Admin and Front Desk); trainers are managed on the Trainer Management page.
-   Adding and editing happen on owneremployeeprofile.html. */
+   Adding and editing happen on owneremployeeprofile.html (the + card and each card's Edit details). */
 (function () {
   'use strict';
 
@@ -10,7 +10,7 @@
   document.getElementById('op-skeleton').hidden = true;
   document.getElementById('op-content').hidden = false;
 
-  var POSITIONS = ['Front Desk', 'Admin'];   // employees only; trainers are in Trainer Management
+  var POSITIONS = ['Front Desk', 'Admin'];   // listed here; trainers are in Trainer Management
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function $(id) { return document.getElementById(id); }
@@ -42,7 +42,7 @@
     toastEl.textContent = msg;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 4200);
   }
 
   /* ---------- data (Supabase) ----------
@@ -177,6 +177,7 @@
     return card;
   }
 
+  // the + card opens the full Add Employee page (profile form + availability calendar)
   function buildAddCard() {
     var a = el('a', 'trainer-card tm-card tm-add-card');
     a.href = 'owneremployeeprofile.html?new=1'; a.setAttribute('aria-label', 'Add a new employee');
