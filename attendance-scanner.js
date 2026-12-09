@@ -146,7 +146,12 @@
   }
 
   /* ---------- scanner dialog ---------- */
-  var dlg = null, video, msg, stream = null, running = false, lastText = '', lastAt = 0, busy = false;
+  var dlg = null, video, msg, flipBtn, stream = null, running = false, lastText = '', lastAt = 0, busy = false, session = 0;
+  // Which camera to use: 'environment' = back camera (default), 'user' = front camera. Remembered on this device.
+  var FACING_KEY = 'gtg_scan_facing';
+  function loadFacing() { try { return localStorage.getItem(FACING_KEY) === 'user' ? 'user' : 'environment'; } catch (e) { return 'environment'; } }
+  function saveFacing(v) { try { localStorage.setItem(FACING_KEY, v); } catch (e) { /* storage blocked */ } }
+  var facing = loadFacing();
 
   function setMsg(text, kind) {
     msg.textContent = text;
@@ -154,7 +159,7 @@
   }
 
   function stop() {
-    running = false;
+    running = false; session++;                      // session++ cancels any camera start that is still loading
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     if (video) video.srcObject = null;
   }
@@ -217,6 +222,10 @@
     })(0);
   }
 
+  function updateFlip() {
+    if (flipBtn) flipBtn.textContent = facing === 'environment' ? 'Use front camera' : 'Use back camera';
+  }
+
   function start() {
     setMsg('Starting camera\u2026');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -224,19 +233,22 @@
       return;
     }
     lastText = ''; lastAt = 0; busy = false;
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    var mine = ++session;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
       .then(function (s) {
+        if (mine !== session) { s.getTracks().forEach(function (t) { t.stop(); }); return null; }   // closed or switched while loading
         stream = s; video.srcObject = s;
         return video.play();
       })
-      .then(function () { return getDecoder(video); })
+      .then(function () { return mine === session ? getDecoder(video) : null; })
       .then(function (decode) {
-        if (!stream) return;                                  // closed while loading
+        if (!decode || mine !== session || !stream) return;
         running = true;
         setMsg('Point the camera at a QR code.');
         loop(decode);
       })
       .catch(function (err) {
+        if (mine !== session) return;
         stop();
         var denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
         setMsg(denied ? 'Camera permission was blocked. Allow camera access in your browser settings and try again.'
@@ -252,11 +264,18 @@
       '<div class="ac-scan__top"><h3 class="ac-scan__title" id="ac-scan-title">Scan attendance</h3></div>' +
       '<div class="ac-scan__view"><video playsinline muted></video><div class="ac-scan__frame" aria-hidden="true"></div></div>' +
       '<p class="ac-scan__msg" role="status" aria-live="polite"></p>' +
-      '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
+      '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-flip style="margin-right:auto"></button><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
     document.body.appendChild(dlg);
     video = dlg.querySelector('video');
     video.muted = true; video.setAttribute('playsinline', '');
     msg = dlg.querySelector('.ac-scan__msg');
+    flipBtn = dlg.querySelector('[data-flip]');
+    updateFlip();
+    flipBtn.addEventListener('click', function () {
+      facing = facing === 'environment' ? 'user' : 'environment';
+      saveFacing(facing); updateFlip();
+      stop(); start();                                    // restart the camera on the other lens
+    });
     dlg.querySelector('[data-close]').addEventListener('click', function () { dlg.close(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
     dlg.addEventListener('close', stop);

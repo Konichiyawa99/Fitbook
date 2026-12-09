@@ -63,7 +63,12 @@
   function openDialog(d) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
 
   /* ================= 1) camera scanner ================= */
-  var sd, video, smsg, stream = null, running = false, lastText = '', lastAt = 0, busy = false, decoderPromise = null;
+  var sd, video, smsg, flipBtn, stream = null, running = false, lastText = '', lastAt = 0, busy = false, decoderPromise = null, session = 0;
+  // Which camera to use: 'environment' = back camera (default), 'user' = front camera. Remembered on this device.
+  var FACING_KEY = 'gtg_scan_facing';
+  function loadFacing() { try { return localStorage.getItem(FACING_KEY) === 'user' ? 'user' : 'environment'; } catch (e) { return 'environment'; } }
+  function saveFacing(v) { try { localStorage.setItem(FACING_KEY, v); } catch (e) { /* storage blocked */ } }
+  var facing = loadFacing();
 
   function setMsg(el, text, kind) { el.textContent = text; el.className = 'ac-scan__msg' + (kind ? ' is-' + kind : ''); }
 
@@ -98,7 +103,7 @@
   }
 
   function stopCam() {
-    running = false;
+    running = false; session++;                      // session++ cancels any camera start that is still loading
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     if (video) video.srcObject = null;
   }
@@ -129,17 +134,25 @@
       requestAnimationFrame(tick);
     })(0);
   }
+  function updateFlip() {
+    if (flipBtn) flipBtn.textContent = facing === 'environment' ? 'Use front camera' : 'Use back camera';
+  }
   function startCam() {
     setMsg(smsg, 'Starting camera\u2026');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setMsg(smsg, 'The camera is not available here. Open this page over HTTPS in a browser that supports the camera.', 'err'); return;
     }
     lastText = ''; lastAt = 0; busy = false;
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-      .then(function (s) { stream = s; video.srcObject = s; return video.play(); })
-      .then(getDecoder)
-      .then(function (decode) { if (!stream) return; running = true; setMsg(smsg, 'Point the camera at a QR code.'); loop(decode); })
+    var mine = ++session;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+      .then(function (s) {
+        if (mine !== session) { s.getTracks().forEach(function (t) { t.stop(); }); return null; }   // closed or switched while loading
+        stream = s; video.srcObject = s; return video.play();
+      })
+      .then(function () { return mine === session ? getDecoder() : null; })
+      .then(function (decode) { if (!decode || mine !== session || !stream) return; running = true; setMsg(smsg, 'Point the camera at a QR code.'); loop(decode); })
       .catch(function (err) {
+        if (mine !== session) return;
         stopCam();
         var denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
         setMsg(smsg, denied ? 'Camera permission was blocked. Allow camera access in your browser settings and try again.'
@@ -153,10 +166,17 @@
         '<div class="ac-scan__top"><h3 class="ac-scan__title" id="ac-scan-title">Scan attendance</h3></div>' +
         '<div class="ac-scan__view"><video playsinline muted></video><div class="ac-scan__frame" aria-hidden="true"></div></div>' +
         '<p class="ac-scan__msg" role="status" aria-live="polite"></p>' +
-        '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
+        '<div class="ac-scan__actions"><button type="button" class="btn ac-btn-ghost" data-flip style="margin-right:auto"></button><button type="button" class="btn ac-btn-ghost" data-close>Close</button></div>';
       document.body.appendChild(sd);
       video = sd.querySelector('video'); video.muted = true; video.setAttribute('playsinline', '');
       smsg = sd.querySelector('.ac-scan__msg');
+      flipBtn = sd.querySelector('[data-flip]');
+      updateFlip();
+      flipBtn.addEventListener('click', function () {
+        facing = facing === 'environment' ? 'user' : 'environment';
+        saveFacing(facing); updateFlip();
+        stopCam(); startCam();                              // restart the camera on the other lens
+      });
       sd.querySelector('[data-close]').addEventListener('click', function () { sd.close(); });
       sd.addEventListener('click', function (e) { if (e.target === sd) sd.close(); });
       sd.addEventListener('close', stopCam);
