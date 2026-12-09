@@ -1,5 +1,20 @@
 document.addEventListener('DOMContentLoaded', async function () {
 
+  // Resume an unpaid booking. If the member already picked a class and was choosing dates
+  // (booking.html?draft=1) and then left for another tab, coming back to Classes takes them
+  // straight back to where they stopped. "Cancel booking" on that page sends them here with ?new=1.
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('new') === '1') {
+      try { sessionStorage.removeItem('gtg_booking_draft'); } catch (e) { /* ignore */ }
+      window.history.replaceState(null, '', 'classes.html');
+      return;
+    }
+    var pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem('gtg_booking_draft')); } catch (e) { pending = null; }
+    if (pending && pending.order) window.location.replace('booking.html?draft=1');
+  })();
+
   var classCatalog = [];
   var catalogStatus = document.getElementById('class-catalog-status');
   var catalogReady = false;

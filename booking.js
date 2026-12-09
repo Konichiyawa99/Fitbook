@@ -35,6 +35,15 @@
   function saveDraft() {
     try { draft.booked = draftEnr.booked; sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) { /* keep in memory */ }
   }
+  // Remember which month / day the member was looking at, so coming back from another tab resumes there.
+  function rememberView(month) {
+    if (!draft || !draftEnr) return;
+    try {
+      draft.view = { month: month, day: selectedDate && selectedDate.month === month ? selectedDate.day : null };
+      draft.booked = draftEnr.booked;
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch (e) { /* keep in memory */ }
+  }
   function iso(month, day) { return year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0'); }
   async function refresh() {
     await Pay.refresh(false);
@@ -102,6 +111,17 @@
       if (go.disabled) go.style.opacity = '0.5';
       go.addEventListener('click', startPayment);
       banner.appendChild(go);
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'pay-banner__btn';
+      cancel.style.cssText = 'border:0;cursor:pointer;font:inherit;margin-left:8px;opacity:0.85;';
+      cancel.textContent = 'Cancel booking';
+      cancel.addEventListener('click', function () {
+        if (!window.confirm('Cancel this booking? The class and the dates you picked will be discarded. Nothing has been charged.')) return;
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+        window.location.href = 'classes.html?new=1';
+      });
+      banner.appendChild(cancel);
       return;
     }
     var p = payOf(active());
@@ -198,6 +218,14 @@
     return '<option value="' + i + '"' + (i === now.getMonth() ? ' selected' : '') + '>' + m + '</option>';
   }).join('');
 
+  // resume where the member left off (month + selected day) when they return to an unpaid booking
+  if (draft && draft.view && Number.isInteger(draft.view.month) && draft.view.month >= 0 && draft.view.month <= 11) {
+    monthSelect.value = String(draft.view.month);
+    if (Number.isInteger(draft.view.day) && draft.view.day >= 1 && draft.view.day <= 31) {
+      selectedDate = { month: draft.view.month, day: draft.view.day };
+    }
+  }
+
   function lastPickable() {   // monthly memberships: dates must fall inside the membership period
     if (!draftEnr || draftEnr.unit !== 'month' || !draftEnr.units) return null;
     return new Date(year, now.getMonth() + draftEnr.units, now.getDate());
@@ -207,6 +235,7 @@
     var enr = active();
     var booked = bookedOf(enr);
     var month = parseInt(monthSelect.value, 10);
+    rememberView(month);
     grid.querySelectorAll('.big-calendar__cell').forEach(function (c) { c.remove(); });
     var first = new Date(year, month, 1).getDay();
     var total = new Date(year, month + 1, 0).getDate();

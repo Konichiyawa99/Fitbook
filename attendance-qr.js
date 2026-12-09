@@ -2,7 +2,7 @@
  * Wires up the "Attendance QR" card that sits to the right of the log table on attendance.html
  * (the card itself is built by attendance-channel.js; load this file AFTER it).
  *
- * "Generate QR" makes a short-lived code containing the member identity. The trainer / front desk can
+ * "Generate QR" makes a code that stays valid until the front desk scans it (then the database deletes it). The trainer / front desk can
  * scan it from another device; GTG_ATTENDANCE_QR.scan records the member IN or OUT in the shared log.
  *
  * The active code is kept in localStorage ("gtg_attendance_qr") until the backend is ready. QR images
@@ -12,7 +12,7 @@
   'use strict';
 
   var KEY = 'gtg_attendance_qr';
-  var LIFETIME_MS = 5 * 60 * 1000;                 // a code works for 5 minutes
+  var CHECK_EVERY_MS = 4000;                       // how often the card asks the database if the code was scanned
   var PREFIX = 'GTGATT';
   var QR_CODE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
   var qrCodePromise = null;
@@ -78,7 +78,6 @@
   function scan(codeText) {
     var payload = parseCode(codeText);
     if (!payload) return { ok: false, reason: 'Not a GTG attendance QR.' };
-    if (Date.now() > payload.exp) return { ok: false, reason: 'QR code expired.' };
     var ch = window.GTG_ATTENDANCE_CHANNEL;
     if (!ch) return { ok: false, reason: 'Attendance is not available.' };
     var entry = {
@@ -102,41 +101,60 @@
     if (!box || !btn) return;                      // card not on this page
     if (btn.dataset.qrBound) return;
     btn.dataset.qrBound = '1';
-    var tick = null;
+    var poll = null;
+
+    function reset(message) {                      // back to the empty "Generate QR" state
+      clearInterval(poll); poll = null; current = null;
+      save(null);
+      img.hidden = true; img.removeAttribute('src'); ph.hidden = false;
+      box.classList.remove('is-ready', 'is-expired');
+      codeEl.hidden = true; codeEl.textContent = '';
+      timerEl.hidden = true; timerEl.textContent = '';
+      btn.textContent = 'Generate QR'; btn.disabled = false;
+      if (hint && message) hint.textContent = message;
+    }
+    // The database deletes the code the moment staff scan it. Ask it whether the code is still there.
+    async function stillActive(code) {
+      var client = await window.GTG_SUPABASE_READY;
+      var result = await client.rpc('attendance_code_active', { p_code: code });
+      if (result.error) throw result.error;
+      return result.data === true;
+    }
+    var current = null;
+    async function check() {
+      var rec = current;
+      if (!rec) return;
+      try {
+        if (!(await stillActive(rec.code)) && current === rec) reset('Your QR was scanned. Generate a new one the next time you check in or out.');
+      } catch (e) { /* offline or signed out: keep showing the code and try again */ }
+    }
+    function watch(rec) {
+      clearInterval(poll);
+      current = rec;
+      poll = setInterval(check, CHECK_EVERY_MS);
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 
     function show(rec) {
       btn.disabled = true;
       renderCode(rec.code, img).then(function () {
         img.hidden = false; ph.hidden = true;
         box.classList.add('is-ready'); box.classList.remove('is-expired');
-        var payload = parseCode(rec.code);
-        codeEl.textContent = rec.nonce || (payload && payload.nonce) || rec.code.slice(-8); codeEl.hidden = false;
+        codeEl.textContent = rec.nonce || rec.code.slice(-8); codeEl.hidden = false;
         timerEl.hidden = false; timerEl.classList.remove('is-expired');
+        timerEl.textContent = 'Valid until the front desk scans it';
         btn.textContent = 'Generate new QR';
         btn.disabled = false;
-        if (hint) hint.textContent = 'Show this code at the gym. It checks you in, and scanning it again checks you out.';
-        clearInterval(tick);
-        update(rec); tick = setInterval(function () { update(rec); }, 1000);
+        if (hint) hint.textContent = 'Show this code at the gym. It stays here until it is scanned, then it is deleted automatically.';
+        watch(rec);
       }).catch(function (error) {
         btn.disabled = false;
         if (hint) hint.textContent = 'Could not generate the QR code. Check your connection and try again.';
         console.error('Could not generate attendance QR:', error);
       });
     }
-    function update(rec) {
-      var left = rec.exp - Date.now();
-      if (left <= 0) {
-        clearInterval(tick);
-        box.classList.add('is-expired');
-        timerEl.textContent = 'Expired - generate a new QR'; timerEl.classList.add('is-expired');
-        return;
-      }
-      var m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
-      timerEl.textContent = 'Expires in ' + m + ':' + pad(sec);
-    }
     async function generate() {
       var who = me();
-      var exp = Date.now() + LIFETIME_MS;
       var nonce = randomPart();
       try {
         var client = await window.GTG_SUPABASE_READY;
@@ -146,16 +164,18 @@
         if (hint) hint.textContent = 'Could not create attendance code: ' + error.message;
         return;
       }
-      var rec = {
-        userId: who.userId, name: who.name, exp: exp, nonce: nonce,
-        code: nonce
-      };
+      var rec = { userId: who.userId, name: who.name, nonce: nonce, code: nonce };
       save(rec); show(rec);
     }
 
     btn.addEventListener('click', generate);
+    // Coming back to the page: show the saved code again, but only if it has not been scanned yet.
     var existing = load();
-    if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^[A-HJ-NP-Z2-9]{6}$/.test(existing.code)) show(existing);
+    if (existing && existing.userId === me().userId && /^[A-HJ-NP-Z2-9]{6}$/.test(existing.code)) {
+      stillActive(existing.code).then(function (active) {
+        if (active) show(existing); else save(null);
+      }).catch(function () { show(existing); });   // can't reach the database: show it anyway
+    }
   }
 
   document.addEventListener('gtg-attendance-ready', init);
