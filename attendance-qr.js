@@ -100,6 +100,8 @@
     var box = $('qr-box'), img = $('qr-img'), ph = $('qr-placeholder'), codeEl = $('qr-code'),
         timerEl = $('qr-timer'), btn = $('qr-generate'), hint = $('qr-hint');
     if (!box || !btn) return;                      // card not on this page
+    if (btn.dataset.qrBound) return;
+    btn.dataset.qrBound = '1';
     var tick = null;
 
     function show(rec) {
@@ -156,5 +158,6 @@
     if (existing && existing.userId === me().userId && existing.exp > Date.now() && /^[A-HJ-NP-Z2-9]{6}$/.test(existing.code)) show(existing);
   }
 
+  document.addEventListener('gtg-attendance-ready', init);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

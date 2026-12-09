@@ -377,6 +377,7 @@
     fillClassLists(); fillRoleList(); render();
     subscribe(function () { fillClassLists(); render(); });
     setInterval(render, 60000);                                   // keeps "in the gym now" correct past midnight
+    host.dispatchEvent(new CustomEvent('gtg-attendance-ready', { bubbles: true }));
   }
 
     function init() {
