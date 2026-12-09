@@ -6,7 +6,9 @@
    hire date and status (updates live as the form changes).
    Saved in Supabase (run setups/supabase-employee-management.sql first):
      tbl_employee  name, phone, photo, position, status, bio, shift, working days, date hired
-     tbl_user      login email (Admins only; created through register_employee_account)
+     tbl_user      login email (Admins and Trainers; created through register_employee_account)
+   Adding an Admin or a Trainer asks for a login email and password and creates their account.
+   Front Desk staff are saved as an employee record only (no login).
    Below the form: that employee's personal Check in and out Log (profile-attendance.js).
    Nothing is stored in localStorage and there is no sample data. */
 (function () {
@@ -17,7 +19,9 @@
 
   var BUCKET = 'profile-images';
   var BACK = 'owneremployeemanagement.html';
-  var POSITIONS = ['Front Desk', 'Admin'];   // the only two roles employees can have
+  var TRAINERS_PAGE = 'ownertrainermanagement.html';   // trainers are listed there, not in Employee Management
+  var POSITIONS = ['Front Desk', 'Admin', 'Trainer'];
+  var LOGIN_POSITIONS = ['Admin', 'Trainer'];          // these get a login account when added
   var STATUSES = ['Active', 'On leave', 'Inactive'];
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var DAY_NAMES_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -30,6 +34,8 @@
   var isNew = params.get('new') === '1';
 
   /* ---------- helpers ---------- */
+
+  function needsLogin(position) { return LOGIN_POSITIONS.indexOf(position) !== -1; }
 
   // Builds elements without innerHTML, so typed text can never inject markup.
   function h(tag, props, kids) {
@@ -113,7 +119,7 @@
     });
   }
 
-  // A second client that never stores a session, so creating the Admin's login
+  // A second client that never stores a session, so creating the new login
   // does not sign the owner out of this tab.
   function signupClient() {
     var cfg = window.GTG_SUPABASE_CONFIG || {};
@@ -133,7 +139,8 @@
       };
       var id = emp.employeeId;
 
-      if (isNew && values.position === 'Admin') {
+      if (isNew && needsLogin(values.position)) {
+        // Admin or Trainer: create the login, then turn it into a staff account
         var signup = await signupClient().auth.signUp({
           email: values.email, password: password,
           options: { data: { username: (values.first + ' ' + values.last).trim() } }
@@ -142,12 +149,12 @@
         var u = signup.data && signup.data.user;
         if (!u || (Array.isArray(u.identities) && u.identities.length === 0)) throw new Error('That email already has an account.');
         var reg = await c.rpc('register_employee_account', {
-          p_auth_id: u.id, p_email: values.email, p_role: 'admin', p_first: values.first, p_last: values.last,
+          p_auth_id: u.id, p_email: values.email, p_role: values.position.toLowerCase(), p_first: values.first, p_last: values.last,
           p_phone: values.phone || null, p_address: null, p_shift_start: values.start || null, p_shift_end: values.end || null
         });
         if (reg.error) throw reg.error;
         id = reg.data;
-        row.position = 'Admin';
+        row.position = values.position;
       } else if (isNew) {
         row.position = values.position;
         id = need(await c.from('tbl_employee').insert(row).select('employeeid').maybeSingle(), 'The employee').employeeid;
@@ -204,7 +211,7 @@
   /* ---------- form (left) ---------- */
 
   var draftPhoto = emp.photo || '';
-  var passIn, pass2In, emailField, passField, pass2Field, firstIn, bioIn, fileIn, removeBtn, lastIn, posSel, statusSel, emailIn, phoneIn, startIn, endIn, hiredIn, dayBox, preview, nameLine, errorP;
+  var passIn, pass2In, emailField, passField, pass2Field, noteField, loginNote, firstIn, bioIn, fileIn, removeBtn, lastIn, posSel, statusSel, emailIn, phoneIn, startIn, endIn, hiredIn, dayBox, preview, nameLine, errorP;
 
   function current() {
     return {
@@ -232,7 +239,7 @@
     lastIn = h('input', { class: 'tm-input', id: 'ep-last', type: 'text', maxlength: '40', autocomplete: 'off', value: emp.last });
     posSel = h('select', { class: 'tm-input', id: 'ep-position' }, POSITIONS.map(function (p) { return h('option', { value: p, text: p }); }));
     posSel.value = emp.position;
-    if (!isNew) posSel.disabled = true;   // Admin logins are created on add; existing roles are not switched here
+    if (!isNew) posSel.disabled = true;   // logins are created on add; existing roles are not switched here
     statusSel = h('select', { class: 'tm-input', id: 'ep-status' }, STATUSES.map(function (s) { return h('option', { value: s, text: s }); }));
     statusSel.value = emp.status;
     emailIn = h('input', { class: 'tm-input', id: 'ep-email', type: 'email', maxlength: '80', autocomplete: 'off', value: emp.email || '', readonly: !isNew });
@@ -267,6 +274,7 @@
     nameLine = h('p', { class: 'ep-name', text: '' });
     errorP = h('p', { class: 'tm-popup__error', role: 'alert', hidden: true });
 
+    loginNote = h('p', { class: 'ab-hint', text: 'Front Desk staff are saved without a login. Choose Admin or Trainer to create an account with the email and password above.' });
     var actions = [];
     if (!isNew) actions.push(h('button', { type: 'button', class: 'tm-btn tm-btn--danger', text: 'Delete', onclick: askDelete }));
     actions.push(h('a', { class: 'tm-btn tm-btn--ghost', href: BACK, text: 'Cancel' }));
@@ -293,6 +301,7 @@
       (emailField = field('Login email', emailIn, false, 'ep-email')),
       (passField = field('Password', passIn, false, 'ep-pass')),
       (pass2Field = field('Confirm password', pass2In, false, 'ep-pass2')),
+      (noteField = h('div', { class: 'tm-field tm-field--wide' }, [loginNote])),
       field('Phone', phoneIn, false, 'ep-phone'),
       field('Shift starts', startIn, false, 'ep-start'),
       field('Shift ends', endIn, false, 'ep-end'),
@@ -308,10 +317,18 @@
     });
     dayBox.addEventListener('change', refresh);
 
+    // Admin and Trainer get a login (email + password); Front Desk is a record only
     function showLoginFields() {
-      var admin = posSel.value === 'Admin';
-      emailField.style.display = (admin || emp.email) ? '' : 'none';
-      passField.style.display = pass2Field.style.display = (isNew && admin) ? '' : 'none';
+      var login = needsLogin(posSel.value);
+      if (isNew) {
+        // the account inputs are always shown when adding; they switch on for Admin and Trainer
+        emailField.style.display = passField.style.display = pass2Field.style.display = '';
+        [emailIn, passIn, pass2In].forEach(function (i) { i.disabled = !login; });
+        noteField.style.display = login ? 'none' : '';
+      } else {
+        emailField.style.display = emp.email ? '' : 'none';
+        passField.style.display = pass2Field.style.display = noteField.style.display = 'none';
+      }
     }
     posSel.addEventListener('change', showLoginFields);
     showLoginFields();
@@ -329,14 +346,14 @@
     var c = current();
     var email = emailIn.value.trim().toLowerCase(), phone = phoneIn.value.trim();
     c.first = c.first.replace(/\s+/g, ' '); c.last = c.last.replace(/\s+/g, ' ');
-    var makeLogin = isNew && c.position === 'Admin';
+    var makeLogin = isNew && needsLogin(c.position);
 
     if (!c.first) { showError('Please enter a first name.', firstIn); return; }
     if (!c.last) { showError('Please enter a last name.', lastIn); return; }
     if (phone && !/^[0-9+()\-\s]{7,20}$/.test(phone)) { showError('Phone numbers can only use digits, spaces, + ( ) and -.', phoneIn); return; }
     if ((c.start || c.end) && (!c.start || !c.end || c.start === c.end)) { showError('Set both shift times, and make them different.', startIn); return; }
     if (makeLogin) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('Enter a valid login email for the Admin.', emailIn); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('Enter a valid login email for this ' + c.position + '.', emailIn); return; }
       if (passIn.value.length < 8) { showError('Password must be at least 8 characters.', passIn); return; }
       if (passIn.value !== pass2In.value) { showError('Passwords do not match.', pass2In); return; }
     }
@@ -351,7 +368,8 @@
     var btn = root.querySelector('.tp-actions button[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Saving\u2026'; }
     saveEmployee(values, makeLogin ? passIn.value : '').then(function () {
-      window.location.href = BACK;
+      // trainers are listed on Trainer Management, everyone else on Employee Management
+      window.location.href = (isNew && values.position === 'Trainer') ? TRAINERS_PAGE : BACK;
     }).catch(function (err) {
       console.error('Could not save the employee:', err);
       saving = false;
