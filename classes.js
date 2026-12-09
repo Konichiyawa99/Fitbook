@@ -488,7 +488,13 @@ document.addEventListener('DOMContentLoaded', async function () {
     // Flow: pick a class + package -> track progress (measurements, optional) -> pick dates -> payment.
     // Nothing is charged here. The order is kept as a draft; booking.js collects the dates
     // and opens the payment popup at the end.
+    var oneSession = singleSession();
+    var equipLines = lines.slice(lines.length - equipment.length);
     var draft = {
+      single: oneSession ? { label: oneSession.label, price: oneSession.price, unit: oneSession.unit || 'session', units: 1 } : null,
+      equipLines: equipment.length ? equipLines : [],
+      equipTotal: equipmentTotal(),
+      equipMap: Object.fromEntries(equipment.map(function (item) { return [item.id, item.qty]; })),
       className: bookedClassName,
       classKey: bookedClassKey,
       variantLabel: bookedVariant,
@@ -516,10 +522,12 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     function goPickDate() { window.location.href = 'booking.html?draft=1'; }
 
-    if (window.GTG_MEASURE_FORM && typeof window.GTG_MEASURE_FORM.ask === 'function') {
+    // "Track your progress?" only makes sense for members who bought 2 or more sessions.
+    // A single session, or a monthly / walk-in pass, goes straight to picking a date.
+    var wantsProgress = enrolled !== null && enrolled >= 2;
+    if (wantsProgress && window.GTG_MEASURE_FORM && typeof window.GTG_MEASURE_FORM.ask === 'function') {
       window.GTG_MEASURE_FORM.ask({ onDone: goPickDate });
     } else {
-      console.warn('GTG: measurementform.js / measurement.js are missing, skipping the measurements popup.');
       goPickDate();
     }
   });

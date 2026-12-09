@@ -68,3 +68,16 @@
 }
 .pay-banner__btn:hover { background: #1f4670; }
 .pay-banner__btn:focus-visible { outline: 3px solid #7aa7d6; outline-offset: 2px; }
+
+/* "< Back" link above the page title */
+.sched-back { display: inline-block; margin: 0 0 0.4rem; font-weight: 700; font-size: 0.9rem; color: var(--navy-accent, #163050); text-decoration: none; }
+.sched-back:hover { text-decoration: underline; }
+
+/* Side panel buttons: Full Payment / Pay for This Session / Payment status */
+.sched-pay { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.4rem; }
+.sched-pay__btn, a.sched-apply, .sched-apply--ghost-navy { width: 100%; box-sizing: border-box; text-align: center; }
+a.sched-apply { display: block; text-decoration: none; margin-top: 0.4rem; }
+.sched-apply--outline { background: #fff; color: #163050; box-shadow: inset 0 0 0 1.5px #163050; }
+.sched-apply--ghost-navy { margin-top: 0.5rem; background: #ececea; color: #163050; border: 0; border-radius: 999px; padding: 0.55rem 1rem; font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.sched-cancel-link { display: block; margin: 1rem auto 0; padding: 0.2rem; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: #8a8a88; text-decoration: underline; cursor: pointer; }
+.sched-cancel-link:hover { color: #c0392b; }

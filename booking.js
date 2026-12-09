@@ -94,47 +94,7 @@
   }
   function renderBanner() {
     renderMyScheduleButton();
-    if (!banner) return;
-    if (draftEnr) {
-      var picked = bookedCount(draftEnr);
-      var need = draftEnr.total === null ? 'any number of sessions' : picked + '/' + draftEnr.total + ' sessions picked';
-      banner.hidden = false;
-      banner.className = 'pay-banner pay-banner--pending';
-      banner.innerHTML = '<strong>Step 3 of 4: pick your date.</strong><span>' + escapeHtml(need) +
-        '. Nothing is charged until you continue to payment.</span> ';
-      var go = document.createElement('button');
-      go.type = 'button';
-      go.className = 'pay-banner__btn';
-      go.style.cssText = 'border:0;cursor:pointer;font:inherit;';
-      go.textContent = 'Continue to payment';
-      go.disabled = picked === 0;
-      if (go.disabled) go.style.opacity = '0.5';
-      go.addEventListener('click', startPayment);
-      banner.appendChild(go);
-      var cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'pay-banner__btn';
-      cancel.style.cssText = 'border:0;cursor:pointer;font:inherit;margin-left:8px;opacity:0.85;';
-      cancel.textContent = 'Cancel booking';
-      cancel.addEventListener('click', function () {
-        if (!window.confirm('Cancel this booking? The class and the dates you picked will be discarded. Nothing has been charged.')) return;
-        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
-        window.location.href = 'classes.html?new=1';
-      });
-      banner.appendChild(cancel);
-      return;
-    }
-    var p = payOf(active());
-    banner.hidden = !p;
-    if (!p) return;
-    var text = {
-      pending:  ['Payment pending verification.', 'You can pick your session dates now. They are confirmed once the owner verifies your payment.'],
-      verified: ['Payment verified.', 'Your sessions are confirmed.'],
-      rejected: ['Payment rejected.', 'The owner could not verify your payment, so sessions cannot be booked. Please visit the front desk.']
-    }[p.status] || ['', ''];
-    banner.className = 'pay-banner pay-banner--' + p.status;
-    banner.innerHTML = '<strong>' + text[0] + '</strong><span>' + text[1] + '</span> ' +
-      '<a class="pay-banner__btn" href="payments.html">View payment status</a>';
+    if (banner) banner.hidden = true;   // the yellow status strip is gone: status + payment buttons live in the side panel
   }
 
   var selectedDate = null;
@@ -193,6 +153,45 @@
       row('Class Difficulty:', level) +
       row('Trainer:', trainer) +
     '</ul>';
+  }
+
+  // ---- payment buttons in the side panel ----
+  // Full Payment = the whole package. Pay for This Session = just this date, at the 1-session price.
+  // The two choices only exist for packages of 2+ sessions; otherwise there is a single "Proceed to Payment".
+  function draftPayHtml(key) {
+    if (!draftEnr || !bookedCount(draftEnr)) return '';
+    var split = !!draft.single && (!!draft.perSession || (draftEnr.total !== null && draftEnr.total >= 2));
+    var html = '<div class="sched-pay">';
+    if (!draft.perSession) html += '<button type="button" class="sched-apply sched-pay__btn" data-pay="full" data-key="' + key + '">' + (split ? 'Full Payment' : 'Proceed to Payment') + '</button>';
+    if (split) html += '<button type="button" class="sched-apply sched-apply--outline sched-pay__btn" data-pay="session" data-key="' + key + '">Pay for This Session</button>';
+    return html + '</div>';
+  }
+  function resumeDraftHtml() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
+      if (d && d.perSession && (d.total === null || d.total > 0)) {
+        return '<a class="sched-link" href="booking.html?draft=1">Continue booking your remaining ' + (d.total === null ? '' : d.total + ' ') + 'session' + (d.total === 1 ? '' : 's') + '</a>';
+      }
+    } catch (e) { /* no draft */ }
+    return '';
+  }
+  function paidHtml() {   // after payment: look at the status of this payment
+    return '<a class="sched-apply sched-apply--link" href="payments.html">Payment status</a>' + resumeDraftHtml();
+  }
+  function draftFootHtml() {
+    return draftEnr ? '<button type="button" class="sched-cancel-link" id="sched-cancel-draft">Cancel booking</button>' : '';
+  }
+  function sessionOrder() {   // a one-session purchase for a single date
+    var s = draft.single, o = draft.order;
+    var title = draft.className + (draft.variantLabel ? ' \u00B7 ' + draft.variantLabel : '');
+    return Object.assign({}, o, {
+      ref: title + '-' + s.label,
+      lines: [{ label: title + ' \u00B7 ' + s.label, amount: s.price }].concat(draft.equipLines || []),
+      total: s.price + (draft.equipTotal || 0),
+      what: s.label + ' for ' + title + ' (paying per session)',
+      purchase: Object.assign({}, o.purchase, { payMode: 'session', unit: s.unit, units: 1, extra: 0, equipment: draft.equipMap || {} }),
+      category: s.label, sessions: 1
+    });
   }
 
   // ---- right-click / long-press menu ----
@@ -296,6 +295,13 @@
 
   // ---- side panel ----
   function renderAside(editing) {
+    renderAsideInner(editing);
+    addDraftFoot();
+  }
+  function addDraftFoot() {
+    if (draftEnr && !aside.querySelector('#sched-cancel-draft')) aside.insertAdjacentHTML('beforeend', draftFootHtml());
+  }
+  function renderAsideInner(editing) {
     var enr = active();
     if (!enr) {
       aside.innerHTML = '<p class="sched-empty">No class enrolled yet</p><a class="sched-link" href="classes.html">Go to Classes</a>';
@@ -348,7 +354,8 @@
         '<h2 class="sched-date-title">Booked Session</h2>' +
         detailsHtml(dateText, existing.time, enr, existing.type, existing.level, existing.trainer) +
         statusHtml(existing) +
-        '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>' + buttons;
+        '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>' + buttons +
+        (draftEnr ? draftPayHtml(key) : paidHtml());
       var editBtn = document.getElementById('sched-edit');
       if (editBtn) editBtn.addEventListener('click', function () { renderAside(true); });
       var cancelBtn = document.getElementById('sched-cancel');
@@ -474,9 +481,10 @@
         '<h2 class="sched-date-title">' + (existing ? 'Session updated!' : (draftEnr ? 'Date added!' : 'Session booked!')) + '</h2>' +
         detailsHtml(dateText, pickedTime, enr, type, level, pickedTrainer) +
         '<p class="sched-left sched-left--center">' + counterText(enr) + '</p>' +
-        (sessionsLeft(enr) > 0 ? '<button type="button" class="sched-apply" id="sched-another">Book another date</button>' : '') +
-        (draftEnr ? '<p class="sched-note">When you have picked your dates, press Continue to payment at the top of the page.</p>'
-                  : '<a class="sched-link" href="classes.html">Back to Classes</a>');
+        (draftEnr ? draftPayHtml(key) : paidHtml()) +
+        (sessionsLeft(enr) > 0 ? '<button type="button" class="sched-apply sched-apply--ghost-navy" id="sched-another">Book another date</button>' : '') +
+        (draftEnr ? '' : '<a class="sched-link" href="classes.html">Back to Classes</a>');
+      addDraftFoot();
       var another = document.getElementById('sched-another');
       if (another) another.addEventListener('click', function () {
         selectedDate = null;
@@ -487,40 +495,48 @@
   }
 
   // ---- last step: payment. The order is only created now, then the picked dates are saved onto it.
-  function startPayment() {
+  function startPayment(mode, key) {
     if (!draftEnr || !bookedCount(draftEnr)) return;
-    var picked = Object.assign({}, draftEnr.booked);   // locals: the follow-up popups use these after the dialogs close
+    var perSession = mode === 'session' && !!draft.single && !!draftEnr.booked[key];
+    var picked = perSession ? (function () { var o = {}; o[key] = draftEnr.booked[key]; return o; })() : Object.assign({}, draftEnr.booked);   // locals: the follow-up popups use these after the dialogs close
+    var order = perSession ? sessionOrder() : draft.order;
+    var firstDate = Object.keys(picked).sort()[0];
     var saving = null;
-    GTGCheckout.open(Object.assign({}, draft.order, {
+    GTGCheckout.open(Object.assign({}, order, {
       onConfirm: function (payment) {
         saving = (async function () {
           var failed = [];
-          for (var key of Object.keys(picked)) {
-            try { await Pay.rpc('save_package_session', { p_id: Number(payment.id), p_day: key, p_session: picked[key] }); }
-            catch (err) { failed.push(key + ': ' + (err.message || 'could not be saved')); }
+          for (var k of Object.keys(picked)) {
+            try { await Pay.rpc('save_package_session', { p_id: Number(payment.id), p_day: k, p_session: picked[k] }); }
+            catch (err) { failed.push(k + ': ' + (err.message || 'could not be saved')); }
           }
           return failed;
         })();
-        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+        try {
+          if (perSession) {   // keep the draft for the remaining sessions, now paid one at a time
+            delete draftEnr.booked[key];
+            draftEnr.total = draftEnr.total === null ? null : draftEnr.total - 1;
+            draft.total = draftEnr.total; draft.booked = draftEnr.booked; draft.perSession = true;
+            draft.equipLines = []; draft.equipTotal = 0; draft.equipMap = {};
+            if (draft.total === null || draft.total > 0) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+            else sessionStorage.removeItem(DRAFT_KEY);
+          } else sessionStorage.removeItem(DRAFT_KEY);
+        } catch (e) { /* ignore */ }
         var d = document.getElementById('checkout-modal');
         d.addEventListener('close', function onClose() {
           d.removeEventListener('close', onClose);
           function finish() {
             saving.then(function (failed) {
-              if (failed.length) {
-                window.alert('Your payment was sent, but some dates could not be saved:\n' + failed.join('\n') + '\nPlease pick them again.');
-                window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id);
-              } else {
-                window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id);
-              }
+              if (failed.length) window.alert('Your payment was sent, but some dates could not be saved:\n' + failed.join('\n') + '\nPlease pick them again.');
+              window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id) + (firstDate && !failed.length ? '&date=' + firstDate : '');
             });
           }
           if (window.GTG_PAYMENT_STATUS) {
             window.GTG_PAYMENT_STATUS.open({
               payment: payment,
               className: draftEnr.className + (draftEnr.variantLabel ? ' \u00B7 ' + draftEnr.variantLabel : ''),
-              pkg: draftEnr.pkgLabel,
-              note: 'Your session dates are saved and will be confirmed once the owner verifies your payment.',
+              pkg: perSession ? draft.single.label : draftEnr.pkgLabel,
+              note: 'Your session date is saved and will be confirmed once the owner verifies your payment.',
               okLabel: 'Continue',
               onClose: finish
             });
@@ -529,6 +545,17 @@
       }
     }));
   }
+
+  // payment buttons and the cancel link live inside the side panel, which is redrawn often
+  aside.addEventListener('click', function (e) {
+    var pay = e.target.closest('[data-pay]');
+    if (pay) { startPayment(pay.getAttribute('data-pay'), pay.getAttribute('data-key')); return; }
+    if (e.target.closest('#sched-cancel-draft')) {
+      if (!window.confirm('Cancel this booking? The class and the dates you picked will be discarded. Nothing has been charged.')) return;
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) { /* ignore */ }
+      window.location.href = 'classes.html?new=1';
+    }
+  });
 
   async function cancelSession(key) {
     var enr = active();
