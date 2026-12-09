@@ -79,5 +79,15 @@
 a.sched-apply { display: block; text-decoration: none; margin-top: 0.4rem; }
 .sched-apply--outline { background: #fff; color: #163050; box-shadow: inset 0 0 0 1.5px #163050; }
 .sched-apply--ghost-navy { margin-top: 0.5rem; background: #ececea; color: #163050; border: 0; border-radius: 999px; padding: 0.55rem 1rem; font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
-.sched-cancel-link { display: block; margin: 1rem auto 0; padding: 0.2rem; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: #8a8a88; text-decoration: underline; cursor: pointer; }
+.sched-cancel-link-unused { display: block; margin: 1rem auto 0; padding: 0.2rem; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: #8a8a88; text-decoration: underline; cursor: pointer; }
 .sched-cancel-link:hover { color: #c0392b; }
+
+.pay-banner { display: none !important; }
+/* every side-panel button: same width, same height, same shape */
+.app-aside--schedule .sched-apply, .app-aside--schedule .sched-apply--ghost-navy, .app-aside--schedule .sched-apply--ghost {
+  display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 0.7rem 1rem; text-align: center;
+  border-radius: 999px; font-size: 0.95rem; font-weight: 700; line-height: 1.2; text-decoration: none;
+}
+.app-aside--schedule .sched-row { flex-direction: column; gap: 0.5rem; margin-top: 0.4rem; }
+.app-aside--schedule .sched-pay { margin-top: 0.5rem; }
+.app-aside--schedule a.sched-apply { margin-top: 0.5rem; }

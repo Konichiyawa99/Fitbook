@@ -1,0 +1,6 @@
+-- Fixes "Unknown training option." at payment (Boxing / Muay Thai · Solo Training or Buddy Training).
+-- Cause: the submit_checkout() function in the database is an OLD version that only knows
+-- "Personal Training" / "Buddy Training" for Boxing, so "Solo Training" is rejected.
+-- Run supabase-next-day-booking.sql ONCE in the Supabase SQL Editor: it re-creates submit_checkout()
+-- (and save_package_session()) with Solo / Personal / Buddy Training allowed for Boxing and Muay Thai.
+-- If you ran supabase-booking-payments.sql after it, run supabase-next-day-booking.sql again.
