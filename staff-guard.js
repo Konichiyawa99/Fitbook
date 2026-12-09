@@ -6,7 +6,20 @@
     : file.startsWith('admin') || file === 'edit-profile-admin.html' ? 'admin'
     : 'trainer';
   const levels = { member: 1, trainer: 2, admin: 3, owner: 4 };
-  document.documentElement.style.visibility = 'hidden';
+  const style = document.createElement('style');
+  style.textContent = '@view-transition{navigation:auto}' +
+    'html.auth-pending body{visibility:hidden!important}' +
+    '::view-transition-group(root){animation:none}' +
+    '::view-transition-old(root){animation:hold-old-page 120s linear both}' +
+    '::view-transition-new(root){animation:none;opacity:0}' +
+    '@keyframes hold-old-page{from{opacity:1}to{opacity:1}}';
+  document.head.appendChild(style);
+  document.documentElement.classList.add('auth-pending');
+  let transition, verified = false;
+  window.addEventListener('pagereveal', event => {
+    transition = event.viewTransition;
+    if (verified && transition) transition.skipTransition();
+  });
   const redirect = () => location.replace('index.html');
   async function verify() {
     try {
@@ -19,11 +32,13 @@
       const type = await client.from('tbl_usertype').select('typename')
         .eq('usertypeid', account.data.usertypeid).maybeSingle();
       if (type.error || !type.data || (levels[String(type.data.typename).toLowerCase()] || 0) < levels[required]) return redirect();
-      document.documentElement.style.visibility = '';
+      verified = true;
+      document.documentElement.classList.remove('auth-pending');
+      if (transition) transition.skipTransition();
     } catch (error) { redirect(); }
   }
   verify();
   window.addEventListener('pageshow', event => {
-    if (event.persisted) { document.documentElement.style.visibility = 'hidden'; verify(); }
+    if (event.persisted) { document.documentElement.classList.add('auth-pending'); verified = false; verify(); }
   });
 })();
