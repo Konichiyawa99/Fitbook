@@ -1,7 +1,10 @@
 /* GTG Fitness – Employee Management (owner only)
    Lists every employee from Supabase (no sample data, nothing in localStorage); search and filter the list.
    Employees only (Admin and Front Desk); trainers are managed on the Trainer Management page.
-   Adding and editing happen on owneremployeeprofile.html. */
+   The + card opens an "Add Employee" pop-up on this page:
+     Admin / Trainer  -> asks for email + password and creates their login account
+     Front Desk       -> saved as an employee record only (no login)
+   Editing an existing employee still happens on owneremployeeprofile.html. */
 (function () {
   'use strict';
 
@@ -10,7 +13,8 @@
   document.getElementById('op-skeleton').hidden = true;
   document.getElementById('op-content').hidden = false;
 
-  var POSITIONS = ['Front Desk', 'Admin'];   // employees only; trainers are in Trainer Management
+  var POSITIONS = ['Front Desk', 'Admin'];   // listed here; trainers are in Trainer Management
+  var LOGIN_POSITIONS = ['Admin', 'Trainer'];   // these get a login account when added
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function $(id) { return document.getElementById(id); }
@@ -42,7 +46,7 @@
     toastEl.textContent = msg;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 4200);
   }
 
   /* ---------- data (Supabase) ----------
@@ -177,9 +181,17 @@
     return card;
   }
 
+  // the + card keeps its look (it is still a link); clicking it opens the Add Employee pop-up
   function buildAddCard() {
     var a = el('a', 'trainer-card tm-card tm-add-card');
-    a.href = 'owneremployeeprofile.html?new=1'; a.setAttribute('aria-label', 'Add a new employee');
+    a.setAttribute('aria-label', 'Add a new employee');
+    if (addModal) {
+      a.href = '#add-employee';
+      a.setAttribute('role', 'button');
+      a.addEventListener('click', function (ev) { ev.preventDefault(); openAdd(); });
+    } else {
+      a.href = 'owneremployeeprofile.html?new=1';   // fallback if the pop-up markup is not on the page
+    }
     a.appendChild(el('span', 'tm-add-card__plus', '+'));
     return a;
   }
@@ -202,6 +214,127 @@
   }
 
   POSITIONS.forEach(function (p) { posFilter.appendChild(el('option', '', p)); });
+
+  /* ---------- add employee pop-up (opened by the + card) ---------- */
+  var addModal = $('emp-add-modal');
+  var addForm = $('emp-add-form'), addErr = $('emp-add-error'), addSave = $('emp-add-save'), loginBox = $('emp-add-login');
+  var f = {};
+  ['first', 'last', 'position', 'phone', 'start', 'end', 'email', 'pass', 'pass2'].forEach(function (k) { f[k] = $('add-' + k); });
+
+  function needsLogin() { return LOGIN_POSITIONS.indexOf(f.position.value) !== -1; }
+  function addError(msg, focusEl) { addErr.textContent = msg; addErr.hidden = !msg; if (msg && focusEl) focusEl.focus(); }
+  function syncLogin() {
+    loginBox.hidden = !needsLogin();
+    addSave.textContent = needsLogin() ? 'Create account' : 'Add employee';
+  }
+
+  function openAdd() {
+    addForm.reset();
+    addError('');
+    syncLogin();
+    addModal.showModal();
+    f.first.focus();
+  }
+  function closeAdd() { if (addModal.open) addModal.close(); }
+
+  // A second client that never stores a session, so creating the new login
+  // does not sign the owner out of this tab.
+  function signupClient() {
+    var cfg = window.GTG_SUPABASE_CONFIG || {};
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      throw new Error('The sign-up tool did not load. Refresh the page and try again.');
+    }
+    return window.supabase.createClient(cfg.url, cfg.anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'gtg-signup-' + Date.now() }
+    });
+  }
+
+  async function createEmployee(v) {
+    var c = await client();
+    var shift = { shift_start: v.start || null, shift_end: v.end || null };
+
+    if (v.login) {
+      var signup = await signupClient().auth.signUp({
+        email: v.email, password: v.password,
+        options: { data: { username: (v.first + ' ' + v.last).trim() } }
+      });
+      if (signup.error) throw signup.error;
+      var u = signup.data && signup.data.user;
+      if (!u || (Array.isArray(u.identities) && u.identities.length === 0)) throw new Error('That email already has an account.');
+      var reg = await c.rpc('register_employee_account', {
+        p_auth_id: u.id, p_email: v.email, p_role: v.position.toLowerCase(), p_first: v.first, p_last: v.last,
+        p_phone: v.phone || null, p_address: null, p_shift_start: v.start || null, p_shift_end: v.end || null
+      });
+      if (reg.error) throw reg.error;
+      if (v.start || v.end) {
+        var upd = await c.from('tbl_employee').update(Object.assign({ position: v.position }, shift)).eq('employeeid', reg.data);
+        if (upd.error) throw upd.error;
+      }
+      return reg.data;
+    }
+
+    // Front Desk: an employee record only, no login
+    var ins = await c.from('tbl_employee').insert(Object.assign({
+      firstname: v.first, lastname: v.last, phonenumber: v.phone || null, position: v.position
+    }, shift)).select('employeeid').maybeSingle();
+    if (ins.error) throw ins.error;
+    if (!ins.data) throw new Error('The employee could not be saved (no permission).');
+    return ins.data.employeeid;
+  }
+
+  var adding = false;
+  if (addModal) {
+    f.position.addEventListener('change', syncLogin);
+    $('emp-add-close').addEventListener('click', closeAdd);
+    $('emp-add-cancel').addEventListener('click', closeAdd);
+    addModal.addEventListener('click', function (ev) { if (ev.target === addModal) closeAdd(); });
+
+    addForm.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      if (adding) return;
+      var first = f.first.value.trim().replace(/\s+/g, ' '), last = f.last.value.trim().replace(/\s+/g, ' ');
+      var phone = f.phone.value.trim(), email = f.email.value.trim().toLowerCase();
+      var login = needsLogin();
+
+      if (!first) return addError('Please enter a first name.', f.first);
+      if (!last) return addError('Please enter a last name.', f.last);
+      if (phone && !/^[0-9+()\-\s]{7,20}$/.test(phone)) return addError('Phone numbers can only use digits, spaces, + ( ) and -.', f.phone);
+      if ((f.start.value || f.end.value) && (!f.start.value || !f.end.value || f.start.value === f.end.value)) {
+        return addError('Set both shift times, and make them different.', f.start);
+      }
+      if (login) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return addError('Enter a valid login email for this ' + f.position.value + '.', f.email);
+        if (f.pass.value.length < 8) return addError('Password must be at least 8 characters.', f.pass);
+        if (f.pass.value !== f.pass2.value) return addError('Passwords do not match.', f.pass2);
+      }
+
+      var values = {
+        first: first, last: last, position: f.position.value, phone: phone,
+        start: f.start.value, end: f.end.value, login: login, email: email, password: f.pass.value
+      };
+      adding = true;
+      addSave.disabled = true;
+      var label = addSave.textContent;
+      addSave.textContent = 'Saving\u2026';
+      addError('');
+      try {
+        await createEmployee(values);
+        f.pass.value = ''; f.pass2.value = '';
+        closeAdd();
+        toast(values.position === 'Trainer'
+          ? first + ' ' + last + ' was added as a trainer. You can find them in Trainer Management.'
+          : first + ' ' + last + ' was added' + (login ? ' and can now log in.' : '.'));
+        loadEmployees().then(function (list) { employees = list; render(); }).catch(function () { /* the list refreshes on the next visit */ });
+      } catch (err) {
+        console.error('Could not add the employee:', err);
+        addError(err && err.message ? err.message : 'Could not add the employee.');
+      } finally {
+        adding = false;
+        addSave.disabled = false;
+        addSave.textContent = label;
+      }
+    });
+  }
 
   /* ---------- wiring ---------- */
   [searchEl, posFilter, statusFilter].forEach(function (c) { c.addEventListener('input', render); });

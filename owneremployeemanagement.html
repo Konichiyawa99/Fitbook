@@ -21,6 +21,15 @@
 <link rel="icon" type="image/png" href="favicon.png" />
 <script src="supabase-client.js"></script>
 <script src="staff-guard.js?v=1"></script>
+
+<style>
+  /* Add Employee pop-up: the login section sits under the details, and the form scrolls on short screens */
+  #emp-add-modal { max-height: 92vh; overflow-y: auto; }
+  #emp-add-login { margin-top: 16px; }
+  #emp-add-login[hidden] { display: none; }
+  .emp-add-note { margin: 0 0 8px; font-weight: 600; }
+  .emp-add-wide { grid-column: 1 / -1; }
+</style>
 </head>
 <body>
 
@@ -117,6 +126,53 @@
 
 </div>
 
+<!-- Add employee (opens from the + card) -->
+<dialog class="op-modal" id="emp-add-modal" aria-labelledby="emp-add-title">
+  <form class="op-form" id="emp-add-form" novalidate>
+    <div class="op-form__header">
+      <h2 id="emp-add-title">Add Employee</h2>
+      <button type="button" class="op-icon-btn" id="emp-add-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </div>
+
+    <div class="op-form__body">
+      <div class="op-form__grid">
+        <div class="op-field"><label for="add-first">First name</label><input type="text" id="add-first" class="op-input" maxlength="40" autocomplete="off" required /></div>
+        <div class="op-field"><label for="add-last">Last name</label><input type="text" id="add-last" class="op-input" maxlength="40" autocomplete="off" required /></div>
+        <div class="op-field">
+          <label for="add-position">Position</label>
+          <select id="add-position" class="op-input">
+            <option>Admin</option>
+            <option>Trainer</option>
+            <option>Front Desk</option>
+          </select>
+        </div>
+        <div class="op-field"><label for="add-phone">Phone</label><input type="tel" id="add-phone" class="op-input" maxlength="20" autocomplete="off" placeholder="09XX XXX XXXX" /></div>
+        <div class="op-field"><label for="add-start">Shift starts</label><input type="time" id="add-start" class="op-input" /></div>
+        <div class="op-field"><label for="add-end">Shift ends</label><input type="time" id="add-end" class="op-input" /></div>
+      </div>
+
+      <!-- Admin and Trainer get a login; Front Desk is saved as a record only -->
+      <div id="emp-add-login">
+        <p class="emp-add-note">Login account</p>
+        <div class="op-form__grid">
+          <div class="op-field emp-add-wide"><label for="add-email">Email</label><input type="email" id="add-email" class="op-input" maxlength="80" autocomplete="off" /></div>
+          <div class="op-field"><label for="add-pass">Password</label><input type="password" id="add-pass" class="op-input" minlength="8" autocomplete="new-password" /></div>
+          <div class="op-field"><label for="add-pass2">Confirm password</label><input type="password" id="add-pass2" class="op-input" minlength="8" autocomplete="new-password" /></div>
+        </div>
+      </div>
+
+      <p class="op-form__error" id="emp-add-error" role="alert" hidden></p>
+    </div>
+
+    <div class="op-form__actions">
+      <button type="button" class="op-btn op-btn--ghost" id="emp-add-cancel">Cancel</button>
+      <button type="submit" class="op-btn op-btn--primary" id="emp-add-save">Create account</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Confirm -->
 <dialog class="op-modal op-modal--sm" id="confirm-modal" aria-labelledby="confirm-title">
   <div class="op-form">
@@ -134,7 +190,7 @@
 <script src="supabase-client.js"></script>
 <script src="auth.js"></script>
 <script src="owner-shell-profile.js?v=1"></script>
-<script src="adminemployeemanagement.js?v=8"></script>
+<script src="adminemployeemanagement.js?v=9"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
 <script src="addcard-size.js?v=1"></script>
