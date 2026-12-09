@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/png" href="favicon.png" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Commission · GTG Fitness Trainer</title>
+<meta name="description" content="GTG Fitness commission: members who want to book a class." />
+
+<!-- Progressive web app -->
+<meta name="theme-color" content="#14304a" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="GTG Trainer" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="app.css?v=50" />
+<link rel="stylesheet" href="responsive.css" />
+<link rel="stylesheet" href="trainer.css?v=1" />
+<link rel="stylesheet" href="mobile-shell.css?v=1" />
+<link rel="stylesheet" href="commission.css?v=1" />
+<script src="supabase-client.js"></script>
+<script src="staff-guard.js?v=2"></script>
+</head>
+<body data-page="commission">
+
+<div class="app-shell">
+
+  <header class="app-topbar">
+<link rel="icon" type="image/png" href="favicon.png" />
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
+    <details class="settings-menu">
+      <summary class="app-topbar__settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.32.44.55.8.66.34.11.65.36.8.66"></path>
+        </svg>
+      </summary>
+      <div class="settings-panel">
+        <div class="settings-panel__profile">
+          <img src="https://images.unsplash.com/photo-1594381898411-846e7d193883?auto=format&fit=crop&w=100&q=80" alt="" />
+          <div>
+            <p class="settings-panel__profile-name">Navarro, Irene Celeste</p>
+            <p class="settings-panel__profile-sub">Trainer</p>
+          </div>
+        </div>
+        <a href="edit-profile-trainer.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          Edit Profile
+        </a>
+        <div class="settings-panel__divider"></div>
+        <a href="index.html" class="settings-panel__logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <path d="M16 17l5-5-5-5"></path>
+            <path d="M21 12H9"></path>
+          </svg>
+          Log Out
+        </a>
+      </div>
+    </details>
+  </header>
+
+  <nav class="app-sidebar" aria-label="Main navigation">
+    <ul class="app-nav">
+      <li><a href="trainerdashboard.html">Dashboard</a></li>
+      <li><a href="trainercalendar.html">Calendar</a></li>
+      <li><a href="trainerattendance.html">Attendance</a></li>
+      <li><a href="trainerprogress.html">Member Progress</a></li>
+      <li class="is-active"><a href="trainercommission.html" aria-current="page">Commission</a></li>
+      <li><a href="traineravailability.html">My Availability</a></li>
+    </ul>
+  </nav>
+
+  <main class="app-main">
+    <h1 class="page-title">Commission</h1>
+    <div class="cms" data-commission-channel><p class="cms-empty">Loading requests…</p></div>
+  </main>
+
+</div>
+
+<script src="shell.js"></script>
+<script src="trainer-availability.js?v=2"></script>
+<script src="pwa.js"></script>
+<script src="trainer.js?v=1"></script>
+<script src="supabase-client.js"></script>
+<script src="auth.js"></script>
+<script src="trainer-shell-profile.js?v=2"></script>
+<script src="logout.js?v=1"></script>
+<script src="mobile-shell.js?v=2"></script>
+<script src="commission.js?v=1"></script>
+</body>
+</html>

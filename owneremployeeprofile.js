@@ -4,16 +4,24 @@
      owneremployeeprofile.html?new=1             add a new employee
    Left: the profile form.  Right: calendar built from the employee's usual working days,
    hire date and status (updates live as the form changes).
-   Employees are stored in localStorage "gtg_employees" (same list as the Employee Management page). */
+   Saved in Supabase (run setups/supabase-employee-management.sql first):
+     tbl_employee  name, phone, photo, position, status, bio, shift, working days, date hired
+     tbl_user      login email (Admins and Trainers; created through register_employee_account)
+   Adding an Admin or a Trainer asks for a login email and password and creates their account.
+   Front Desk staff are saved as an employee record only (no login).
+   Below the form: that employee's personal Check in and out Log (profile-attendance.js).
+   Nothing is stored in localStorage and there is no sample data. */
 (function () {
   'use strict';
 
   // Fail closed: nothing is built unless the signed-in role is allowed
   if (!window.GTGAuth || !GTGAuth.guard({ page: 'Employee Management', min: 'owner' })) return;
 
-  var KEY = 'gtg_employees';
+  var BUCKET = 'profile-images';
   var BACK = 'owneremployeemanagement.html';
-  var POSITIONS = ['Front Desk', 'Admin'];   // the only two roles employees can have
+  var TRAINERS_PAGE = 'ownertrainermanagement.html';   // trainers are listed there, not in Employee Management
+  var POSITIONS = ['Front Desk', 'Admin', 'Trainer'];
+  var LOGIN_POSITIONS = ['Admin', 'Trainer'];          // these get a login account when added
   var STATUSES = ['Active', 'On leave', 'Inactive'];
   var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var DAY_NAMES_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -26,6 +34,8 @@
   var isNew = params.get('new') === '1';
 
   /* ---------- helpers ---------- */
+
+  function needsLogin(position) { return LOGIN_POSITIONS.indexOf(position) !== -1; }
 
   // Builds elements without innerHTML, so typed text can never inject markup.
   function h(tag, props, kids) {
@@ -63,47 +73,145 @@
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
 
-  /* ---------- data ---------- */
+  /* ---------- data (Supabase) ---------- */
 
-  function load() {
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw !== null) { var list = JSON.parse(raw); if (Array.isArray(list)) return list; }
-    } catch (err) { /* fall through */ }
-    return [];
+  var COLS = 'employeeid,userid,firstname,lastname,phonenumber,address,profile_image_url,position,status,bio,' +
+    'shift_start,shift_end,work_days,hire_date,tbl_user(email),tbl_trainer(trainerid),tbl_admin(adminid),tbl_owner(ownerid)';
+  function one(x) { return Array.isArray(x) ? x[0] : x; }
+  function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
+
+  function client() {
+    return Promise.resolve(window.GTG_AUTH_READY).then(function (a) {
+      if (a && a.client) return a.client;
+      if (window.GTG_SUPABASE_READY) return window.GTG_SUPABASE_READY;
+      throw new Error('The Supabase client is not loaded on this page.');
+    });
   }
-  function persist(list) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (err) { return false; }
+  function need(res, what) {
+    if (res.error) throw res.error;
+    if (!res.data) throw new Error(what + ' could not be saved (no permission or not found).');
+    return res.data;
+  }
+
+  function fromRow(r) {
+    var user = one(r.tbl_user) || {};
+    return {
+      id: String(r.employeeid), employeeId: r.employeeid, hasLogin: !!r.userid,
+      trainerId: one(r.tbl_trainer) ? one(r.tbl_trainer).trainerid : null, isOwner: !!one(r.tbl_owner),
+      first: r.firstname || '', last: r.lastname || '',
+      position: one(r.tbl_admin) ? 'Admin' : (r.position || 'Front Desk'),
+      status: r.status || 'Active', email: user.email || '', phone: r.phonenumber || '',
+      start: hhmm(r.shift_start), end: hhmm(r.shift_end), hired: r.hire_date || '',
+      days: Array.isArray(r.work_days) ? r.work_days : [1, 2, 3, 4, 5],
+      bio: r.bio || '', photo: r.profile_image_url || ''
+    };
+  }
+
+  // data: URL (a freshly chosen photo) -> upload and return its public URL. Links and '' pass through.
+  function uploadPhoto(c, photo) {
+    if (!photo || photo.indexOf('data:') !== 0) return Promise.resolve(photo || '');
+    var path = 'employees/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.jpg';
+    return fetch(photo).then(function (r) { return r.blob(); }).then(function (blob) {
+      return c.storage.from(BUCKET).upload(path, blob, { cacheControl: '3600', contentType: 'image/jpeg', upsert: false });
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return c.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    });
+  }
+
+  // A second client that never stores a session, so creating the new login
+  // does not sign the owner out of this tab.
+  function signupClient() {
+    var cfg = window.GTG_SUPABASE_CONFIG || {};
+    return window.supabase.createClient(cfg.url, cfg.anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'gtg-signup-' + Date.now() }
+    });
+  }
+
+  function saveEmployee(values, password) {
+    return client().then(async function (c) {
+      var photoUrl = await uploadPhoto(c, values.photo);
+      var row = {
+        firstname: values.first, lastname: values.last, phonenumber: values.phone || null,
+        status: values.status, bio: values.bio || null,
+        shift_start: values.start || null, shift_end: values.end || null,
+        work_days: values.days, hire_date: values.hired || null, profile_image_url: photoUrl || null
+      };
+      var id = emp.employeeId;
+
+      if (isNew && needsLogin(values.position)) {
+        // Admin or Trainer: create the login, then turn it into a staff account
+        var signup = await signupClient().auth.signUp({
+          email: values.email, password: password,
+          options: { data: { username: (values.first + ' ' + values.last).trim() } }
+        });
+        if (signup.error) throw signup.error;
+        var u = signup.data && signup.data.user;
+        if (!u || (Array.isArray(u.identities) && u.identities.length === 0)) throw new Error('That email already has an account.');
+        var reg = await c.rpc('register_employee_account', {
+          p_auth_id: u.id, p_email: values.email, p_role: values.position.toLowerCase(), p_first: values.first, p_last: values.last,
+          p_phone: values.phone || null, p_address: null, p_shift_start: values.start || null, p_shift_end: values.end || null
+        });
+        if (reg.error) throw reg.error;
+        id = reg.data;
+        row.position = values.position;
+      } else if (isNew) {
+        row.position = values.position;
+        id = need(await c.from('tbl_employee').insert(row).select('employeeid').maybeSingle(), 'The employee').employeeid;
+        return id;
+      }
+      need(await c.from('tbl_employee').update(row).eq('employeeid', id).select('employeeid').maybeSingle(), 'The profile');
+      return id;
+    });
+  }
+
+  function removeEmployee() {
+    return client().then(function (c) {
+      return c.rpc('remove_employee', { p_employee_id: emp.employeeId });
+    }).then(function (res) { if (res.error) throw res.error; });
   }
 
   var today = new Date();
   var todayKey = dateKey(today);
-  var employees = load();
   var emp = null;
 
+  function notFound(msg) { root.appendChild(h('p', { class: 'trainers-empty', text: msg })); }
+
   if (isNew) {
-    emp = { id: null, first: '', last: '', position: 'Front Desk', status: 'Active', email: '', phone: '',
-            start: '09:00', end: '17:00', hired: todayKey, days: [1, 2, 3, 4, 5] };
+    emp = { id: null, employeeId: null, hasLogin: false, first: '', last: '', position: 'Front Desk', status: 'Active',
+            email: '', phone: '', start: '', end: '', hired: '', days: [], bio: '', photo: '' };   // new employee: nothing filled in yet
+    start();
   } else {
-    var wantedId = params.get('id');
-    for (var i = 0; i < employees.length; i++) if (employees[i].id === wantedId) emp = employees[i];
-    if (emp && POSITIONS.indexOf(emp.position) === -1) emp.position = 'Front Desk';
+    var wantedId = parseInt(params.get('id'), 10);
+    if (!isFinite(wantedId)) notFound('That employee could not be found.');
+    else client().then(function (c) {
+      return c.from('tbl_employee').select(COLS).eq('employeeid', wantedId).maybeSingle();
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      if (!res.data) { notFound('That employee could not be found.'); return; }
+      var e = fromRow(res.data);
+      if (e.trainerId) { notFound('This person is a trainer. Trainers are managed in Trainer Management.'); return; }
+      if (e.isOwner) { notFound('The owner profile is edited from Edit Profile in the settings menu.'); return; }
+      emp = e;
+      start();
+    }).catch(function (err) {
+      console.error('Could not load the employee:', err);
+      notFound('The employee could not be loaded right now. If you just set up the project, run setups/supabase-employee-management.sql.');
+    });
   }
 
-  function notFound(msg) { root.appendChild(h('p', { class: 'trainers-empty', text: msg })); }
-  if (!emp) { notFound('That employee could not be found.'); return; }
-
+  function start() {
   var title = document.getElementById('tp-title');
   title.textContent = isNew ? 'Add Employee' : 'Edit Employee Profile';
   document.title = title.textContent + ' · GTG Fitness';
 
-  var startDays = Array.isArray(emp.days) ? emp.days : [1, 2, 3, 4, 5];   // older records have no working days yet
+  var startDays = Array.isArray(emp.days) ? emp.days : (isNew ? [] : [1, 2, 3, 4, 5]);   // older records have no working days yet
   var state = { year: today.getFullYear(), month: today.getMonth(), selected: todayKey };
 
   /* ---------- form (left) ---------- */
 
   var draftPhoto = emp.photo || '';
-  var firstIn, bioIn, fileIn, removeBtn, lastIn, posSel, statusSel, emailIn, phoneIn, startIn, endIn, hiredIn, dayBox, preview, nameLine, errorP;
+  var passIn, pass2In, emailField, passField, pass2Field, noteField, loginNote, firstIn, bioIn, fileIn, removeBtn, lastIn, posSel, statusSel, emailIn, phoneIn, startIn, endIn, hiredIn, dayBox, preview, nameLine, errorP;
 
   function current() {
     return {
@@ -131,9 +239,12 @@
     lastIn = h('input', { class: 'tm-input', id: 'ep-last', type: 'text', maxlength: '40', autocomplete: 'off', value: emp.last });
     posSel = h('select', { class: 'tm-input', id: 'ep-position' }, POSITIONS.map(function (p) { return h('option', { value: p, text: p }); }));
     posSel.value = emp.position;
+    if (!isNew) posSel.disabled = true;   // logins are created on add; existing roles are not switched here
     statusSel = h('select', { class: 'tm-input', id: 'ep-status' }, STATUSES.map(function (s) { return h('option', { value: s, text: s }); }));
     statusSel.value = emp.status;
-    emailIn = h('input', { class: 'tm-input', id: 'ep-email', type: 'email', maxlength: '80', autocomplete: 'off', value: emp.email || '' });
+    emailIn = h('input', { class: 'tm-input', id: 'ep-email', type: 'email', maxlength: '80', autocomplete: 'off', value: emp.email || '', readonly: !isNew });
+    passIn = h('input', { class: 'tm-input', id: 'ep-pass', type: 'password', minlength: '8', autocomplete: 'new-password' });
+    pass2In = h('input', { class: 'tm-input', id: 'ep-pass2', type: 'password', minlength: '8', autocomplete: 'new-password' });
     phoneIn = h('input', { class: 'tm-input', id: 'ep-phone', type: 'tel', maxlength: '20', autocomplete: 'off', placeholder: '09XX XXX XXXX', value: emp.phone || '' });
     startIn = h('input', { class: 'tm-input', id: 'ep-start', type: 'time', value: emp.start || '' });
     endIn = h('input', { class: 'tm-input', id: 'ep-end', type: 'time', value: emp.end || '' });
@@ -163,6 +274,7 @@
     nameLine = h('p', { class: 'ep-name', text: '' });
     errorP = h('p', { class: 'tm-popup__error', role: 'alert', hidden: true });
 
+    loginNote = h('p', { class: 'ab-hint', text: 'Front Desk staff are saved without a login. Choose Admin or Trainer to create an account with the email and password above.' });
     var actions = [];
     if (!isNew) actions.push(h('button', { type: 'button', class: 'tm-btn tm-btn--danger', text: 'Delete', onclick: askDelete }));
     actions.push(h('a', { class: 'tm-btn tm-btn--ghost', href: BACK, text: 'Cancel' }));
@@ -186,7 +298,10 @@
       field('Position', posSel, false, 'ep-position'),
       field('Status', statusSel, false, 'ep-status'),
       field('Bio', bioIn, true, 'ep-bio'),
-      field('Email', emailIn, false, 'ep-email'),
+      (emailField = field('Login email', emailIn, false, 'ep-email')),
+      (passField = field('Password', passIn, false, 'ep-pass')),
+      (pass2Field = field('Confirm password', pass2In, false, 'ep-pass2')),
+      (noteField = h('div', { class: 'tm-field tm-field--wide' }, [loginNote])),
       field('Phone', phoneIn, false, 'ep-phone'),
       field('Shift starts', startIn, false, 'ep-start'),
       field('Shift ends', endIn, false, 'ep-end'),
@@ -202,42 +317,68 @@
     });
     dayBox.addEventListener('change', refresh);
 
+    // Admin and Trainer get a login (email + password); Front Desk is a record only
+    function showLoginFields() {
+      var login = needsLogin(posSel.value);
+      if (isNew) {
+        // the account inputs are always shown when adding; they switch on for Admin and Trainer
+        emailField.style.display = passField.style.display = pass2Field.style.display = '';
+        [emailIn, passIn, pass2In].forEach(function (i) { i.disabled = !login; });
+        noteField.style.display = login ? 'none' : '';
+      } else {
+        emailField.style.display = emp.email ? '' : 'none';
+        passField.style.display = pass2Field.style.display = noteField.style.display = 'none';
+      }
+    }
+    posSel.addEventListener('change', showLoginFields);
+    showLoginFields();
+
     form.addEventListener('submit', onSave);
     return form;
   }
 
   function showError(msg, focusEl) { errorP.textContent = msg; errorP.hidden = false; if (focusEl) focusEl.focus(); }
 
+  var saving = false;
   function onSave(ev) {
     ev.preventDefault();
+    if (saving) return;
     var c = current();
-    var email = emailIn.value.trim(), phone = phoneIn.value.trim();
+    var email = emailIn.value.trim().toLowerCase(), phone = phoneIn.value.trim();
     c.first = c.first.replace(/\s+/g, ' '); c.last = c.last.replace(/\s+/g, ' ');
+    var makeLogin = isNew && needsLogin(c.position);
 
     if (!c.first) { showError('Please enter a first name.', firstIn); return; }
     if (!c.last) { showError('Please enter a last name.', lastIn); return; }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('That email address doesn’t look right.', emailIn); return; }
     if (phone && !/^[0-9+()\-\s]{7,20}$/.test(phone)) { showError('Phone numbers can only use digits, spaces, + ( ) and -.', phoneIn); return; }
     if ((c.start || c.end) && (!c.start || !c.end || c.start === c.end)) { showError('Set both shift times, and make them different.', startIn); return; }
+    if (makeLogin) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('Enter a valid login email for this ' + c.position + '.', emailIn); return; }
+      if (passIn.value.length < 8) { showError('Password must be at least 8 characters.', passIn); return; }
+      if (passIn.value !== pass2In.value) { showError('Passwords do not match.', pass2In); return; }
+    }
 
     var values = {
       first: c.first, last: c.last, position: c.position, status: c.status, email: email, phone: phone,
       start: c.start, end: c.end, hired: c.hired, days: c.days,
       bio: bioIn.value.trim(), photo: draftPhoto
     };
-    var list = load();
-    if (isNew) {
-      list.push(Object.assign({ id: 'e' + Date.now() }, values));
-    } else {
-      var found = false;
-      list = list.map(function (x) { if (x.id === emp.id) { found = true; return Object.assign({}, x, values); } return x; });
-      if (!found) list.push(Object.assign({ id: emp.id }, values));
-    }
-    if (!persist(list)) { showError('Could not save. Browser storage may be full.'); return; }
-    window.location.href = BACK;
+    saving = true;
+    errorP.hidden = true;
+    var btn = root.querySelector('.tp-actions button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving\u2026'; }
+    saveEmployee(values, makeLogin ? passIn.value : '').then(function () {
+      // trainers are listed on Trainer Management, everyone else on Employee Management
+      window.location.href = (isNew && values.position === 'Trainer') ? TRAINERS_PAGE : BACK;
+    }).catch(function (err) {
+      console.error('Could not save the employee:', err);
+      saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Save changes'; }
+      showError(err && err.message ? err.message : 'Could not save the employee.');
+    });
   }
 
-  // resizes the chosen picture to a 400x400 square (centre-cropped) so it stays small in browser storage
+  // resizes the chosen picture to a 400x400 square (centre-cropped) before it is uploaded
   function shrinkPhoto(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -266,14 +407,21 @@
   function askDelete() {
     var c = current();
     document.getElementById('confirm-title').textContent = 'Delete ' + ((c.first + ' ' + c.last).trim() || 'this employee') + '?';
-    document.getElementById('confirm-msg').textContent = 'This removes them from the employee list. This can’t be undone.';
+    document.getElementById('confirm-msg').textContent = 'This removes them from the employee list and turns any login back into a Member account. This can’t be undone.';
     confirmModal.showModal();
   }
   document.getElementById('confirm-ok').addEventListener('click', function () {
-    var list = load().filter(function (x) { return x.id !== emp.id; });
-    persist(list);
-    confirmModal.close();
-    window.location.href = BACK;
+    var okBtn = this;
+    okBtn.disabled = true;
+    removeEmployee().then(function () {
+      confirmModal.close();
+      window.location.href = BACK;
+    }).catch(function (err) {
+      console.error('Could not delete the employee:', err);
+      okBtn.disabled = false;
+      confirmModal.close();
+      showError(err && err.message ? err.message : 'Could not delete the employee.');
+    });
   });
   document.getElementById('confirm-cancel').addEventListener('click', function () { confirmModal.close(); });
   confirmModal.addEventListener('click', function (ev) { if (ev.target === confirmModal) confirmModal.close(); });
@@ -290,10 +438,17 @@
   root.appendChild(h('div', { class: 'tp-layout' }, [buildForm(), calCard]));
   refresh();
 
+  // Personal Check in and out Log for this employee
+  if (!isNew && emp.employeeId && window.GTGProfileAttendance) {
+    GTGProfileAttendance.mount(root, { employeeId: emp.employeeId });
+  }
+
   // what a given day looks like for the employee as the form currently stands
   function dayInfo(key, c) {
     var p = key.split('-');
     var dow = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+    // new employee with no hire date and no working days picked yet: leave the calendar blank
+    if (isNew && !c.hired && !c.days.length) return { kind: 'none', label: '', note: 'No availability yet. Pick the working days and the date hired.' };
     if (c.hired && key < c.hired) return { kind: 'off', label: 'Not hired', note: 'Not hired yet on this day.' };
     if (c.days.indexOf(dow) === -1) return { kind: 'off', label: 'Day off', note: 'Usual day off.' };
     if (c.status !== 'Active' && key >= todayKey) return { kind: 'away', label: c.status, note: c.status + ' — not available to work.' };
@@ -334,7 +489,7 @@
       (function (day) {
         var key = y + '-' + pad(m + 1) + '-' + pad(day);
         var info = dayInfo(key, c);
-        var cls = 'ab-cell' + (info.kind === 'away' ? ' is-absent' : info.kind === 'free' ? ' is-free' : ' is-off') +
+        var cls = 'ab-cell' + (info.kind === 'none' ? '' : info.kind === 'away' ? ' is-absent' : info.kind === 'free' ? ' is-free' : ' is-off') +
           (key === state.selected ? ' is-selected' : '') + (key === todayKey ? ' is-today' : '');
         var kids = [h('span', { class: 'ab-num', text: String(day) })];
         if (info.kind === 'away') kids.push(h('span', { class: 'ab-badge', text: info.label }));
@@ -365,6 +520,8 @@
       text: DAY_NAMES_LONG[dt.getDay()] + ', ' + MONTHS[dt.getMonth()] + ' ' + dt.getDate() + ', ' + dt.getFullYear() }));
     detailHost.appendChild(h('p', { class: 'ab-detail__none', text: dayInfo(state.selected, c).note }));
   }
+
+  }   // end of start()
 
   // Close the settings menu when clicking elsewhere (same as the other pages)
   document.addEventListener('click', function (e) {

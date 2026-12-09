@@ -12,10 +12,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
-<link rel="stylesheet" href="booking-extra.css?v=3" />
+<link rel="stylesheet" href="app.css?v=51" />
+<link rel="stylesheet" href="booking-extra.css?v=6" />
+<link rel="stylesheet" href="myschedule.css?v=1" />
 <link rel="stylesheet" href="payment-history.css?v=2" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
+<script src="supabase-client.js"></script>
+<script src="member-guard.js?v=2"></script>
 </head>
 <body>
 
@@ -23,7 +26,7 @@
 
   <header class="app-topbar">
 <link rel="icon" type="image/png" href="favicon.png" />
-    <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -78,6 +81,14 @@
     <!-- Payment status of the class being booked (filled by booking.js) -->
     <div class="pay-banner" id="pay-banner" hidden></div>
 
+    <!-- Shown once the member has paid for a class (filled by booking.js) -->
+    <div class="sched-topbar" id="my-schedule-wrap" hidden>
+      <a class="sched-my-btn" id="my-schedule-btn" href="myschedule.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+        My Schedule
+      </a>
+    </div>
+
     <section class="card big-calendar-card" aria-label="Booking calendar">
       <div class="calendar-controls">
         <label for="sched-month" class="visually-hidden">Select month</label>
@@ -103,12 +114,13 @@
 
 <script src="shell.js"></script>
 <script src="supabase-client.js"></script>
-<script src="payment-store.js?v=20"></script>
-<script src="trainer-availability.js?v=2"></script>
-<script src="booking.js?v=20"></script>
+<script src="payment-store.js?v=21"></script>
+<script src="paymentstatus.js?v=1"></script>
+<script src="checkout.js?v=21"></script>
+<script src="booking.js?v=26"></script>
 
 <script src="member-session.js?v=1"></script>
 <script src="logout.js?v=1"></script>
-<script src="mobile-shell.js?v=1"></script>
+<script src="mobile-shell.js?v=2"></script>
 </body>
 </html>

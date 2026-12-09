@@ -5,11 +5,25 @@
 .cls-card {
   background: #e8effc;
   border-radius: 10px;
-  padding: 10px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  padding: 12px 14px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: start;
 }
+.cls-card > * { grid-column: 1; }
+/* the class picture (from Class Management) sits on the right of the title / trainer / difficulty lines */
+.cls-card__img {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  width: 64px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #cfe3f7;
+}
+.cls-card__slots { grid-column: 1 / -1; }
 .cls-card__title { margin: 0 0 4px; font-size: 0.98rem; font-weight: 700; color: #111; }
 .cls-card__meta { margin: 0; font-size: 0.78rem; color: #1f2937; }
 .cls-card__slots { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
@@ -47,4 +61,144 @@
   width: 7px; height: 7px;
   border-radius: 50%;
   background: #3962a7;
+}
+
+/* admin / owner: the class cards sit under the event form, so give them some air */
+#event-form + .day-classes { margin-top: 12px; }
+/* the form must not stretch to fill the panel, otherwise the class card is pushed to the bottom */
+#event-form { flex: 0 0 auto; }
+.app-aside--schedule { justify-content: flex-start; }
+
+/* admin / owner: Edit and Delete on each class card */
+.cls-card__actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; }
+.cls-card__edit, .cls-card__delete {
+  border: 0; border-radius: 6px; padding: 5px 14px; cursor: pointer;
+  font: 700 0.78rem/1.4 var(--font-body, Inter, sans-serif);
+}
+.cls-card__edit { background: #163554; color: #fff; }
+.cls-card__edit:hover { background: #244f7f; }
+.cls-card__delete { background: #fff; color: #b3261e; box-shadow: inset 0 0 0 1px #e3a7a3; }
+.cls-card__delete:hover { background: #fdeceb; }
+.btn-cancel-edit { margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; background: #fff; color: #163554; font-weight: 600; cursor: pointer; }
+
+.event-card button { border: 0; background: none; color: #163554; padding: 0; font: 600 0.82rem var(--font-body, Inter, sans-serif); cursor: pointer; }
+.event-card button:hover { text-decoration: underline; }
+
+
+/* ==========================================================================
+   Member calendar page (calendar.html) - "Available Classes!" design
+   Scoped to the page that has the My Schedule wrapper, so the admin, owner
+   and trainer calendars that share this file are not affected.
+   ========================================================================== */
+
+/* page title */
+.app-main:has(#my-schedule-wrap) .page-title {
+  font-family: var(--font-display, 'Anton', Arial, sans-serif);
+  font-weight: 400;
+  font-size: 1.5rem;
+  letter-spacing: 0.01em;
+  margin: 0 0 1.9rem;
+  color: #111;
+}
+
+/* white card */
+.app-main:has(#my-schedule-wrap) .big-calendar-card {
+  position: relative;
+  background: #fff;
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem 1.5rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+/* month + year pill, top left of the card */
+.app-main:has(#my-schedule-wrap) .calendar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.9rem;
+  padding: 0.5rem 0.9rem;
+  background: #eceef3;
+  border-radius: 999px;
+}
+.app-main:has(#my-schedule-wrap) .calendar-controls select.select-native {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+.app-main:has(#my-schedule-wrap) .calendar-year {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  padding-left: 0;
+}
+
+/* My Schedule: navy pill sitting inside the card, top right.
+   The wrapper is zero-height so it overlays the card's top edge. */
+.app-main:has(#my-schedule-wrap) .sched-topbar {
+  position: relative;
+  z-index: 2;
+  width: 77%;          /* same width as .big-calendar-card */
+  height: 0;
+  margin: 0;
+}
+.app-main:has(#my-schedule-wrap) .sched-my-btn {
+  position: absolute;
+  top: 1.15rem;
+  right: 1.2rem;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: #163050;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.app-main:has(#my-schedule-wrap) .sched-my-btn:hover { background: #1f4670; }
+.app-main:has(#my-schedule-wrap) .sched-my-btn svg { width: 12px; height: 12px; }
+
+/* grid: thin grey lines, square cells */
+.app-main:has(#my-schedule-wrap) .big-calendar {
+  border-top: 1px solid #9c9c9c;
+  border-left: 1px solid #9c9c9c;
+}
+.app-main:has(#my-schedule-wrap) .big-calendar__head {
+  padding: 0.5rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #111;
+  border-right: 1px solid #9c9c9c;
+  border-bottom: 1px solid #9c9c9c;
+}
+.app-main:has(#my-schedule-wrap) .big-calendar__cell {
+  aspect-ratio: 1 / 1;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #111;
+  border-right: 1px solid #9c9c9c;
+  border-bottom: 1px solid #9c9c9c;
+}
+.app-main:has(#my-schedule-wrap) .big-calendar__cell:hover:not(:empty) {
+  background-color: #f5f6f8;
+}
+
+/* today: blue outline */
+.app-main:has(#my-schedule-wrap) .big-calendar__cell.is-today {
+  box-shadow: inset 0 0 0 2px #3f65a8;
+}
+/* selected day: pale blue fill */
+.app-main:has(#my-schedule-wrap) .big-calendar__cell.is-selected,
+.app-main:has(#my-schedule-wrap) .big-calendar__cell.is-selected:hover {
+  background-color: #d8e3f5;
+  color: #000;
+}
+/* days that have a class: small blue dot, top left */
+.app-main:has(#my-schedule-wrap) .big-calendar__cell.has-booking::before {
+  top: 0.4rem;
+  left: 0.4rem;
+  width: 6px;
+  height: 6px;
+  background: #3f65a8;
 }

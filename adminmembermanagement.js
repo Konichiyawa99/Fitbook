@@ -3,13 +3,12 @@
    - Admin opens adminclassmembers.html, owner opens ownerclassmembers.html (set with data-members-page on .mm).
    - The classes come from Supabase table tbl_classcategory: the same classes, names and order as the member
      Classes page and Class Management ("Gym use" first, then A-Z). Add Class here creates a real class there.
-   - Member totals still come from the member lists kept in this browser ("gtg_class_members") until
-     bookings are on Supabase. */
+   - Member totals are the real subscribers from Supabase (memberdata.js). */
 (function () {
   'use strict';
 
   var CLS_KEY = 'gtg_classes';          // small cache of the class list for memberdata.js (Supabase is the source)
-  var MEM_KEY = 'gtg_class_members';
+  var subscribers = {};
   var BUCKET = 'class-images';
   var CHEVRON = '<svg class="mm-row__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
 
@@ -50,12 +49,11 @@
   }
 
   function toRow(record) {
-    var store = window.GTG_MEMBERS ? window.GTG_MEMBERS.load() : readJSON(MEM_KEY, {});
     return {
       id: record.class_key,
       name: window.GTG_CLASSES.nameOf(record),
       photo: record.image_url || '',
-      members: Array.isArray(store[record.class_key]) ? store[record.class_key].length : 0
+      members: (subscribers[record.class_key] || []).length
     };
   }
 
@@ -68,7 +66,11 @@
 
   function loadClasses() {
     return getClient().then(function (c) {
-      return c.from('tbl_classcategory').select(COLS).order('categoryname');
+      var counts = window.GTG_MEMBERS.fetchSubscribers().then(function (s) { subscribers = s; }).catch(function (err) {
+        console.error('Could not load the subscribers:', err);
+        toast('Member totals could not be loaded.');
+      });
+      return counts.then(function () { return c.from('tbl_classcategory').select(COLS).order('categoryname'); });
     }).then(function (res) {
       if (res.error) throw res.error;
       var records = window.GTG_CLASSES.sort(res.data);

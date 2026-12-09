@@ -1,0 +1,84 @@
+-- Run after supabase-attendance-codes.sql to let trainers use the same six-character QR flow.
+alter table public.gtg_attendance_code alter column memberid drop not null;
+alter table public.gtg_attendance_code
+  add column if not exists employeeid integer references public.tbl_employee(employeeid) on delete cascade;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'gtg_attendance_code_one_person') then
+    alter table public.gtg_attendance_code add constraint gtg_attendance_code_one_person
+      check ((memberid is null) <> (employeeid is null));
+  end if;
+end $$;
+
+create or replace function public.issue_attendance_code(p_code text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_member integer; v_employee integer; v_role text;
+begin
+  select lower(t.typename), m.memberid, e.employeeid into v_role, v_member, v_employee
+  from public.tbl_user u
+  join public.tbl_usertype t on t.usertypeid = u.usertypeid
+  left join public.tbl_member m on m.userid = u.userid
+  left join public.tbl_employee e on e.userid = u.userid
+  where u.authid = auth.uid();
+  if v_role = 'member' and v_member is not null then v_employee := null;
+  elsif v_role = 'trainer' and v_employee is not null and
+    exists (select 1 from public.tbl_trainer where employeeid = v_employee) then v_member := null;
+  else raise exception 'Linked member or trainer account required'; end if;
+  if p_code !~ '^[A-HJ-NP-Z2-9]{6}$' then raise exception 'Invalid attendance code'; end if;
+  delete from public.gtg_attendance_code
+    where memberid = v_member or employeeid = v_employee or expires_at < now();
+  insert into public.gtg_attendance_code(code,memberid,employeeid,expires_at)
+    values(p_code,v_member,v_employee,now() + interval '5 minutes');
+end;
+$$;
+
+create or replace function public.redeem_attendance_code(p_code text)
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare v_member integer; v_employee integer; v_open integer;
+  v_name text; v_action text; v_day date := (now() at time zone 'Asia/Manila')::date;
+  v_time time := (now() at time zone 'Asia/Manila')::time;
+begin
+  if not exists (select 1 from public.tbl_user u join public.tbl_usertype t using(usertypeid)
+    where u.authid = auth.uid() and lower(t.typename) in ('owner','admin')) then
+    raise exception 'Owner or admin account required';
+  end if;
+  select c.memberid,c.employeeid into v_member,v_employee from public.gtg_attendance_code c
+    where c.code = upper(btrim(p_code)) and c.expires_at > now() for update;
+  if v_member is null and v_employee is null then raise exception 'Code not found or expired'; end if;
+  if v_employee is not null then
+    select concat_ws(' ',e.firstname,e.lastname) into v_name
+      from public.tbl_employee e where e.employeeid = v_employee;
+    select employeeattendanceid into v_open from public.tbl_employeeattendance
+      where employeeid = v_employee and attendancedate = v_day and timeout is null
+      order by timein desc limit 1 for update;
+    if v_open is null then
+      insert into public.tbl_employeeattendance(employeeid,scancode,attendancedate,timein,status)
+        values(v_employee,left(p_code,50),v_day,v_time,'Present');
+      v_action := 'in';
+    else
+      update public.tbl_employeeattendance set timeout = v_time,status = 'Completed'
+        where employeeattendanceid = v_open;
+      v_action := 'out';
+    end if;
+  else
+    select concat_ws(' ',m.firstname,m.lastname) into v_name from public.tbl_member m where m.memberid = v_member;
+    select memberattendanceid into v_open from public.tbl_memberattendance
+      where memberid = v_member and timeout is null order by timein desc limit 1 for update;
+    if v_open is null then
+      insert into public.tbl_memberattendance(memberid,timein,status,scancode)
+        values(v_member,now(),'Present',left(p_code,50));
+      v_action := 'in';
+    else
+      update public.tbl_memberattendance set timeout = now(),status = 'Completed'
+        where memberattendanceid = v_open;
+      v_action := 'out';
+    end if;
+  end if;
+  delete from public.gtg_attendance_code where code = upper(btrim(p_code));
+  return jsonb_build_object('name',v_name,'action',v_action,
+    'role',case when v_employee is not null then 'trainer' else 'member' end);
+end;
+$$;
+revoke all on function public.issue_attendance_code(text),public.redeem_attendance_code(text) from public,anon;
+grant execute on function public.issue_attendance_code(text),public.redeem_attendance_code(text) to authenticated;

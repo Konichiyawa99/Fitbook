@@ -99,9 +99,17 @@
   }
 
   function run() {
-    setPhoto(null);                       // neutral picture right away, so no broken-image flash
+    setPhoto(null);
+    setText('.settings-panel__profile-name', 'Loading…');
+    setText('.profile-card__name', 'Loading…');
+    setText('.profile-card__age', '');
+    setStat('height', '—');
+    setStat('weight', '—');
+    setStat('gender', '—');
     loadAccount().then(fill).catch(function (err) {
       console.error('Could not load the admin profile:', err);
+      setText('.settings-panel__profile-name', 'Profile unavailable');
+      setText('.profile-card__name', 'Profile unavailable');
     }).then(function () { resolveReady(window.GTG_ADMIN_PROFILE); });
   }
 

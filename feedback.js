@@ -4,6 +4,51 @@
   var form = document.getElementById('feedbackForm');
   var status = document.getElementById('fbStatus');
   var submitButton = form.querySelector('[type="submit"]');
+  var trainerDropdown = document.getElementById('trainer');
+  var trainerList = trainerDropdown.querySelector('.dropdown-list');
+  var trainerNames = new Set();
+
+  async function loadTrainers() {
+    try {
+      var client = await window.GTG_SUPABASE_READY;
+      var result = await client.from('vw_trainer_public')
+        .select('trainerid,firstname,lastname,photo_url').order('firstname');
+      if (result.error) throw result.error;
+      trainerList.replaceChildren();
+      trainerNames.clear();
+      (result.data || []).forEach(function (trainer) {
+        var name = [trainer.firstname, trainer.lastname].filter(Boolean).join(' ').trim();
+        if (!name) return;
+        trainerNames.add(name);
+        var button = document.createElement('button');
+        button.type = 'button'; button.dataset.value = name;
+        if (trainer.photo_url) {
+          var photo = document.createElement('img');
+          photo.src = trainer.photo_url; photo.alt = '';
+          button.appendChild(photo);
+        }
+        button.appendChild(document.createTextNode(name));
+        trainerList.appendChild(button);
+      });
+      if (!trainerList.children.length) {
+        var empty = document.createElement('p'); empty.textContent = 'No registered trainers yet.';
+        trainerList.appendChild(empty);
+      }
+      var chosen = document.getElementById('trainer-value');
+      if (chosen.value && !trainerNames.has(chosen.value)) {
+        chosen.value = '';
+        document.getElementById('trainer-summary').textContent = 'Choose a trainer';
+      }
+    } catch (error) {
+      trainerList.replaceChildren();
+      var message = document.createElement('p');
+      message.textContent = 'Could not load trainers. Reopen this list to retry.';
+      trainerList.appendChild(message);
+      console.error('Could not load registered trainers:', error);
+    }
+  }
+  trainerDropdown.addEventListener('toggle', function () { if (trainerDropdown.open) loadTrainers(); });
+  loadTrainers();
 
   function showStatus(message, isError) {
     status.className = 'feedback-status is-visible ' + (isError ? 'is-error' : 'is-ok');
@@ -28,7 +73,7 @@
     var message = document.getElementById('message').value.trim();
 
     if (!category) return showStatus('Please choose a category.', true);
-    if (category === 'Trainer' && !trainer) return showStatus('Please choose a trainer.', true);
+    if (category === 'Trainer' && !trainerNames.has(trainer)) return showStatus('Please choose a registered trainer.', true);
     if (!rated) return showStatus('Please give a star rating.', true);
     if (!message) return showStatus('Please type your message.', true);
 

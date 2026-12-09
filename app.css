@@ -132,6 +132,15 @@ summary:focus-visible {
   color: #fff;
   text-decoration: none;
 }
+/* brand in the top bar: logo + "FITBOOK" - plain text, not a link */
+.app-topbar__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: default;
+  user-select: none;
+}
+.app-topbar__mark { height: 2rem; width: auto; display: block; flex: none; }
 
 .app-topbar__settings {
   background: none;
@@ -1360,6 +1369,9 @@ dialog.payment-modal::backdrop {
   padding: 0.5rem;
   border: 1px solid var(--border-soft);
 }
+
+#checkout-modal { max-height: 90dvh; overflow-y: auto; }
+.qr-payment--gcash img { width: min(100%, 280px); height: auto; padding: 0; border: 0; }
 
 .qr-payment__caption {
   margin: 0;

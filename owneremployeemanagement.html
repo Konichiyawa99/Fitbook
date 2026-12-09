@@ -12,12 +12,16 @@
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
 <!-- app.css first, page CSS second so the page rules win -->
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="ownerpages.css" />
 <link rel="stylesheet" href="admintrainermanagement.css?v=19" />
 <link rel="stylesheet" href="adminemployeemanagement.css?v=4" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 <link rel="stylesheet" href="fixed-cards.css?v=2" />
+<link rel="icon" type="image/png" href="favicon.png" />
+<script src="supabase-client.js"></script>
+<script src="staff-guard.js?v=2"></script>
+
 </head>
 <body>
 
@@ -25,7 +29,7 @@
 <div class="app-shell">
 
   <header class="app-topbar">
-    <a href="ownerdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -37,7 +41,7 @@
         <div class="settings-panel__profile">
           <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=100&q=80" alt="" />
           <div>
-            <p class="settings-panel__profile-name">Santos, Rue</p>
+            <p class="settings-panel__profile-name"></p>
             <p class="settings-panel__profile-sub">Owner</p>
           </div>
         </div>
@@ -128,10 +132,12 @@
 
 <div class="op-toast" id="op-toast" role="status" aria-live="polite" hidden></div>
 
+<script src="supabase-client.js"></script>
 <script src="auth.js"></script>
-<script src="adminemployeemanagement.js?v=8"></script>
+<script src="owner-shell-profile.js?v=1"></script>
+<script src="adminemployeemanagement.js?v=10"></script>
 <script src="logout.js?v=1"></script>
-<script src="mobile-shell.js?v=1"></script>
+<script src="mobile-shell.js?v=2"></script>
 <script src="addcard-size.js?v=1"></script>
 </body>
 </html>

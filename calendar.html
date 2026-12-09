@@ -12,10 +12,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=51" />
 
-<link rel="stylesheet" href="calendar-classes.css?v=1" />
+<link rel="stylesheet" href="calendar-classes.css?v=4" />
+<link rel="stylesheet" href="myschedule.css?v=1" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
+<script src="supabase-client.js"></script>
+<script src="member-guard.js?v=2"></script>
 </head>
 <body>
 
@@ -23,7 +26,7 @@
 
   <header class="app-topbar">
 <link rel="icon" type="image/png" href="favicon.png" />
-    <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -75,6 +78,14 @@
   <main class="app-main">
     <h1 class="page-title">Available Classes!</h1>
 
+    <!-- Shown once the member has paid for a class (myschedule-button.js) -->
+    <div class="sched-topbar" id="my-schedule-wrap" hidden>
+      <a class="sched-my-btn" href="myschedule.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+        My Schedule
+      </a>
+    </div>
+
     <section class="card big-calendar-card" aria-labelledby="cal-month">
         <div class="calendar-controls">
             <label for="month-select" class="visually-hidden">Select month</label>
@@ -115,10 +126,12 @@
 <script src="supabase-client.js"></script>
 <script src="payment-store.js?v=20"></script>
 <script src="paymentstatus.js?v=1"></script>
-<script src="checkout.js?v=20"></script>
-<script src="member-calendar-booking.js?v=20"></script>
+<script src="checkout.js?v=21"></script>
+<script src="calendar-class-images.js?v=1"></script>
+<script src="member-calendar-booking.js?v=22"></script>
+<script src="myschedule-button.js?v=1"></script>
 <script src="member-session.js?v=1"></script>
 <script src="logout.js?v=1"></script>
-<script src="mobile-shell.js?v=1"></script>
+<script src="mobile-shell.js?v=2"></script>
 </body>
 </html>

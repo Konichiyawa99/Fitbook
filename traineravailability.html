@@ -4,7 +4,7 @@
 <link rel="icon" type="image/png" href="favicon.png" />
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Trainer Availability · GTG Fitness Trainer</title>
+<title>My Availability · GTG Fitness Trainer</title>
 <meta name="description" content="Request time off and set when you are not available at GTG Fitness." />
 
 <!-- Progressive web app -->
@@ -22,11 +22,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="trainer.css?v=1" />
 <style>
-/* ---------- Trainer Availability: light-green calendar + Request Absence panel ---------- */
+/* ---------- My Availability: light-green calendar + Request Absence panel ---------- */
 .avail-card .big-calendar__cell:not(.big-calendar__cell--blank) { background-color: #dff3e3; }
 .avail-card .big-calendar__cell:not(.big-calendar__cell--blank):hover { background-color: #cdebd3; }
 .avail-card .big-calendar__cell.is-today { box-shadow: inset 0 0 0 2px #3962a7; }
@@ -104,6 +104,9 @@
 @media (max-width: 720px) { .absence-flag { font-size: 0.55rem; padding: 0 4px; } }
 </style>
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
+<link rel="stylesheet" href="commission.css?v=1" />
+<script src="supabase-client.js"></script>
+<script src="staff-guard.js?v=2"></script>
 </head>
 <body data-page="availability">
 
@@ -111,7 +114,7 @@
 
   <header class="app-topbar">
 <link rel="icon" type="image/png" href="favicon.png" />
-    <a href="trainerdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -153,7 +156,8 @@
       <li><a href="trainercalendar.html">Calendar</a></li>
       <li><a href="trainerattendance.html">Attendance</a></li>
       <li><a href="trainerprogress.html">Member Progress</a></li>
-      <li class="is-active"><a href="traineravailability.html" aria-current="page">Trainer Availability</a></li>
+      <li><a href="trainercommission.html">Commission</a></li>
+      <li class="is-active"><a href="traineravailability.html" aria-current="page">My Availability</a></li>
     </ul>
     <div class="app-sidebar__logout">
       <a href="index.html" aria-label="Log out">
@@ -167,7 +171,7 @@
   </nav>
 
   <main class="app-main">
-    <h1 class="page-title">Trainer Availability</h1>
+    <h1 class="page-title">My Availability</h1>
 
     <section class="card big-calendar-card avail-card" aria-label="Availability calendar">
         <div class="calendar-controls">
@@ -214,163 +218,41 @@
 <script src="pwa.js"></script>
 <script src="supabase-client.js"></script>
 <script src="auth.js"></script>
-<script src="trainer-shell-profile.js?v=1"></script>
+<script src="trainer-shell-profile.js?v=2"></script>
 <script src="calendar.js"></script>
 <script>
-/* Which coaches are free, and when.
- *
- * For now this is a simple weekly timetable kept in this file so the booking page works on its own.
- * When the backend is ready, replace timesFor() with a call to the server that reads
- * tbl_TrainerAvailability (days off) and tbl_Schedule (slots already taken).
- * The booking page only uses window.GTG_AVAILABILITY, so nothing else has to change.
- */
-(function () {
-  var SLOTS = ['7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '1:00 PM',
-               '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM'];
-
-  // days: 0 = Sunday ... 6 = Saturday.  from / to are the first and last start time of the shift.
-  var SCHEDULE = {
-    'Coach Irene':  [{ days: [1, 2, 3, 4, 5, 6], from: '7:00 AM',  to: '3:00 PM' }],
-    'Coach Ken':    [{ days: [1, 2, 3, 4, 5],    from: '10:00 AM', to: '7:00 PM' }],
-    'Coach Ryan':   [{ days: [0, 2, 3, 4, 5, 6], from: '7:00 AM',  to: '11:00 AM' },
-                     { days: [0, 2, 3, 4, 5, 6], from: '4:00 PM',  to: '7:00 PM' }],
-    'Coach Vince':  [{ days: [1, 3, 5, 6],       from: '1:00 PM',  to: '7:00 PM' }],
-    'Coach Kyroll': [{ days: [1, 2, 3, 4, 5],    from: '7:00 AM',  to: '11:00 AM' },
-                     { days: [6],                from: '7:00 AM',  to: '1:00 PM' }]
-  };
-
-  // What each coach is trained to teach (same as the tags on the Trainers page).
-  // Keys match the class keys used on the Classes page: gym, boxing, muaythai, taekwondo, zumba, yoga.
-  var SPECIALIZATIONS = {
-    'Coach Irene':  ['yoga', 'zumba', 'taekwondo', 'gym'],
-    'Coach Ken':    ['muaythai', 'taekwondo', 'gym'],
-    'Coach Ryan':   ['yoga', 'boxing', 'zumba', 'gym'],
-    'Coach Vince':  ['yoga', 'zumba', 'taekwondo', 'gym'],
-    'Coach Kyroll': ['taekwondo', 'boxing', 'gym']
-  };
-  var CLASS_LABELS = { gym: 'Gym', boxing: 'Boxing', muaythai: 'Muay Thai', taekwondo: 'Taekwondo', zumba: 'Zumba', yoga: 'Yoga' };
-
-  // Specific days a coach is away, e.g. 'Coach Ken': ['2026-11-20']  (like tbl_TrainerAvailability = Unavailable)
-  var DAYS_OFF = {};
-
-  // Changes a trainer makes on the Trainer Availability page are saved in this browser
-  // and picked up here, so the member booking page respects them.
-  var DEFAULT_SCHEDULE = JSON.parse(JSON.stringify(SCHEDULE));
-  try {
-    var savedShifts = JSON.parse(localStorage.getItem('gtg_trainer_shifts') || '{}');
-    Object.keys(savedShifts).forEach(function (c) { if (SCHEDULE[c] && Array.isArray(savedShifts[c])) SCHEDULE[c] = savedShifts[c]; });
-    var savedOff = JSON.parse(localStorage.getItem('gtg_trainer_daysoff') || '{}');
-    Object.keys(savedOff).forEach(function (c) { if (Array.isArray(savedOff[c])) DAYS_OFF[c] = savedOff[c]; });
-  } catch (e) { /* no saved changes */ }
-
-  // Absence requests a trainer makes on the Trainer Availability page (saved in this browser):
-  //   { id, date: 'YYYY-MM-DD', allDay, from, to, reason, image, repeat, weekday }
-  // "repeat" = set as default: the same hours are blocked every week on that weekday, from `date` onward.
-  var ABSENCES = {};
-  try { ABSENCES = JSON.parse(localStorage.getItem('gtg_trainer_absences') || '{}') || {}; } catch (e) { ABSENCES = {}; }
-  function persistAbsences() {
-    try { localStorage.setItem('gtg_trainer_absences', JSON.stringify(ABSENCES)); return true; } catch (e) { return false; }
-  }
-
-  // Only the coaches who are trained for this class (e.g. 'yoga')
-  function coachesFor(classKey) {
-    return Object.keys(SCHEDULE).filter(function (c) {
-      return (SPECIALIZATIONS[c] || []).indexOf(classKey) !== -1;
-    });
-  }
-
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-
-  function slotDate(date, label) {
-    var m = /^(\d+):(\d+) (AM|PM)$/.exec(label);
-    var h = parseInt(m[1], 10) % 12 + (m[3] === 'PM' ? 12 : 0);
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, parseInt(m[2], 10));
-  }
-
-  function minutesOf(label) {
-    var m = /^(\d+):(\d+) (AM|PM)$/.exec(label);
-    return (parseInt(m[1], 10) % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + parseInt(m[2], 10);
-  }
-
-  // Absence requests that apply on `date` (one-off ones for that day + weekly defaults)
-  function absencesOn(coach, date) {
-    var key = iso(date), dow = date.getDay();
-    return (ABSENCES[coach] || []).filter(function (a) {
-      return a.date === key || (a.repeat && a.weekday === dow && key >= a.date);
-    });
-  }
-
-  // Is the coach away for the class starting at `label` on `date`?
-  function absentAt(coach, date, label) {
-    var t = minutesOf(label);
-    return absencesOn(coach, date).some(function (a) {
-      return a.allDay || (t >= minutesOf(a.from) && t < minutesOf(a.to));
-    });
-  }
-
-  // Start times this coach can take on `date`.
-  //   busy = times the member is already booked for (so they cannot be in two classes at once)
-  //   keep = the time of the booking being edited, so it stays pickable
-  function timesFor(coach, date, busy, keep) {
-    busy = busy || [];
-    var out = [];
-
-    if ((DAYS_OFF[coach] || []).indexOf(iso(date)) === -1) {
-      (SCHEDULE[coach] || []).forEach(function (shift) {
-        if (shift.days.indexOf(date.getDay()) === -1) return;
-        for (var i = SLOTS.indexOf(shift.from); i <= SLOTS.indexOf(shift.to); i++) {
-          if (out.indexOf(SLOTS[i]) === -1) out.push(SLOTS[i]);
-        }
-      });
-      // today: hide times that have already passed
-      var now = new Date();
-      if (iso(date) === iso(now)) {
-        out = out.filter(function (t) { return slotDate(date, t) > now; });
-      }
-    }
-
-    out = out.filter(function (t) { return !absentAt(coach, date, t); });
-
-    if (keep && out.indexOf(keep) === -1) out.push(keep);
-
-    return SLOTS.filter(function (t) { return out.indexOf(t) !== -1 && busy.indexOf(t) === -1; });
-  }
-
-  window.GTG_AVAILABILITY = {
-    slots: SLOTS,
-    coaches: Object.keys(SCHEDULE),
-    timesFor: timesFor,
-    coachesFor: coachesFor,
-    specializations: SPECIALIZATIONS,
-    classLabels: CLASS_LABELS,
-    shiftsOf: function (coach) { return SCHEDULE[coach] || []; },
-    defaultShiftsOf: function (coach) { return DEFAULT_SCHEDULE[coach] || []; },
-    daysOffOf: function (coach) { return (DAYS_OFF[coach] || []).slice(); },
-    absencesOf: function (coach) { return (ABSENCES[coach] || []).slice(); },
-    absencesOn: absencesOn,
-    absentAt: absentAt,
-    addAbsence: function (coach, absence) {
-      (ABSENCES[coach] = ABSENCES[coach] || []).push(absence);
-      if (persistAbsences()) return true;
-      ABSENCES[coach].pop();            // storage full: undo
-      return false;
-    },
-    removeAbsence: function (coach, id) {
-      ABSENCES[coach] = (ABSENCES[coach] || []).filter(function (a) { return a.id !== id; });
-      persistAbsences();
-    }
-  };
-})();
-</script>
-<script>
-/* Trainer Availability: uses the member calendar (calendar.js) as it is.
+/* My Availability: uses the member calendar (calendar.js) as it is.
  * calendar.js draws the month and fires "date-selected" / "date-cleared";
  * this script shows the Request Absence panel and marks days that have an absence. */
 (function () {
   'use strict';
-  var AV = window.GTG_AVAILABILITY;
-  var COACH = 'Coach Irene';                       // the signed-in trainer
+  /* ---- this trainer's absences (Supabase: trainer_absence, the same rows member booking uses) ---- */
+  var db = null, trainerId = null, rows = [], loadError = 'Loading your availability\u2026';
+  function label(t) { var h = Number(t.slice(0, 2)); return (h % 12 || 12) + t.slice(2, 5) + (h >= 12 ? ' PM' : ' AM'); }
+  function absencesOn(date) {
+    var key = iso(date.getFullYear(), date.getMonth(), date.getDate());
+    return rows.filter(function (a) { return a.date === key || (a.repeat && a.weekday === date.getDay() && key >= a.date); });
+  }
+  function load() {
+    return db.from('trainer_absence').select('absenceid,day,all_day,from_time,to_time,repeat_weekly,reason,image')
+      .eq('trainerid', trainerId).order('day').then(function (res) {
+        if (res.error) throw res.error;
+        rows = res.data.map(function (r) {
+          var p = r.day.split('-');
+          return { id: String(r.absenceid), date: r.day, allDay: r.all_day, from: r.from_time ? label(r.from_time) : '',
+            to: r.to_time ? label(r.to_time) : '', repeat: r.repeat_weekly, weekday: new Date(+p[0], +p[1] - 1, +p[2]).getDay(),
+            reason: r.reason, image: r.image || '' };
+        });
+        loadError = '';
+      });
+  }
+  function clock24(t) { var m = mins(t); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function removeAbsence(id, message) {
+    db.from('trainer_absence').delete().eq('absenceid', Number(id)).then(function (res) {
+      if (res.error) throw res.error;
+      return load().then(function () { refresh(); toast(message); });
+    }).catch(function (err) { console.error(err); toast('Could not remove it. Please try again.'); });
+  }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var HOURS = ['7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM',
@@ -405,7 +287,7 @@
       if (old) old.remove();
       cell.classList.remove('is-absent');
       var day = parseInt(cell.firstChild.textContent, 10);
-      var list = AV.absencesOn(COACH, new Date(year, month, day));
+      var list = absencesOn(new Date(year, month, day));
       if (!list.length) return;
       cell.classList.add('is-absent');
       var whole = list.some(function (a) { return a.allDay; });
@@ -424,7 +306,7 @@
       '<div class="absence-item__main"><strong>' + esc(when(a)) + '</strong>' +
       (a.repeat ? ' <span class="absence-badge">Every ' + DAY_NAMES[a.weekday] + '</span>' : '') +
       '<p class="absence-item__reason">' + esc(a.reason) + '</p></div>' +
-      (a.image ? '<img class="absence-item__img" src="' + a.image + '" alt="Attached picture" />' : '') +
+      (a.image ? '<img class="absence-item__img" src="' + esc(a.image).replace(/"/g, '&quot;') + '" alt="Attached picture" />' : '') +
       '<button type="button" class="absence-item__remove" data-remove="' + a.id + '">Remove</button></li>';
   }
 
@@ -441,7 +323,8 @@
     var past = date < new Date(now.getFullYear(), now.getMonth(), now.getDate());
     dateLine.textContent = DAY_NAMES[date.getDay()] + ', ' + MONTHS[m] + ' ' + d + ', ' + y;
 
-    var existing = AV.absencesOn(COACH, date);
+    var existing = absencesOn(date);
+    if (loadError) { body.innerHTML = '<p class="schedule-empty">' + esc(loadError) + '</p>'; return; }
     var html = '<h3 class="absence-sub">Already requested</h3>' +
       (existing.length ? '<ul class="absence-list">' + existing.map(item).join('') + '</ul>'
                        : '<p class="schedule-empty">Nothing yet. You are available all day.</p>');
@@ -516,7 +399,7 @@
     if (e.target.id === 'abs-photo-remove') { photo = ''; drawPreview(); return; }
     if (e.target.id === 'abs-clear') { showDay(picked.y, picked.m, picked.d); return; }
     var rm = e.target.closest('[data-remove]');
-    if (rm) { AV.removeAbsence(COACH, rm.getAttribute('data-remove')); refresh(); toast('Absence removed'); }
+    if (rm) removeAbsence(rm.getAttribute('data-remove'), 'Absence removed');
   });
 
   body.addEventListener('submit', function (e) {
@@ -525,19 +408,28 @@
     var reason = $('abs-reason').value.trim();
     if (!allDay && mins(from) >= mins(to)) return showError('"Until" must be later than "Not available from".');
     if (reason.length < 3) return showError('Please tell us the reason.');
-    var ok = AV.addAbsence(COACH, {
-      id: newId(), date: iso(picked.y, picked.m, picked.d), allDay: allDay,
-      from: allDay ? '' : from, to: allDay ? '' : to, reason: reason, image: photo,
-      repeat: $('abs-default').checked, weekday: new Date(picked.y, picked.m, picked.d).getDay()
+    var submit = e.target.querySelector('[type="submit"]');
+    submit.disabled = true;
+    db.from('trainer_absence').insert({
+      trainerid: trainerId, day: iso(picked.y, picked.m, picked.d), all_day: allDay,
+      from_time: allDay ? null : clock24(from), to_time: allDay ? null : clock24(to),
+      reason: reason, image: photo || null, repeat_weekly: $('abs-default').checked
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      return load().then(function () {
+        toast('Absence request saved. Members won\'t be able to book those times.');
+        refresh();
+      });
+    }).catch(function (err) {
+      console.error(err);
+      submit.disabled = false;
+      showError('Your request could not be saved. Please try again.');
     });
-    if (!ok) return showError('Not enough storage for that picture. Try a smaller one or remove it.');
-    toast('Absence request saved. Members won\'t be able to book those times.');
-    refresh();
   });
 
   /* ---- default (weekly) absences under the calendar ---- */
   function drawDefaults() {
-    var list = AV.absencesOf(COACH).filter(function (a) { return a.repeat; });
+    var list = rows.filter(function (a) { return a.repeat; });
     $('default-wrap').hidden = !list.length;
     defaultsEl.innerHTML = list.map(function (a) {
       return '<li class="chip"><span>Every ' + DAY_NAMES[a.weekday] + ' · ' + esc(when(a)) + '</span>' +
@@ -547,8 +439,7 @@
   defaultsEl.addEventListener('click', function (e) {
     var rm = e.target.closest('[data-remove]');
     if (!rm) return;
-    AV.removeAbsence(COACH, rm.getAttribute('data-remove'));
-    refresh(); toast('Default removed');
+    removeAbsence(rm.getAttribute('data-remove'), 'Default removed');
   });
 
   function refresh() {
@@ -569,10 +460,25 @@
   drawDefaults();
   decorate();
   showPrompt();
+
+  window.GTG_SUPABASE_READY.then(function (client) {
+    db = client;
+    return db.rpc('current_trainer_id');
+  }).then(function (res) {
+    if (res.error) throw res.error;
+    if (!res.data) throw new Error('No trainer profile');
+    trainerId = res.data;
+    return load();
+  }).then(refresh).catch(function (err) {
+    console.error('Could not load availability:', err);
+    loadError = 'Availability could not be loaded. Check that you are signed in as a trainer and that supabase-trainer-availability.sql has been run.';
+    refresh();
+  });
 })();
 
 </script>
 <script src="logout.js?v=1"></script>
-<script src="mobile-shell.js?v=1"></script>
+<script src="mobile-shell.js?v=2"></script>
+<script src="commission.js?v=1"></script>
 </body>
 </html>

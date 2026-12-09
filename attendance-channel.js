@@ -61,6 +61,7 @@
 
   /* ---------- live updates (other tabs + this page) ---------- */
   var listeners = [];
+  var trainerRows = null;
   var bc = null;
   try { if (window.BroadcastChannel) bc = new BroadcastChannel('gtg-attendance-channel'); } catch (e) { bc = null; }
   function fire() { listeners.forEach(function (fn) { try { fn(); } catch (e) { /* keep going */ } }); }
@@ -85,7 +86,8 @@
   }
   function pageName() {
     var el = document.querySelector('.settings-panel__profile-name');
-    return clean(el ? el.textContent : '') || 'Unknown';
+    var name = clean(el ? el.textContent : '');
+    return name && !/^(loading|profile unavailable)/i.test(name) ? name : 'Unknown';
   }
   function pageActor() {
     var host = document.querySelector('[data-attendance-channel]');
@@ -97,9 +99,14 @@
   function identity(e) {
     e = e || {};
     var actor = ROLES.indexOf(e.actor) > -1 ? e.actor : pageActor();
-    var nm = (e.first || e.last) ? { first: clean(e.first), last: clean(e.last) } : splitName(e.name || pageName());
+    var profile = actor === pageActor() && !e.userId && !e.first && !e.last && !e.name
+      ? (actor === 'admin' ? window.GTG_ADMIN_PROFILE : actor === 'owner' ? window.GTG_OWNER_PROFILE
+        : actor === 'trainer' ? window.GTG_TRAINER_PROFILE : null) : null;
+    var nm = profile ? { first: clean(profile.first), last: clean(profile.last) }
+      : (e.first || e.last) ? { first: clean(e.first), last: clean(e.last) } : splitName(e.name || pageName());
     var name = (nm.first + ' ' + nm.last).trim();
-    return { actor: actor, first: nm.first, last: nm.last, name: name, userId: e.userId || (actor + '-' + slug(name)) };
+    return { actor: actor, first: nm.first, last: nm.last, name: name,
+      userId: e.userId || (profile ? String(profile.userid) : actor + '-' + slug(name)) };
   }
   // first / last of any stored record (older records only have "name")
   function namesOf(r) {
@@ -144,7 +151,8 @@
   window.GTG_ATTENDANCE_CHANNEL = {
     list: read, checkIn: checkIn, checkOut: checkOut, checkOutId: checkOutId,
     subscribe: subscribe, actors: ACTORS, identity: identity,
-    replaceRows: write
+    replaceRows: write,
+    setTrainerRows: function (rows) { trainerRows = rows; fire(); }
   };
 
   /* ---------- widget ---------- */
@@ -207,7 +215,8 @@
 
     var me = identity({ actor: host.getAttribute('data-actor') });
     var seesOthers = me.actor !== 'member';
-    var isStaff = seesOthers;                                      // staff can log walk-ins and check people out
+    var only = host.getAttribute('data-roles');                    // management pages: show one role only
+    var isStaff = seesOthers && me.actor !== 'trainer';
 
     host.classList.add('ac-page');
     var heading = host.getAttribute('data-heading') || 'Attendance';
@@ -236,7 +245,7 @@
     var roleSel = el('select', 'select-native'); roleSel.setAttribute('aria-label', 'Role');
     var clsFilter = el('select', 'select-native'); clsFilter.setAttribute('aria-label', 'Class filter');
     filters.appendChild(rangeSel);
-    if (seesOthers) filters.appendChild(roleSel);
+    if (seesOthers && !only && me.actor !== 'trainer') filters.appendChild(roleSel);
     filters.appendChild(clsFilter);
     head.appendChild(title); head.appendChild(filters);
 
@@ -253,9 +262,9 @@
     scroll.appendChild(empty);
     card.appendChild(head); card.appendChild(scroll);
 
-    host.appendChild(bar);
-    if (me.actor === 'member') {
-      // members: the Attendance QR sits to the right of the log table (wired up by attendance-qr.js)
+    if (!only) host.appendChild(bar);
+    if (me.actor === 'member' || me.actor === 'trainer') {
+      // Members and trainers show their own QR beside the attendance log.
       var layout = el('div', 'ac-layout');
       layout.appendChild(card);
       layout.appendChild(qrCard());
@@ -306,7 +315,8 @@
     }
 
     function fillClassLists() {
-      var list = classes(), keepF = clsFilter.value || 'all';
+      var list = me.actor === 'trainer' ? [...new Set((trainerRows || []).map(function (r) { return r.cls; }).filter(Boolean))] : classes();
+      var keepF = clsFilter.value || 'all';
       clsFilter.textContent = '';
       if (dCls) dCls.textContent = '';
       option(clsFilter, 'All Classes', 'all');
@@ -325,8 +335,8 @@
 
     function render() {
       var today = isoOf(new Date()), wk = weekStart();
-      var all = read();
-      var visible = all.filter(function (r) { return canSee(me, r); });
+      var all = me.actor === 'trainer' ? (trainerRows || []) : read();
+      var visible = all.filter(function (r) { return canSee(me, r) && (!only || r.actor === only); });
 
       live.textContent = visible.filter(function (r) { return !r.timeOut && r.date === today; }).length + ' in the gym now';
 
@@ -367,13 +377,14 @@
     fillClassLists(); fillRoleList(); render();
     subscribe(function () { fillClassLists(); render(); });
     setInterval(render, 60000);                                   // keeps "in the gym now" correct past midnight
+    host.dispatchEvent(new CustomEvent('gtg-attendance-ready', { bubbles: true }));
   }
 
     function init() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-attendance-channel]'), mount);
   }
   function start() {
-    var ready = window.GTG_TRAINER_PROFILE_READY;      // set by trainer-shell-profile.js on trainer pages
+    var ready = pageActor() === 'admin' ? window.GTG_ADMIN_PROFILE_READY : window.GTG_TRAINER_PROFILE_READY;
     if (ready && ready.then) ready.then(init, init); else init();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

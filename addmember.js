@@ -91,7 +91,7 @@
   $('member-height').addEventListener('input', showBmi);
   $('member-weight').addEventListener('input', showBmi);
 
-  // "New member" card: slides in from the left, pauses, then slides out to the right
+  // "New member" card: slides in at the lower right, pauses, then slides back out
   function notify(m) {
     var old = document.querySelector('.acc-notice');
     if (old) old.remove();

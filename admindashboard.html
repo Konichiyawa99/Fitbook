@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&display=swap" rel="stylesheet" />
 
-<link rel="stylesheet" href="app.css?v=30" />
+<link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="announcements.css?v=3" />
 <link rel="stylesheet" href="adminauditlogs.css" />
@@ -20,13 +20,16 @@
 <link rel="stylesheet" href="schedule.css?v=3" />
 <link rel="stylesheet" href="dashboard-audit-panel.css?v=3" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
+<script src="supabase-client.js"></script>
+<script src="staff-guard.js?v=2"></script>
 </head>
 <body>
 
 <div class="app-shell app-shell--with-aside">
+
   <header class="app-topbar">
 <link rel="icon" type="image/png" href="favicon.png" />
-    <a href="admindashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -38,7 +41,7 @@
         <div class="settings-panel__profile">
           <img alt="" />
           <div>
-            <p class="settings-panel__profile-name"></p>
+            <p class="settings-panel__profile-name">Loading…</p>
             <p class="settings-panel__profile-sub">Admin</p>
           </div>
         </div>
@@ -74,6 +77,7 @@
   </nav>
 
   <main class="app-main">
+
     <h1 class="page-title" id="greeting">Welcome!</h1>
     <p class="page-subtitle page-subtitle--keep">Here's today's gym performance and operational summary.</p>
 
@@ -118,15 +122,24 @@
     <div class="profile-card">
       <img alt="" />
       <div>
-        <p class="profile-card__name">Admin</p>
+        <p class="profile-card__name">Loading…</p>
         <p class="profile-card__age"></p>
       </div>
     </div>
 
     <dl class="profile-stats">
-      <div><dt>Height</dt><dd>—</dd></div>
-      <div><dt>Weight</dt><dd>—</dd></div>
-      <div><dt>Gender</dt><dd>—</dd></div>
+      <div>
+        <dt>Height</dt>
+        <dd>—</dd>
+      </div>
+      <div>
+        <dt>Weight</dt>
+        <dd>—</dd>
+      </div>
+      <div>
+        <dt>Gender</dt>
+        <dd>—</dd>
+      </div>
     </dl>
 
     <section class="ann-panel">
@@ -140,20 +153,14 @@
 
 <script src="announcements.js?v=4"></script>
 <script src="admindashboardauditlog.js"></script>
-<script src="schedule.js?v=3"></script>
+<script src="schedule.js?v=4"></script>
 
 <script>
   // Record the admin's own logout (sent in the background, never delays the redirect)
   var logoutLink = document.querySelector('.settings-panel__logout');
   if (logoutLink) {
     logoutLink.addEventListener('click', function () {
-      var p = window.GTG_ADMIN_PROFILE;
-      GTGAudit.log('logout', {
-        id: p ? 'admin-' + p.userid : 'admin',
-        first: p ? p.first : '',
-        last: p ? p.last : '',
-        role: 'admin'
-      });
+      GTGAudit.log('logout', { id: 'admin-rue', first: 'Rue', last: 'Santos', role: 'admin' });
     });
   }
 
@@ -165,10 +172,11 @@
 </script>
 <script src="supabase-client.js"></script>
 <script src="auth.js"></script>
+<script src="admin-shell-profile.js?v=1"></script>
 <script src="payment-store.js?v=20"></script>
 <script src="dashboard-revenue.js"></script>
 <script src="logout.js?v=1"></script>
-<script src="mobile-shell.js?v=1"></script>
+<script src="mobile-shell.js?v=2"></script>
 
 <!-- NEW: Audit Logs + attendance quick actions -->
 <script>
@@ -183,6 +191,5 @@
 </script>
 <script src="dashboard-audit-panel.js"></script>
 <script src="dashboard-attendance-actions.js"></script>
-<script src="admin-shell-profile.js"></script>
 </body>
 </html>

@@ -15,9 +15,11 @@
 <meta name="theme-color" content="#14304a" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-<link rel="stylesheet" href="app.css?v=34" />
+<link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="profile-view.css" />
+<script src="supabase-client.js"></script>
+<script src="member-guard.js?v=2"></script>
 </head>
 <body>
 
@@ -25,7 +27,7 @@
 
   <header class="app-topbar">
 <link rel="icon" type="image/png" href="favicon.png" />
-    <a href="memberdashboard.html" class="app-topbar__logo">GTG FITNESS</a>
+    <span class="app-topbar__logo" aria-label="Fitbook"><img class="app-topbar__mark" src="logo.png" alt="" width="30" height="33" /><span>FITBOOK</span></span>
     <details class="settings-menu">
       <summary class="app-topbar__settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

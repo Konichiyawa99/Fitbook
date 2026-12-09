@@ -4,7 +4,7 @@
  * The class dropdown lists the classes from Class Management ("gtg_class_catalog").
  * When the clock reaches a class's start time, every dashboard shows it as the on-going class
  * until it ends (start time + 60 minutes). The timetable is kept in this browser's localStorage
- * ("gtg_class_schedule_v1") until the backend is ready, and syncs across open tabs.
+ * ("gtg_class_schedule_v2") until the backend is ready, and syncs across open tabs.
  *
  * Markup:
  *   <div data-ongoing="edit"></div>   admin / owner: shows the class + the Edit button
@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  var KEY = 'gtg_class_schedule_v1';
+  var KEY = 'gtg_class_schedule_v2';
   var AUDIT_KEY = 'gtg_audit_v1';
   var CATALOG_KEY = 'gtg_class_catalog';          // written by Class Management
   var FALLBACK_CLASSES = ['Boxing', 'Muay Thai', 'Taekwondo', 'Zumba', 'Yoga'];   // until Class Management has been opened once
@@ -25,15 +25,8 @@
   var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var DEFAULT_DUR = 60;                            // every class runs 60 minutes
 
-  // Starting timetable (used until an admin saves their own)
-  var DEFAULTS = [
-    { cls: 'Yoga',      days: [], start: '08:00', dur: 60 },
-    { cls: 'Zumba',     days: [], start: '09:00', dur: 60 },
-    { cls: 'Muay Thai', days: [], start: '11:00', dur: 60 },
-    { cls: 'Taekwondo', days: [], start: '13:00', dur: 60 },
-    { cls: 'Boxing',    days: [], start: '15:00', dur: 60 },
-    { cls: 'Yoga',      days: [], start: '17:00', dur: 60 }
-  ];
+  // No preset classes: the admin / owner adds them
+  var DEFAULTS = [];
 
   /* ---------- storage ---------- */
   function uid() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }

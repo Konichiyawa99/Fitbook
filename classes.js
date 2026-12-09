@@ -451,51 +451,43 @@ document.addEventListener('DOMContentLoaded', async function () {
     var pkgText = bookedPkg + (extraSessions ? ' + ' + extraSessions + ' extra' : '');
 
     bookingModal.close();
-    // Flow: classes -> how many sessions -> payment -> payment status -> measurements (optional) -> pick sessions
-    GTGCheckout.open({
-      ref: title + '-' + bookedPkg,
-      lines: lines,
-      total: sessAmount + extraAmount() + equipmentTotal(),
-      what: what,
-      kind: 'class',
-      purchase: { kind: 'package', classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
-        extra: extraSessions, variant: bookedVariant, equipment: Object.fromEntries(equipment.map(function (item) { return [item.id, item.qty]; })) },
+    // Flow: pick a class + package -> track progress (measurements, optional) -> pick dates -> payment.
+    // Nothing is charged here. The order is kept as a draft; booking.js collects the dates
+    // and opens the payment popup at the end.
+    var draft = {
       className: bookedClassName,
-      category: pkgText,
-      sessions: enrolled,
-      doneLabel: 'View payment status',
-      onConfirm: function (payment) {
-        function goBook() { window.location.href = 'booking.html?pay=' + encodeURIComponent(payment.id); }
-
-        // 3) ask if they want to share their measurements (optional), then 4) pick the sessions
-        function askMeasurements() {
-          if (window.GTG_MEASURE_FORM && typeof window.GTG_MEASURE_FORM.ask === 'function') {
-            window.GTG_MEASURE_FORM.ask({ onDone: goBook });
-          } else {
-            console.warn('GTG: measurementform.js / measurement.js are missing, skipping the measurements popup.');
-            goBook();
-          }
-        }
-
-        // 2) payment status popup, opened when the receipt is closed
-        var d = document.getElementById('checkout-modal');
-        d.addEventListener('close', function onClose() {
-          d.removeEventListener('close', onClose);
-          if (window.GTG_PAYMENT_STATUS) {
-            window.GTG_PAYMENT_STATUS.open({
-              payment: payment,
-              className: bookedClassName + (bookedVariant ? ' \u00B7 ' + bookedVariant : ''),
-              pkg: pkgText,
-              note: 'Next, you can share your measurements (optional), then pick your session dates.',
-              okLabel: 'Continue',
-              onClose: askMeasurements
-            });
-          } else {
-            askMeasurements();
-          }
-        });
+      classKey: bookedClassKey,
+      variantLabel: bookedVariant,
+      pkgLabel: pkgText,
+      unit: selectedPkg.unit || null,
+      units: selectedPkg.units || null,
+      total: enrolled,
+      booked: {},
+      order: {
+        ref: title + '-' + bookedPkg,
+        lines: lines,
+        total: sessAmount + extraAmount() + equipmentTotal(),
+        what: what,
+        kind: 'class',
+        purchase: { kind: 'package', classKey: bookedClassKey, unit: selectedPkg.unit, units: selectedPkg.units,
+          extra: extraSessions, variant: bookedVariant, equipment: Object.fromEntries(equipment.map(function (item) { return [item.id, item.qty]; })) },
+        className: bookedClassName,
+        category: pkgText,
+        sessions: enrolled,
+        doneLabel: 'View payment status'
       }
-    });
+    };
+    try { sessionStorage.setItem('gtg_booking_draft', JSON.stringify(draft)); }
+    catch (err) { window.alert('Your browser blocked temporary storage, so the booking cannot continue. Please allow site storage and try again.'); return; }
+
+    function goPickDate() { window.location.href = 'booking.html?draft=1'; }
+
+    if (window.GTG_MEASURE_FORM && typeof window.GTG_MEASURE_FORM.ask === 'function') {
+      window.GTG_MEASURE_FORM.ask({ onDone: goPickDate });
+    } else {
+      console.warn('GTG: measurementform.js / measurement.js are missing, skipping the measurements popup.');
+      goPickDate();
+    }
   });
 
   // Close (X) button on the booking popup.

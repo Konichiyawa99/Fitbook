@@ -38,7 +38,7 @@
     toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
   }
 
-  var store = M.load();
+  var store = {}, state = 'loading';
   var className = M.className(classId);
   function members() { return store[classId] || (store[classId] = []); }
   function sorted() { return members().slice().sort(function (a, b) { return M.fullName(a).localeCompare(M.fullName(b)); }); }
@@ -62,6 +62,7 @@
   /* ---------- list ---------- */
   function subText(m) {
     var s = M.subscription(m, classId);
+    if (m.pending) return 'Payment pending';
     var left = s.sessions === null ? (s.end ? (s.note || 'Ends ' + M.shortDate(s.end)) : s.label)
                                    : s.done + '/' + s.sessions + ' sessions attended';
     return left;
@@ -80,7 +81,7 @@
     fact(dl, 'Contact', m.contact);
     fact(dl, 'Email', m.email);
     fact(dl, 'Plan', s.label);
-    fact(dl, 'Coach', s.trainer);
+    if (m.pending) fact(dl, 'Payment', 'Pending verification');
     if (s.sessions !== null) fact(dl, 'Sessions', s.done + ' of ' + s.sessions + ' attended (' + s.remaining + ' left)');
     if (s.start && s.end) fact(dl, 'Period', M.shortDate(s.start) + ' \u2013 ' + M.shortDate(s.end));
     else if (s.start) fact(dl, 'Started', M.shortDate(s.start));
@@ -131,7 +132,9 @@
     countEl.textContent = all.length + (all.length === 1 ? ' member' : ' members');
 
     emptyEl.hidden = shown.length !== 0;
-    if (!all.length) emptyEl.textContent = 'No one is subscribed to ' + className + ' yet. Members appear here automatically once they subscribe to this class.';
+    if (state === 'loading') { emptyEl.textContent = 'Loading members\u2026'; countEl.textContent = ''; }
+    else if (state === 'error') { emptyEl.textContent = 'Members could not be loaded. Check that supabase-class-subscribers.sql has been run, then reload.'; countEl.textContent = ''; }
+    else if (!all.length) emptyEl.textContent = 'No one is subscribed to ' + className + ' yet. Members appear here automatically once they subscribe to this class.';
     else if (!shown.length) emptyEl.textContent = 'No members match \u201C' + searchEl.value.trim() + '\u201D.';
   }
   searchEl.addEventListener('input', render);
@@ -140,14 +143,21 @@
   var pending = null;
   function confirmRemove(m) {
     $('confirm-title').textContent = 'Remove ' + M.fullName(m) + '?';
-    $('confirm-msg').textContent = 'This removes them and their attendance history from ' + className + '. Their other classes are not affected. This can\u2019t be undone.';
+    $('confirm-msg').textContent = 'This takes them off the ' + className + ' list. Their payment records and other classes are kept.';
     pending = function () {
-      var list = members(), idx = list.indexOf(m);
-      if (idx === -1) return;
-      list.splice(idx, 1);
-      M.save(store);
-      render();
-      toast(M.fullName(m) + ' removed from ' + className);
+      window.GTG_SUPABASE_READY.then(function (c) {
+        return c.rpc('remove_class_subscriber', { p_member: m.memberId, p_class: classId });
+      }).then(function (res) {
+        if (res.error) throw res.error;
+        var list = members(), idx = list.indexOf(m);
+        if (idx !== -1) list.splice(idx, 1);
+        M.save(store);
+        render();
+        toast(M.fullName(m) + ' removed from ' + className);
+      }).catch(function (err) {
+        console.error('Could not remove the member:', err);
+        toast('Could not remove the member. Please try again.');
+      });
     };
     confirmModal.showModal();
   }
@@ -159,11 +169,6 @@
   });
   $('confirm-cancel').addEventListener('click', function () { pending = null; confirmModal.close(); });
   confirmModal.addEventListener('click', function (e) { if (e.target === confirmModal) { pending = null; confirmModal.close(); } });
-
-  // A member subscribing in another tab shows up here without a manual refresh
-  window.addEventListener('storage', function (ev) {
-    if ((ev.key === 'gtg_enrollments' || ev.key === M.MEM_KEY) && !document.querySelector('dialog[open]')) window.location.reload();
-  });
 
   // Close the settings menu when clicking elsewhere (same as the other admin pages)
   document.addEventListener('click', function (e) {
@@ -182,4 +187,6 @@
   }
 
   render();
+  M.fetchSubscribers().then(function (s) { store = s; state = 'ready'; render(); })
+    .catch(function (err) { console.error('Could not load the members:', err); state = 'error'; render(); });
 })();

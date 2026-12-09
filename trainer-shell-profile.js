@@ -1,4 +1,4 @@
-/* GTG Fitness - trainer pages: fills the profile bits of the shell from tbl_user.
+/* GTG Fitness - trainer pages: fills the profile bits from the linked employee row.
    Used by trainerdashboard.html and trainerattendance.html (the Edit Profile page has its own script).
    Fills: top-bar settings menu (photo + "Last, First"), dashboard greeting, and the dashboard
    profile card (photo, name, age, height, weight, gender).
@@ -58,21 +58,25 @@
     return Promise.reject(new Error('The Supabase client is not loaded on this page.'));
   }
 
-  function loadAccount() {
-    return getClient().then(function (client) {
-      return client.auth.getUser().then(function (r) {
-        if (r.error) throw r.error;
-        if (!r.data || !r.data.user) throw new Error('Sign in to view your profile.');
-        return client.from('tbl_user')
-          .select('userid,username,firstname,lastname,age,sex,height_feet,height_inches,weight_kg,profile_image_url')
-          .eq('authid', r.data.user.id)
-          .maybeSingle();
-      });
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      if (!res.data) throw new Error('Your account profile was not found.');
-      return res.data;
+  async function loadAccount() {
+    var client = await getClient();
+    var auth = await client.auth.getUser();
+    if (auth.error) throw auth.error;
+    if (!auth.data || !auth.data.user) throw new Error('Sign in to view your profile.');
+    var account = await client.from('tbl_user')
+      .select('userid,username,firstname,lastname,age,sex,height_feet,height_inches,weight_kg,profile_image_url')
+      .eq('authid', auth.data.user.id).maybeSingle();
+    if (account.error) throw account.error;
+    if (!account.data) throw new Error('Your account profile was not found.');
+    var employee = await client.from('tbl_employee')
+      .select('firstname,lastname,age,sex,height_feet,height_inches,weight_kg,profile_image_url')
+      .eq('userid', account.data.userid).maybeSingle();
+    if (employee.error) throw employee.error;
+    var profile = Object.assign({}, account.data);
+    Object.keys(employee.data || {}).forEach(function (key) {
+      if (employee.data[key] != null && employee.data[key] !== '') profile[key] = employee.data[key];
     });
+    return profile;
   }
 
   function fill(a) {
