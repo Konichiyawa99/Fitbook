@@ -91,3 +91,8 @@ a.sched-apply { display: block; text-decoration: none; margin-top: 0.4rem; }
 .app-aside--schedule .sched-row { flex-direction: column; gap: 0.5rem; margin-top: 0.4rem; }
 .app-aside--schedule .sched-pay { margin-top: 0.5rem; }
 .app-aside--schedule a.sched-apply { margin-top: 0.5rem; }
+
+/* "How would you like to pay?" popup */
+.pay-choice__btn { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; width: 100%; margin-top: 0.7rem; padding: 0.8rem 1rem; }
+.pay-choice__btn small { font-size: 0.78rem; font-weight: 600; opacity: 0.85; }
+.pay-choice__btn--alt { background: #fff; color: #163050; box-shadow: inset 0 0 0 1.5px #163050; border: 0; }

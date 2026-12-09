@@ -98,12 +98,7 @@
   }
 
   var selectedDate = null;
-  var paymentSent = false;   // once the payment is submitted the side panel only offers "Payment status"
-  function renderSentPanel() {
-    aside.innerHTML = '<h2 class="sched-date-title">Payment submitted!</h2>' +
-      '<p class="sched-left sched-left--center">The owner will verify your payment and your session status will update.</p>' +
-      '<a class="sched-apply sched-apply--link" href="payments.html">Payment status</a>';
-  }
+  var paymentSent = false;   // once the payment is submitted the side panel stops offering payment / edit buttons
   var backLink = document.querySelector('.sched-back');
   if (backLink) backLink.addEventListener('click', function (e) {
     e.preventDefault();
@@ -171,11 +166,42 @@
   // Full Payment = the whole package. Pay for This Session = just this date, at the 1-session price.
   // The two choices only exist for packages of 2+ sessions; otherwise there is a single "Proceed to Payment".
   function draftPayHtml(key) {
-    if (!draftEnr || !bookedCount(draftEnr)) return '';
-    var html = '<div class="sched-pay">';
-    if (!draft.perSession) html += '<button type="button" class="sched-apply sched-pay__btn" data-pay="full" data-key="' + key + '">Full Payment</button>';
-    if (draft.single) html += '<button type="button" class="sched-apply sched-pay__btn sched-apply--outline" data-pay="session" data-key="' + key + '">Pay for This Session</button>';
-    return html + '</div>';
+    if (!draftEnr || !bookedCount(draftEnr) || paymentSent) return '';
+    return '<div class="sched-pay"><button type="button" class="sched-apply sched-pay__btn" data-pay="proceed" data-key="' + key + '">Proceed Payment</button></div>';
+  }
+
+  // Packages of 2+ sessions: a small popup asks "Full Payment" or "Pay for This Session" before the payment form.
+  // A 1-session booking (or a class with no single-session price) goes straight to the payment form.
+  function peso(n) { return '\u20B1' + Number(n).toLocaleString('en-PH'); }
+  var choiceDlg;
+  function choosePayment(key) {
+    var canSplit = !!draft.single && !draft.perSession && draftEnr.total !== null && draftEnr.total >= 2;
+    if (draft.perSession) return startPayment('session', key);
+    if (!canSplit) return startPayment('full', key);
+    if (!choiceDlg) {
+      choiceDlg = document.createElement('dialog');
+      choiceDlg.className = 'payment-modal pay-choice-modal';
+      choiceDlg.innerHTML =
+        '<div class="payment-modal__inner pay-choice">' +
+          '<div class="payment-modal__header"><h2>How would you like to pay?</h2>' +
+          '<button type="button" class="payment-modal__close" aria-label="Close" data-choice="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>' +
+          '<button type="button" class="btn btn-navy booking-continue-btn pay-choice__btn" data-choice="full"></button>' +
+          '<button type="button" class="btn booking-continue-btn pay-choice__btn pay-choice__btn--alt" data-choice="session"></button>' +
+        '</div>';
+      document.body.appendChild(choiceDlg);
+      choiceDlg.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-choice]');
+        if (!b && e.target !== choiceDlg) return;
+        var pick = b ? b.getAttribute('data-choice') : 'close';
+        choiceDlg.close();
+        if (pick === 'full' || pick === 'session') startPayment(pick, choiceDlg.dataset.key);
+      });
+    }
+    choiceDlg.dataset.key = key;
+    var picked = bookedCount(draftEnr);
+    choiceDlg.querySelector('[data-choice="full"]').innerHTML = 'Full Payment<small>' + peso(draft.order.total) + ' \u00B7 whole package</small>';
+    choiceDlg.querySelector('[data-choice="session"]').innerHTML = 'Pay for This Session<small>' + peso(draft.single.price + (draft.equipTotal || 0)) + ' \u00B7 this date only</small>';
+    choiceDlg.showModal();
   }
   function resumeDraftHtml() {
     try {
@@ -303,7 +329,6 @@
 
   // ---- side panel ----
   function renderAside(editing) {
-    if (paymentSent) { renderSentPanel(); return; }
     renderAsideInner(editing);
   }
   function renderAsideInner(editing) {
@@ -343,7 +368,7 @@
 
     if (existing && !editing) {
       var buttons = '';
-      if (exStatus === 'confirmed') buttons = '';
+      if (exStatus === 'confirmed' || (draftEnr && paymentSent)) buttons = '';
       else if (exStatus === 'rejected') {
         buttons = '<div class="sched-row">' +
           '<button type="button" class="sched-apply" id="sched-move">Pick a different date</button>' +
@@ -509,7 +534,7 @@
     GTGCheckout.open(Object.assign({}, order, {
       onConfirm: function (payment) {
         paymentSent = true;
-        renderSentPanel();
+        renderAside(false);
         saving = (async function () {
           var failed = [];
           for (var k of Object.keys(picked)) {
@@ -555,7 +580,7 @@
   // payment buttons and the cancel link live inside the side panel, which is redrawn often
   aside.addEventListener('click', function (e) {
     var pay = e.target.closest('[data-pay]');
-    if (pay) { startPayment(pay.getAttribute('data-pay'), pay.getAttribute('data-key')); return; }
+    if (pay) { choosePayment(pay.getAttribute('data-key')); return; }
   });
 
   async function cancelSession(key) {

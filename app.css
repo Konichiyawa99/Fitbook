@@ -1371,7 +1371,7 @@ dialog.payment-modal::backdrop {
 }
 
 #checkout-modal { max-height: 90dvh; overflow-y: auto; }
-.qr-payment--gcash img { width: min(100%, 280px); height: auto; padding: 0; border: 0; }
+.qr-payment--gcash img { width: min(100%, 280px); height: auto; padding: 0.5rem; border: 0; background: #fff; }
 
 .qr-payment__caption {
   margin: 0;

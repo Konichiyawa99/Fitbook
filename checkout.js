@@ -6,7 +6,8 @@
   var CHANNELS = {
     gcash: 'GCash',
     maya:  'Maya',
-    bank:  'Bank Transfer'
+    bank:  'Bank Transfer',
+    desk:  'Pay at Front Desk'
   };
 
   var dialog, els = {}, order = null;
@@ -36,8 +37,10 @@
 '        <img class="gcash-logo" src="https://upload.wikimedia.org/wikipedia/commons/5/52/GCash_logo.svg" alt="GCash" /></label>',
 '      <label class="channel-option"><input type="radio" name="co-method" value="maya" />',
 '        <span class="channel-option__text channel-option__text--maya">maya</span></label>',
-'      <label class="channel-option channel-option--wide"><input type="radio" name="co-method" value="bank" />',
+'      <label class="channel-option"><input type="radio" name="co-method" value="bank" />',
 '        <span class="channel-option__text">Bank Transfer</span></label>',
+'      <label class="channel-option"><input type="radio" name="co-method" value="desk" />',
+'        <span class="channel-option__text">Pay at Front Desk</span></label>',
 '    </div>',
 '  </div>',
 '  <label for="co-email" class="visually-hidden">Email</label>',
@@ -53,6 +56,9 @@
 '  <div id="co-bank-panel" hidden>',
 '    <p class="field-hint">Use the gym’s bank transfer details from the front desk, then enter your payment reference.</p>',
 '    <input type="text" id="co-bank-ref" class="input-native" maxlength="50" placeholder="Payment reference" aria-label="Payment reference" />',
+'  </div>',
+'  <div id="co-desk-panel" hidden>',
+'    <p class="field-hint">Pay the total at the gym\u2019s front desk. Your booking stays pending until the owner confirms your payment.</p>',
 '  </div>',
 '  <p id="co-error" role="alert"></p>',
 '  <div class="payment-modal__actions">',
@@ -71,7 +77,7 @@
     document.body.appendChild(dialog);
 
     var ids = ['form-view', 'success-view', 'summary-list', 'summary-total', 'email',
-               'gcash-panel', 'maya-panel', 'bank-panel',
+               'gcash-panel', 'maya-panel', 'bank-panel', 'desk-panel',
                'gcash-ref', 'maya-ref', 'bank-ref', 'error', 'confirm-btn',
                'success-title', 'success-line', 'done-btn'];
     ids.forEach(function (id) { els[id] = document.getElementById('co-' + id); });
@@ -93,7 +99,7 @@
   }
 
   function showChannel(channel) {
-    ['gcash', 'maya', 'bank'].forEach(function (k) {
+    ['gcash', 'maya', 'bank', 'desk'].forEach(function (k) {
       els[k + '-panel'].hidden = k !== channel;
     });
     var settings = (window.GTG_SUPABASE_CONFIG || {}).paymentChannels || {};
@@ -101,7 +107,7 @@
     if (['gcash', 'maya', 'bank'].includes(channel)) {
       var panel = els[channel + '-panel'];
       if (merchant.instructions) panel.querySelector('.field-hint').textContent = merchant.instructions;
-      var qrImage = merchant.qrImage || (channel === 'gcash' ? 'gcash-payment-qr.png' : '');
+      var qrImage = merchant.qrImage || (channel === 'gcash' ? 'gcash-payment-qr.png?v=2' : '');
       if (qrImage && !panel.querySelector('.qr-payment')) {
         var box = document.createElement('div');
         box.className = 'qr-payment' + (channel === 'gcash' ? ' qr-payment--gcash' : '');
@@ -119,8 +125,8 @@
     var channel = selected();
     var email = els.email.value.trim();
     if (!email || !els.email.reportValidity()) { els.email.focus(); return; }
-    var reference = els[channel + '-ref'].value.trim();
-    if (!reference) { els[channel + '-ref'].focus(); return; }
+    var reference = channel === 'desk' ? '' : els[channel + '-ref'].value.trim();   // paying at the desk has no reference number
+    if (channel !== 'desk' && !reference) { els[channel + '-ref'].focus(); return; }
     var via = CHANNELS[channel];
     var what = order.what || 'Your order';
     var id;
@@ -142,7 +148,7 @@
     }
 
     els['success-title'].textContent = 'Payment submitted!';
-    els['success-line'].textContent = what + ' via ' + via +
+    els['success-line'].textContent = what + (channel === 'desk' ? ' \u2013 please pay at the front desk' : ' via ' + via) +
       '. Your payment is now pending: the owner will verify it and your status will update.';
 
     els['form-view'].hidden = true;
