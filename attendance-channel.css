@@ -143,3 +143,25 @@
 .qr-card__timer.is-expired { color: #b3261e; font-weight: 600; }
 .qr-card__code[hidden], .qr-card__timer[hidden] { display: none; }
 .qr-card__btn { margin-top: auto; min-width: 10rem; }
+/* ---------- fixed sizes: the log and QR card must not resize as rows / QR state change ---------- */
+.ac-table { table-layout: fixed; }
+.ac-table th:nth-child(1), .ac-table td:nth-child(1) { width: 8%; }
+.ac-table th:nth-child(2), .ac-table td:nth-child(2) { width: 17%; }
+.ac-table th:nth-child(3), .ac-table td:nth-child(3) { width: 17%; }
+.ac-table th:nth-child(4), .ac-table td:nth-child(4) { width: 15%; }
+.ac-table th:nth-child(5), .ac-table td:nth-child(5) { width: 15%; }
+.ac-table th:nth-child(6), .ac-table td:nth-child(6) { width: 13%; }
+.ac-table th:nth-child(7), .ac-table td:nth-child(7) { width: 15%; }
+.ac-table td { overflow: hidden; text-overflow: ellipsis; }
+/* the log keeps one height (about 7 rows) and scrolls inside, so the card never grows or shrinks */
+.ac-scroll { min-height: 22rem; max-height: 22rem; overflow-y: auto; }
+.ac-layout > .ac-card { min-height: 33rem; }
+/* QR card keeps the same height whether it shows the placeholder or a code */
+.qr-card { min-height: 33rem; }
+.qr-card__hint { min-height: 4.5em; }
+.qr-card__code, .qr-card__timer { min-height: 1.2em; }
+.qr-card__code[hidden], .qr-card__timer[hidden] { display: block; visibility: hidden; }
+@media (max-width: 900px) {
+  .ac-layout > .ac-card, .qr-card { min-height: 0; }
+  .ac-table { min-width: 560px; }
+}
