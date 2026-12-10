@@ -293,7 +293,7 @@
       var whole = list.some(function (a) { return a.allDay; });
       var flag = document.createElement('span');
       flag.className = 'absence-flag' + (whole ? ' absence-flag--all' : '');
-      flag.textContent = whole ? 'Absent' : 'Partly off';
+      flag.textContent = whole ? 'Leave' : 'Partly off';
       cell.appendChild(flag);
     });
   }

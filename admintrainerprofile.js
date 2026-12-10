@@ -314,7 +314,7 @@
         if (isNew) { /* new trainer: no availability yet, leave the day blank */ }
         else if (list.length) {
           var whole = list.some(function (a) { return a.allDay !== false; });
-          kids.push(h('span', { class: 'ab-badge', text: whole ? 'Absent' : 'Part-day' }));
+          kids.push(h('span', { class: 'ab-badge', text: whole ? 'Leave' : 'Part-day' }));
         } else if (!working) {
           kids.push(h('span', { class: 'ab-dayoff', text: 'Day off' }));
         }
@@ -329,7 +329,7 @@
 
     calHost.appendChild(h('div', { class: 'ab-legend' }, [
       h('span', { class: 'ab-legend__item ab-legend__item--free', text: 'Available' }),
-      h('span', { class: 'ab-legend__item ab-legend__item--absent', text: 'Absent' }),
+      h('span', { class: 'ab-legend__item ab-legend__item--absent', text: 'Leave' }),
       h('span', { class: 'ab-legend__item ab-legend__item--off', text: 'Usual day off' })
     ]));
     calHost.appendChild(h('p', { class: 'ab-hint', text: 'Press a date to see the reason and proof.' }));
