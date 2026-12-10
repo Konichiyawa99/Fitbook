@@ -901,3 +901,12 @@ summary:focus-visible {
     transition: none !important;
   }
 }
+
+/* class markers inside calendar dates: small dots instead of text labels */
+.trainer-calendar-classes { display: flex; justify-content: center; gap: 3px; margin-top: 0.3rem; }
+.trainer-calendar-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--tag-gym-bg); }
+.trainer-calendar-dot.tag--yoga { background-color: var(--tag-yoga-text, var(--tag-yoga-bg)); }
+.trainer-calendar-dot.tag--zumba { background-color: var(--tag-zumba-text, var(--tag-zumba-bg)); }
+.trainer-calendar-dot.tag--taekwondo { background-color: var(--tag-taekwondo-text, var(--tag-taekwondo-bg)); }
+.trainer-calendar-dot.tag--muaythai { background-color: var(--tag-muaythai-text, var(--tag-muaythai-bg)); }
+.trainer-calendar-dot.tag--boxing { background-color: var(--tag-boxing-text, var(--tag-boxing-bg)); }

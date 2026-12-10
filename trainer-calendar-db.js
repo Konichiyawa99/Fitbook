@@ -72,16 +72,11 @@
         const sessions = dayRows(day);
         if (sessions.length) {
           const classes = document.createElement('span'); classes.className = 'trainer-calendar-classes';
-          sessions.slice(0, 2).forEach(row => {
-            const name = row.tbl_classes?.classesname || 'Class';
-            const item = document.createElement('span'); item.className = `trainer-calendar-class tag--${classKey(name)}`;
-            item.textContent = `${timeLabel(row.time)} ${name}`;
-            classes.appendChild(item);
+          sessions.slice(0, 3).forEach(row => {
+            const dot = document.createElement('span');
+            dot.className = `trainer-calendar-dot tag--${classKey(row.tbl_classes?.classesname || 'Class')}`;
+            classes.appendChild(dot);
           });
-          if (sessions.length > 2) {
-            const more = document.createElement('span'); more.className = 'trainer-calendar-more';
-            more.textContent = `+${sessions.length - 2} more`; classes.appendChild(more);
-          }
           cell.appendChild(classes);
         }
         if (dateKey(day) === `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`) cell.classList.add('is-today');
@@ -103,11 +98,6 @@
       .eq('trainerid', trainerId).gte('scheduledate', start).lte('scheduledate', end).order('time');
     if (result.error) throw result.error;
     rows = result.data || []; render();
-    const legend = $('legend-tags'); legend.replaceChildren();
-    [...new Set([...assigned, ...rows.map(row => row.tbl_classes?.classesname)].filter(Boolean))].forEach(name => {
-      const tag = document.createElement('span'); tag.className = `tag tag--${classKey(name)}`;
-      tag.textContent = name; legend.appendChild(tag);
-    });
   }
   async function init() {
     months.forEach((name, index) => {
