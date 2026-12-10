@@ -3,6 +3,7 @@
   'use strict';
 
   var CATEGORIES = ['Class', 'Trainer', 'Equipment', 'Cleanliness & Maintenance', 'Facility'];
+  var BUCKET = 'feedback-attachments';
   var items = [];
   var client = null;
   var toastTimer = null;
@@ -69,7 +70,7 @@
 
   async function loadFeedback() {
     var feedbackResult = await client.from('tbl_feedback')
-      .select('feedbackid,memberid,feedbacktype,target,rating,message,datesubmitted,reviewed')
+      .select('feedbackid,memberid,feedbacktype,target,rating,message,datesubmitted,reviewed,attachment_path,attachment_name,attachment_type')
       .order('datesubmitted', { ascending: false });
     if (feedbackResult.error) throw feedbackResult.error;
 
@@ -92,6 +93,15 @@
       });
     }
 
+    // Private bucket: ask for links that expire after one hour.
+    var paths = feedback.map(function (item) { return item.attachment_path; }).filter(Boolean);
+    var urls = {};
+    if (paths.length) {
+      var signed = await client.storage.from(BUCKET).createSignedUrls(paths, 3600);
+      if (signed.error) console.error('Could not load attachments:', signed.error);
+      (signed.data || []).forEach(function (file) { if (file.signedUrl) urls[file.path] = file.signedUrl; });
+    }
+
     return feedback.map(function (item) {
       return {
         id: item.feedbackid,
@@ -101,7 +111,11 @@
         rating: Number(item.rating) || 0,
         comment: item.message || '',
         date: item.datesubmitted,
-        reviewed: item.reviewed === true
+        reviewed: item.reviewed === true,
+        path: item.attachment_path || '',
+        url: urls[item.attachment_path] || '',
+        fileName: item.attachment_name || 'Attachment',
+        fileType: item.attachment_type || ''
       };
     });
   }
@@ -177,6 +191,45 @@
     }
   }
 
+  function openViewer(item, isVideo) {
+    var dialog = el('dialog', 'op-viewer');
+    var media = el(isVideo ? 'video' : 'img');
+    media.src = item.url;
+    if (isVideo) { media.controls = true; media.autoplay = true; } else media.alt = item.fileName;
+    var close = el('button', 'op-btn op-btn--ghost op-btn--sm', 'Close');
+    close.type = 'button';
+    close.addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', function () { dialog.remove(); });
+    dialog.appendChild(media);
+    dialog.appendChild(close);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  function attachment(item) {
+    if (!item.url) return el('span', 'op-attach op-attach--file', item.fileName + ' (unavailable)');
+    var isVideo = item.fileType.indexOf('video/') === 0;
+    var isImage = item.fileType.indexOf('image/') === 0 && !/hei[cf]$/.test(item.fileType);
+    if (!isVideo && !isImage) {
+      var link = el('a', 'op-attach op-attach--file', '\uD83D\uDCCE ' + item.fileName);
+      link.href = item.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      return link;
+    }
+    var button = el('button', 'op-attach op-attach--media');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'View ' + item.fileName + ' from ' + item.member);
+    var thumb = el(isVideo ? 'video' : 'img');
+    thumb.src = item.url;
+    if (isVideo) { thumb.muted = true; thumb.preload = 'metadata'; } else { thumb.alt = ''; thumb.loading = 'lazy'; }
+    button.appendChild(thumb);
+    if (isVideo) button.appendChild(el('span', 'op-attach__play', '\u25B6'));
+    button.addEventListener('click', function () { openViewer(item, isVideo); });
+    return button;
+  }
+
   var ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>';
 
   function buildItem(item) {
@@ -192,6 +245,7 @@
     header.appendChild(el('span', 'op-feed__date', formatDate(item.date)));
     main.appendChild(header);
     main.appendChild(el('p', 'op-feed__text', item.comment || 'No comment left.'));
+    if (item.path) main.appendChild(attachment(item));
     if (!item.reviewed) main.appendChild(el('span', 'op-chip op-chip--warn', 'Needs review'));
 
     var actions = el('div', 'op-feed__actions');
@@ -257,6 +311,10 @@
         .maybeSingle();
       if (result.error) throw result.error;
       if (!result.data) throw new Error('Feedback was not deleted.');
+      if (item.path) {
+        var removed = await client.storage.from(BUCKET).remove([item.path]);
+        if (removed.error) console.error('Could not delete the attachment:', removed.error);
+      }
       items = items.filter(function (entry) { return entry.id !== item.id; });
       refresh();
       toast('Feedback deleted.');

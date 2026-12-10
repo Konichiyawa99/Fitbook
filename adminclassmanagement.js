@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var deleteBtn = document.getElementById('delete-class-btn');
   var saveBtn = document.getElementById('save-class-btn');
   var errorBox = document.getElementById('cm-error');
+  var trainingBoxes = [document.getElementById('train-solo'), document.getElementById('train-buddy')];
   var tabs = { session: document.getElementById('tab-session'), month: document.getElementById('tab-month') };
 
   var client = null;
@@ -325,6 +326,10 @@ document.addEventListener('DOMContentLoaded', function () {
       editDescription.value = record.description || '';
       showImage(record.image_url);
       data = cloneOptions(record.options);
+      // classes saved before this option existed: Boxing and Muay Thai already had both
+      var training = (record.options && record.options.training) ||
+        (record.class_key === 'boxing' || record.class_key === 'muaythai' ? ['solo', 'buddy'] : []);
+      trainingBoxes.forEach(function (box) { box.checked = training.indexOf(box.value) > -1; });
       deleteBtn.hidden = false;
     } else {
       panelTitle.textContent = 'Add New Class';
@@ -333,6 +338,7 @@ document.addEventListener('DOMContentLoaded', function () {
       editDescription.value = '';
       showImage('');
       data = { session: [], month: [] };
+      trainingBoxes.forEach(function (box) { box.checked = false; });
       deleteBtn.hidden = true;
     }
     renderOptions();
@@ -418,6 +424,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var options;
     try {
       options = getCleanOptions();
+      options.training = trainingBoxes.filter(function (box) { return box.checked; })
+        .map(function (box) { return box.value; });
     } catch (error) {
       showError(error.message);
       return;

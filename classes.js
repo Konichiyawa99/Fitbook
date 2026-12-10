@@ -148,13 +148,20 @@ document.addEventListener('DOMContentLoaded', async function () {
   var RATES = { boxing: 400, muaythai: 400, taekwondo: 400, yoga: 400, zumba: 400, personal: 400, buddy: 400 };
   var MAX_EXTRA = 10;
 
-  // Boxing and Muay Thai: Solo or Buddy training (always one of the two; Solo is the default).
+  // Solo / Buddy training, as ticked in Class Management (the first one offered is the default).
   var VARIANTS = [
     { key: 'solo',  label: 'Solo Training' },
     { key: 'buddy', label: 'Buddy Training' }
   ];
   var VARIANT_CLASSES = ['boxing', 'muaythai'];
-  function hasVariants() { return VARIANT_CLASSES.indexOf(currentClassKey) > -1; }
+  function variantsFor() {
+    var record = classCatalog.filter(function (item) { return item.class_key === currentClassKey; })[0];
+    var training = record && record.options && record.options.training;
+    // not set yet: keep the old rule (Boxing and Muay Thai offer both)
+    if (!training) training = VARIANT_CLASSES.indexOf(currentClassKey) > -1 ? ['solo', 'buddy'] : [];
+    return VARIANTS.filter(function (v) { return training.indexOf(v.key) > -1; });
+  }
+  function hasVariants() { return variantsFor().length > 0; }
 
   // Equipment comes from equipment-data.js (shared with the Equipment page).
   var CATALOG = {};
@@ -191,7 +198,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   var currentClassKey = null;
   var currentClassName = '';
   var selectedPkg = null;         // chosen package object
-  var variant = null;             // null | 'solo' | 'buddy' (boxing and Muay Thai only)
+  var variant = null;             // null | 'solo' | 'buddy'
   var pkgGroup = null;            // gym only: null (step 1) | 'Basic Classes' | 'All-Inclusive'
   var extraSessions = 0;          // added with the \u2212 / + stepper
   var equipmentQty = {};          // { itemId: quantity }
@@ -246,7 +253,7 @@ document.addEventListener('DOMContentLoaded', async function () {
   function renderVariants() {
     variantGroup.hidden = !hasVariants();
     variantOptionsEl.innerHTML = '';
-    VARIANTS.forEach(function (v) {
+    variantsFor().forEach(function (v) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'session-option';
@@ -374,7 +381,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   function resetBooking() {
     selectedPkg = null;
-    variant = hasVariants() ? 'solo' : null;
+    variant = hasVariants() ? variantsFor()[0].key : null;
     pkgGroup = null;
     if (equipmentGroup.removeAttribute) equipmentGroup.removeAttribute('open');
     extraSessions = 0;

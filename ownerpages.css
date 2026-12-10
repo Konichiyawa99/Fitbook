@@ -338,3 +338,13 @@
   .op-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .op-vbar__bar { transition: none; }
 }
+
+/* ---------- feedback attachments ---------- */
+.op-feed__main > .op-attach { display: block; width: fit-content; max-width: 100%; margin: 0 0 10px; }
+.op-attach--media { position: relative; padding: 0; border: 1px solid var(--op-line); border-radius: 10px; overflow: hidden; background: #000; cursor: pointer; }
+.op-attach--media img, .op-attach--media video { display: block; width: 160px; height: 110px; object-fit: cover; }
+.op-attach__play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 28px; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.op-attach--file { padding: 8px 12px; border: 1px solid var(--op-line); border-radius: 10px; background: #fff; color: var(--op-navy); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.op-viewer { max-width: 92vw; max-height: 92dvh; padding: 12px; border: 0; border-radius: 14px; text-align: right; }
+.op-viewer::backdrop { background: rgba(10,12,16,.75); }
+.op-viewer img, .op-viewer video { display: block; max-width: 100%; max-height: 76dvh; margin-bottom: 10px; }

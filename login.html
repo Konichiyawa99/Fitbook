@@ -15,6 +15,22 @@
 <link rel="stylesheet" href="style.css" />
 
 <style>
+  .save-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    margin: 4px 0 10px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .save-info input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+  }
+
   /* Mobile fix: on phones the page was locked to one screen height, so the header
      covered the title and the sign-up line was cut off. Here the page scrolls normally,
      the header stays at the top without covering anything, and the photo becomes a banner. */
@@ -115,7 +131,7 @@
               <path d="m2 6 10 7 10-7"></path>
             </svg>
             <label for="email" class="visually-hidden">Email</label>
-            <input type="email" id="email" name="email" placeholder="Email" autocomplete="email" required />
+            <input type="email" id="email" name="email" placeholder="Email" autocomplete="username" required />
           </div>
 
           <div class="field field--toggle">
@@ -134,6 +150,11 @@
           </div>
 
           <p class="form-error" id="formError" role="alert"></p>
+
+          <label class="save-info">
+            <input type="checkbox" id="saveInfo" />
+            <span>Save my login info</span>
+          </label>
 
           <p class="form-links"><a href="loginforgotpassword.html">Forgot your password?</a></p>
 
@@ -267,6 +288,36 @@
     loadErr.classList.add('is-visible');
   }
 
+  // ---- Save my login info ----
+  // Only the email is kept by this page. The password is handed to the browser's
+  // own password manager, so it is never written to localStorage.
+  var SAVED_EMAIL_KEY = 'gtg_saved_email';
+  var saveInfoEl = document.getElementById('saveInfo');
+  try {
+    var savedEmail = localStorage.getItem(SAVED_EMAIL_KEY);
+    if (savedEmail) {
+      document.getElementById('email').value = savedEmail;
+      saveInfoEl.checked = true;
+    }
+  } catch (e) {}
+
+  // Unticking the box forgets the saved email right away
+  saveInfoEl.addEventListener('change', function () {
+    if (saveInfoEl.checked) return;
+    try { localStorage.removeItem(SAVED_EMAIL_KEY); } catch (e) {}
+  });
+
+  async function saveLoginInfo(email, password) {
+    try {
+      if (!saveInfoEl.checked) return localStorage.removeItem(SAVED_EMAIL_KEY);
+      localStorage.setItem(SAVED_EMAIL_KEY, email);
+      // Chrome/Edge: ask the browser to save the password
+      if (window.PasswordCredential) {
+        await navigator.credentials.store(new PasswordCredential({ id: email, password: password }));
+      }
+    } catch (e) { console.warn('Could not save login info:', e); }
+  }
+
   // ---- Password show/hide toggle ----
   document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -323,6 +374,7 @@
 
       // Successful login: reset the counter
       clearLockState();
+      await saveLoginInfo(emailInput, passwordInput);
 
       var userResult = await client.from('tbl_user')
         .select('usertypeid')

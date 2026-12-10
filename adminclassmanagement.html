@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="announcements.css" />
 
 <link rel="stylesheet" href="app.css?v=50" />
-<link rel="stylesheet" href="classmodal.css?v=5" />
+<link rel="stylesheet" href="classmodal.css?v=6" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 <link rel="stylesheet" href="fixed-cards.css?v=1" />
 <link rel="icon" type="image/png" href="favicon.png" />
@@ -124,6 +124,12 @@
           <textarea id="edit-description" rows="3"></textarea>
         </div>
 
+        <fieldset class="cm__field cm__training">
+          <legend class="cm__label">Training type</legend>
+          <label><input type="checkbox" id="train-solo" value="solo" /> Solo Training</label>
+          <label><input type="checkbox" id="train-buddy" value="buddy" /> Buddy Training</label>
+        </fieldset>
+
         <div class="cm__field">
           <span class="cm__label" id="option-label">Option</span>
           <div class="cm__seg" role="tablist" aria-labelledby="option-label">
@@ -154,7 +160,7 @@
 <script src="auth.js"></script>
 <script src="admin-shell-profile.js?v=1"></script>
 <script src="class-catalog.js?v=1"></script>
-<script src="adminclassmanagement.js?v=6"></script>
+<script src="adminclassmanagement.js?v=7"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
 <script src="addcard-size.js?v=1"></script>
