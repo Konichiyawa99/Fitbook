@@ -64,10 +64,11 @@
         booked.push({ key: 'c' + p.paymentid, type: 'Class', target: p.item_name, starts: order.starts,
           label: p.item_name || 'Class session' });
       });
-      if (!booked.length) {
+      var attended = booked.filter(function (b) { return started(b.starts); });
+      if (!attended.length) {   // nothing booked, or every booking starts after they left -> rate the visit itself
         items.push({ key: 'v' + visit.memberattendanceid, type: 'Facility', target: null, label: 'Gym visit', day: day });
       } else {
-        booked.forEach(function (b) { if (started(b.starts)) { b.day = day; items.push(b); } });
+        attended.forEach(function (b) { b.day = day; items.push(b); });
       }
     }
     if (!items.length) return null;
