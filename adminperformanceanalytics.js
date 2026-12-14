@@ -137,7 +137,7 @@
     var box = $(id);
     if (!box) return;
     box.textContent = '';
-    box.appendChild(el('h3', 'op-interp__title', 'What this shows'));
+    box.appendChild(el('h3', 'op-interp__title', 'Interpretation'));
     lines.forEach(function (s) { box.appendChild(el('p', 'op-interp__text', s)); });
   }
 
