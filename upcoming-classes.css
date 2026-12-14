@@ -1,23 +1,49 @@
-/* Layout only. Colors/fonts come from app.css (inherit + currentColor). */
-.upcoming-link{display:inline-flex;align-items:center;gap:.5rem;margin:0 0 1rem;padding:.6rem 1.1rem;border:1px solid currentColor;border-radius:999px;font:inherit;font-weight:600;color:inherit;text-decoration:none}
-.upcoming-link:hover,.upcoming-link:focus-visible{background:currentColor}
-.upcoming-link:hover span,.upcoming-link:focus-visible span{color:Canvas;mix-blend-mode:difference}
-.request-back{display:inline-block;margin-bottom:.75rem;color:inherit;opacity:.75}
-.request-filters{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem}
-.request-filter{padding:.4rem .9rem;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer;opacity:.65}
-.request-filter.is-active{opacity:1;font-weight:700}
-.request-list{display:grid;gap:1rem}
-.request-card{display:grid;gap:.4rem}
+/* Palette sampled from the app shell. If app.css defines tokens, point these at them. */
+:root{
+  --uc-navy:#14304f;
+  --uc-blue:#1f4e79;
+  --uc-tint:#dbe5f5;
+  --uc-ink:#111418;
+  --uc-muted:#5b6470;
+  --uc-line:#d6d9de;
+  --uc-surface:#ffffff;
+  --uc-page:#ebebea;
+}
+
+/* Calendar button */
+.upcoming-link{display:inline-flex;align-items:center;justify-content:center;margin:0 0 1.25rem;padding:.75rem 1.25rem;border:0;border-radius:10px;background:var(--uc-navy);color:#fff;font:inherit;font-size:.95rem;font-weight:600;line-height:1;text-decoration:none;cursor:pointer;transition:background .15s ease}
+.upcoming-link:hover{background:var(--uc-blue);text-decoration:none}
+.upcoming-link:focus-visible{outline:2px solid var(--uc-blue);outline-offset:3px}
+
+/* Upcoming Classes screen */
+.upcoming-page .app-main{background:var(--uc-page);color:var(--uc-ink)}
+.upcoming-page .page-title{color:var(--uc-ink)}
+.upcoming-page .app-main p{color:var(--uc-muted)}
+.request-back{display:inline-block;margin-bottom:.75rem;color:var(--uc-blue);font-weight:600;text-decoration:none}
+.request-back:hover{text-decoration:underline}
+
+.request-filters{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.request-filter{padding:.5rem 1rem;border:1px solid var(--uc-line);border-radius:999px;background:var(--uc-surface);color:var(--uc-ink);font:inherit;font-weight:500;cursor:pointer}
+.request-filter:hover{border-color:var(--uc-blue)}
+.request-filter.is-active{background:var(--uc-navy);border-color:var(--uc-navy);color:#fff;font-weight:600}
+
+.request-list{display:grid;gap:1rem;max-width:860px}
+.upcoming-page .request-card{display:grid;gap:.4rem;padding:1.25rem 1.5rem;border-radius:16px;background:var(--uc-surface);color:var(--uc-ink);border:1px solid var(--uc-line)}
 .request-card__head{display:flex;justify-content:space-between;align-items:center;gap:1rem}
-.request-card__title{margin:0}
-.request-card__meta,.request-card__notes{margin:0;opacity:.8}
-.request-card__approvals{display:flex;gap:1.5rem;margin-top:.5rem}
-.request-card__approval{margin:0;display:flex;align-items:center;gap:.5rem}
-.request-badge{padding:.1rem .6rem;border:1px solid currentColor;border-radius:999px;font-size:.8rem;text-transform:capitalize}
-.request-badge--pending{opacity:.6;border-style:dashed}
-.request-badge--approved{font-weight:700}
-.request-badge--rejected{text-decoration:line-through}
+.request-card__title{margin:0;color:var(--uc-ink)}
+.upcoming-page .request-card__meta,.upcoming-page .request-card__notes{margin:0;color:var(--uc-muted)}
+.request-card__approvals{display:flex;gap:1.5rem;margin-top:.5rem;padding-top:.75rem;border-top:1px solid var(--uc-line)}
+.upcoming-page .request-card__approval{margin:0;display:flex;align-items:center;gap:.5rem;color:var(--uc-ink)}
+
+.request-badge{padding:.15rem .7rem;border-radius:999px;font-size:.8rem;font-weight:600;text-transform:capitalize;border:1px solid transparent}
+.request-badge--pending{background:var(--uc-page);color:var(--uc-muted);border-color:var(--uc-line)}
+.request-badge--approved{background:var(--uc-tint);color:var(--uc-blue);border-color:var(--uc-blue)}
+.request-badge--rejected{background:var(--uc-ink);color:#fff}
+
 .request-card__actions{display:flex;gap:.5rem;margin-top:.5rem}
-.request-btn{padding:.5rem 1.1rem;border:1px solid currentColor;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
-.request-btn--ghost{background:transparent;color:inherit}
-.request-empty{opacity:.7}
+.request-btn{padding:.6rem 1.2rem;border:1px solid var(--uc-navy);border-radius:10px;background:var(--uc-navy);color:#fff;font:inherit;font-weight:600;cursor:pointer;transition:background .15s ease}
+.request-btn:hover{background:var(--uc-blue)}
+.request-btn--ghost{background:var(--uc-surface);color:var(--uc-navy)}
+.request-btn--ghost:hover{background:var(--uc-tint)}
+.request-btn:focus-visible,.request-filter:focus-visible{outline:2px solid var(--uc-blue);outline-offset:2px}
+.request-empty{color:var(--uc-muted)}
