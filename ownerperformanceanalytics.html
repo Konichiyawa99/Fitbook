@@ -17,13 +17,16 @@
 <link rel="stylesheet" href="ownerpages.css" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
 
-<!-- Interpretation boxes: hidden on screen, shown in the printed report. Graphs keep their colors when printed. -->
+<!-- Chart interpretations are visible on screen and in the printed report. -->
 <style>
-  .op-interp{display:none}
+  .op-interp{margin-top:16px;padding:12px 16px;border-left:3px solid #173453;background:#f4f6f9;border-radius:0 8px 8px 0}
+  .op-interp__title{margin:0 0 8px;font-size:13px;font-weight:700}
+  .op-interp__text{margin:0 0 6px;font-size:13px;line-height:1.5}
+  .op-interp__text:last-child{margin-bottom:0}
   @media print{
     .op-card,.op-card *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .op-card{break-inside:avoid;page-break-inside:avoid}
-    .op-interp{display:block;margin-top:12px;padding:10px 14px;border-left:3px solid var(--op-navy);background:#f4f6f9;break-inside:avoid;page-break-inside:avoid}
+    .op-interp{margin-top:12px;padding:10px 14px;break-inside:avoid;page-break-inside:avoid}
     .op-interp__title{margin:0 0 6px;font-size:12px;font-weight:700}
     .op-interp__text{margin:0 0 4px;font-size:12px;line-height:1.45}
     .op-interp__text:last-child{margin-bottom:0}
@@ -189,7 +192,7 @@
 <script src="owner-shell-profile.js?v=1"></script>
 <script src="performance-analytics.js?v=1"></script>
 <script src="payment-store.js?v=20"></script>
-<script src="adminperformanceanalytics.js?v=21"></script>
+<script src="adminperformanceanalytics.js?v=22"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
 </body>

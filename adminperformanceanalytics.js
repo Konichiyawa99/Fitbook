@@ -1,7 +1,7 @@
 /* GTG Fitness – Performance Analytics (owner only)
    KPI cards and charts drawn without any library.
    Revenue and paid class memberships come from verified payments.
-   Each chart also gets a plain-language interpretation that is shown only when printing. */
+   Each chart also gets a plain-language interpretation. */
 (async function () {
   'use strict';
 
@@ -130,7 +130,7 @@
     });
   }
 
-  /* ---------- interpretations (shown when printing) ---------- */
+  /* ---------- chart interpretations ---------- */
   var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   function setInterp(id, lines) {
@@ -296,7 +296,7 @@
 
     classBars();
 
-    // Interpretations for the printed report
+    // Interpretations for the dashboard and printed report
     renderInterpretations(MONTH_LABELS.slice(from), REVENUE.slice(from), MEMBERS.slice(from), NEW_MEMBERS.slice(from));
   }
 
