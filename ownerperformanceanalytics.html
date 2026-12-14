@@ -16,6 +16,19 @@
 <link rel="stylesheet" href="app.css?v=50" />
 <link rel="stylesheet" href="ownerpages.css" />
 <link rel="stylesheet" href="mobile-shell.css?v=1" />
+
+<!-- Interpretation boxes: hidden on screen, shown in the printed report. Graphs keep their colors when printed. -->
+<style>
+  .op-interp{display:none}
+  @media print{
+    .op-card,.op-card *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .op-card{break-inside:avoid;page-break-inside:avoid}
+    .op-interp{display:block;margin-top:12px;padding:10px 14px;border-left:3px solid var(--op-navy);background:#f4f6f9;break-inside:avoid;page-break-inside:avoid}
+    .op-interp__title{margin:0 0 6px;font-size:12px;font-weight:700}
+    .op-interp__text{margin:0 0 4px;font-size:12px;line-height:1.45}
+    .op-interp__text:last-child{margin-bottom:0}
+  }
+</style>
 <script src="supabase-client.js"></script>
 <script src="staff-guard.js?v=2"></script>
 </head>
@@ -125,17 +138,26 @@
       <div class="op-charts">
         <section class="op-card is-wide" aria-labelledby="ch-rev-title">
           <div class="op-card__head"><h2 class="op-card__title" id="ch-rev-title">Revenue by month</h2></div>
-          <div class="op-card__body"><div class="op-vbars" id="chart-revenue" role="img"></div></div>
+          <div class="op-card__body">
+            <div class="op-vbars" id="chart-revenue" role="img"></div>
+            <div class="op-interp" id="interp-revenue"></div>
+          </div>
         </section>
 
         <section class="op-card" aria-labelledby="ch-growth-title">
           <div class="op-card__head"><h2 class="op-card__title" id="ch-growth-title">Membership growth</h2></div>
-          <div class="op-card__body"><div id="chart-growth" role="img"></div></div>
+          <div class="op-card__body">
+            <div id="chart-growth" role="img"></div>
+            <div class="op-interp" id="interp-growth"></div>
+          </div>
         </section>
 
         <section class="op-card" aria-labelledby="ch-weekday-title">
           <div class="op-card__head"><h2 class="op-card__title" id="ch-weekday-title">Attendance by weekday</h2></div>
-          <div class="op-card__body"><div class="op-vbars" id="chart-weekday" role="img"></div></div>
+          <div class="op-card__body">
+            <div class="op-vbars" id="chart-weekday" role="img"></div>
+            <div class="op-interp" id="interp-weekday"></div>
+          </div>
         </section>
 
         <section class="op-card is-wide" aria-labelledby="ch-class-title">
@@ -143,7 +165,10 @@
             <h2 class="op-card__title" id="ch-class-title">Members by class</h2>
             <p class="op-note" id="class-note"></p>
           </div>
-          <div class="op-card__body"><ul class="op-bars" id="chart-classes"></ul></div>
+          <div class="op-card__body">
+            <ul class="op-bars" id="chart-classes"></ul>
+            <div class="op-interp" id="interp-classes"></div>
+          </div>
         </section>
       </div>
 
@@ -164,7 +189,7 @@
 <script src="owner-shell-profile.js?v=1"></script>
 <script src="performance-analytics.js?v=1"></script>
 <script src="payment-store.js?v=20"></script>
-<script src="adminperformanceanalytics.js?v=20"></script>
+<script src="adminperformanceanalytics.js?v=21"></script>
 <script src="logout.js?v=1"></script>
 <script src="mobile-shell.js?v=2"></script>
 </body>

@@ -1,6 +1,7 @@
 /* GTG Fitness – Performance Analytics (owner only)
    KPI cards and charts drawn without any library.
-   Revenue and paid class memberships come from verified payments. */
+   Revenue and paid class memberships come from verified payments.
+   Each chart also gets a plain-language interpretation that is shown only when printing. */
 (async function () {
   'use strict';
 
@@ -29,9 +30,11 @@
     return n;
   }
   function sum(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+  function avg(a) { return a.length ? sum(a) / a.length : 0; }
   function peso(n) { return '\u20B1' + Number(n).toLocaleString('en-PH', {minimumFractionDigits:2, maximumFractionDigits:2}); }
   function pesoShort(n) { return n >= 1000 ? '\u20B1' + Math.round(n / 1000) + 'k' : '\u20B1' + n; }
   function pct(a, b) { return b ? (a - b) / b * 100 : 0; }
+  function pctText(n) { return Math.abs(n).toFixed(1) + '%'; }
 
   function setDelta(id, text, change) {
     var d = $(id);
@@ -127,6 +130,135 @@
     });
   }
 
+  /* ---------- interpretations (shown when printing) ---------- */
+  var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  function setInterp(id, lines) {
+    var box = $(id);
+    if (!box) return;
+    box.textContent = '';
+    box.appendChild(el('h3', 'op-interp__title', 'What this shows'));
+    lines.forEach(function (s) { box.appendChild(el('p', 'op-interp__text', s)); });
+  }
+
+  function interpretRevenue(labels, vals) {
+    var n = vals.length, total = sum(vals), lines = [];
+    if (!n || total === 0) return ['No verified payments were recorded in this period, so there is no revenue trend to report.'];
+
+    var best = 0, worst = 0;
+    vals.forEach(function (v, i) { if (v > vals[best]) best = i; if (v < vals[worst]) worst = i; });
+
+    lines.push('Verified revenue totalled ' + peso(total) + ' over the last ' + n + ' months, an average of ' + peso(total / n) + ' per month.');
+    if (best !== worst) {
+      lines.push(labels[best] + ' was the strongest month (' + peso(vals[best]) + ') and ' + labels[worst] + ' was the weakest (' + peso(vals[worst]) + ').');
+    }
+    if (n >= 2) {
+      var cur = vals[n - 1], prev = vals[n - 2];
+      if (prev > 0) {
+        var c = pct(cur, prev);
+        lines.push('The latest month (' + labels[n - 1] + ') is ' + (c >= 0 ? 'up ' : 'down ') + pctText(c) + ' compared with ' + labels[n - 2] + '.');
+      } else if (cur > 0) {
+        lines.push('No revenue was recorded in ' + labels[n - 2] + ', so ' + labels[n - 1] + ' marks a restart at ' + peso(cur) + '.');
+      }
+    }
+    if (n >= 4) {
+      var h = Math.floor(n / 2);
+      var a = avg(vals.slice(0, h)), b = avg(vals.slice(n - h));
+      if (a > 0) {
+        var t = pct(b, a);
+        if (Math.abs(t) < 5) lines.push('Across the period, revenue has stayed steady: the recent months average within 5% of the earlier months.');
+        else lines.push('Across the period, revenue is trending ' + (t > 0 ? 'upward' : 'downward') + ': recent months average ' + pctText(t) + (t > 0 ? ' higher' : ' lower') + ' than the earlier months.');
+      }
+    }
+    return lines;
+  }
+
+  function interpretGrowth(labels, members, added) {
+    var n = members.length, lines = [];
+    if (!n) return ['There is no membership data for this period.'];
+    var start = members[0], end = members[n - 1], net = end - start;
+
+    if (n >= 2) {
+      var change = net > 0 ? 'a gain of ' + net : net < 0 ? 'a drop of ' + Math.abs(net) : 'no net change';
+      lines.push('Total membership moved from ' + start + ' in ' + labels[0] + ' to ' + end + ' in ' + labels[n - 1] + ', ' + change +
+        (start && net !== 0 ? ' (' + pctText(net / start * 100) + ')' : '') + '.');
+      if (net !== 0) {
+        var per = net / (n - 1);
+        lines.push('That is an average net change of ' + (per > 0 ? '+' : '') + per.toFixed(1) + ' members per month.');
+      }
+      if (n >= 3) {
+        var latest = members[n - 1] - members[n - 2], typical = net / (n - 1);
+        if (Math.abs(latest - typical) < 1) lines.push('The latest month is in line with that pace.');
+        else lines.push('The latest month changed by ' + (latest > 0 ? '+' : '') + latest + ', which is ' + (latest > typical ? 'faster' : 'slower') + ' than the period average.');
+      }
+    } else {
+      lines.push('The gym has ' + end + ' members.');
+    }
+
+    var totalAdded = sum(added);
+    if (totalAdded > 0) {
+      var peak = 0;
+      added.forEach(function (v, i) { if (v > added[peak]) peak = i; });
+      lines.push(totalAdded + ' new members registered in this period; ' + labels[peak] + ' had the most sign-ups (' + added[peak] + ').');
+    } else {
+      lines.push('No new members registered in this period.');
+    }
+    return lines;
+  }
+
+  function interpretWeekday(data) {
+    var vals = data.map(function (d) { return d[1]; });
+    var total = sum(vals), lines = [];
+    if (!total) return ['No attendance was recorded in this period.'];
+
+    var hi = 0, lo = 0;
+    vals.forEach(function (v, i) { if (v > vals[hi]) hi = i; if (v < vals[lo]) lo = i; });
+
+    lines.push(DAY_NAMES[hi] + ' is the busiest day, averaging ' + vals[hi] + ' people, while ' + DAY_NAMES[lo] + ' is the quietest at ' + vals[lo] + '.');
+    lines.push(DAY_NAMES[hi] + ' accounts for ' + Math.round(vals[hi] / total * 100) + '% of average weekly attendance.');
+
+    var weekend = vals[0] + vals[6];
+    lines.push('Weekends (Saturday and Sunday) make up ' + Math.round(weekend / total * 100) + '% of attendance, and weekdays make up ' + Math.round((total - weekend) / total * 100) + '%.');
+
+    if (vals[lo] > 0 && vals[hi] >= vals[lo] * 2) {
+      lines.push('The busiest day draws about ' + (vals[hi] / vals[lo]).toFixed(1) + ' times as many people as the quietest, so staffing and class scheduling can be weighted toward the busier days.');
+    }
+    return lines;
+  }
+
+  function interpretClasses(classes) {
+    var lines = [];
+    if (!classes.length) return ['No paid class memberships were recorded in this period.'];
+    var sorted = classes.slice().sort(function (a, b) { return b.members - a.members; });
+    var total = sum(sorted.map(function (c) { return c.members; }));
+    if (!total) return ['No paid class memberships were recorded in this period.'];
+
+    var top = sorted[0];
+    lines.push(top.name + ' has the most paying members (' + top.members + '), about ' + Math.round(top.members / total * 100) +
+      '% of all paid class memberships shown.');
+    if (sorted.length > 1 && sorted[1].members === top.members) {
+      lines.push(sorted[1].name + ' is tied with it.');
+    }
+    if (sorted.length > 3) {
+      var top3 = sorted[0].members + sorted[1].members + sorted[2].members;
+      lines.push('The top three classes together account for ' + Math.round(top3 / total * 100) + '% of paid memberships.');
+    }
+    if (sorted.length > 1) {
+      var low = sorted[sorted.length - 1];
+      lines.push(low.name + ' has the fewest paying members (' + low.members + ')' +
+        (low.members * 2 <= top.members ? ', so it may benefit from promotion or a schedule review.' : '.'));
+    }
+    lines.push('A member who pays for more than one class is counted in each, so these figures are not a count of unique people.');
+    return lines;
+  }
+
+  function renderInterpretations(labels, rev, members, added) {
+    setInterp('interp-revenue', interpretRevenue(labels, rev));
+    setInterp('interp-growth', interpretGrowth(labels, members, added));
+    setInterp('interp-weekday', interpretWeekday(WEEKDAY));
+    setInterp('interp-classes', interpretClasses(paidClasses));
+  }
+
   /* ---------- render for the chosen period ---------- */
   function render() {
     var n = +$('period').value;
@@ -163,6 +295,9 @@
       'Average attendance by weekday: ' + WEEKDAY.map(function (d) { return d[0] + ' ' + d[1]; }).join(', '));
 
     classBars();
+
+    // Interpretations for the printed report
+    renderInterpretations(MONTH_LABELS.slice(from), REVENUE.slice(from), MEMBERS.slice(from), NEW_MEMBERS.slice(from));
   }
 
   let request = 0;
@@ -189,6 +324,9 @@
       $('kpi-revenue-d').textContent = '';
       $('chart-revenue').textContent = err.message || 'Could not load revenue.';
       $('chart-classes').textContent = 'Could not load paid memberships.';
+      ['interp-revenue', 'interp-growth', 'interp-weekday', 'interp-classes'].forEach(function (id) {
+        if ($(id)) $(id).textContent = '';
+      });
     }
   }
   $('period').addEventListener('change', refreshReport);
