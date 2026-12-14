@@ -394,8 +394,6 @@
 .pay-card .owner-btn { padding: 8px 18px; border-radius: 999px; font-size: 0.82rem; }
 .pay-card .owner-btn--ghost { color: #b3261e; border: 1px solid #e3b5b1; }
 .pay-card .owner-btn--ghost:hover { background: #fbdcdc; }
-.pay-card .owner-btn--undo { background: #fff; color: #163050; border: 1px solid #c3cfdc; }
-.pay-card .owner-btn--undo:hover { background: #e6edf5; filter: none; }
 
 .pay-empty {
   margin: 0; padding: 40px 20px; text-align: center;

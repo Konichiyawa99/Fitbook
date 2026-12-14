@@ -135,26 +135,20 @@ declare pay public.tbl_payment%rowtype; sid int;
 begin
  if not exists(select from public.tbl_usertype where usertypeid=public.current_user_type_id() and typename='Owner') then raise exception 'Owner access required.'; end if;
  select * into strict pay from public.tbl_payment where paymentid=p_id for update;
- if lower(pay.paymentstatus) is distinct from p_expected or not ((p_expected='pending' and p_status in ('verified','rejected'))
-   or (p_expected in ('verified','rejected') and p_status='pending')) or p_status is null then raise exception 'Refresh to review the current payment status.'; end if;
+ if p_expected is distinct from 'pending' or lower(pay.paymentstatus) is distinct from 'pending'
+   or p_status is null or p_status not in ('verified','rejected')
+   then raise exception 'Only pending payments can be verified or rejected.'; end if;
  if pay.item_kind is not null and pay.bookingid is not null then
    select scheduleid into sid from public.tbl_booking where bookingid=pay.bookingid for update;
    if sid is not null and p_status='rejected' then
      update public.tbl_schedule set slotsfilled=greatest(0,slotsfilled-1) where scheduleid=sid;
-   elsif sid is not null and p_expected='rejected' then
-     perform 1 from public.tbl_schedule where scheduleid=sid for update;
-     if exists(select from public.tbl_booking where scheduleid=sid and memberid=pay.memberid and bookingid<>pay.bookingid and status in ('Pending','Confirmed'))
-       then raise exception 'The member already rebooked this session.'; end if;
-     update public.tbl_schedule s set slotsfilled=coalesce(slotsfilled,0)+1 from public.tbl_classes c
-       where s.scheduleid=sid and c.classesid=s.classesid and coalesce(s.slotsfilled,0)<c.capacity;
-     if not found then raise exception 'This session is full.'; end if;
    end if;
-   if pay.item_kind='package' and (p_status='rejected' or p_expected='rejected') then
-     update public.package_session set active=(p_status<>'rejected') where bookingid=pay.bookingid;
+   if pay.item_kind='package' and p_status='rejected' then
+     update public.package_session set active=false where bookingid=pay.bookingid;
    end if;
    update public.tbl_booking set status=case when p_status='verified' then 'Confirmed' else initcap(p_status) end where bookingid=pay.bookingid;
  end if;
- update public.tbl_payment set paymentstatus=initcap(p_status),checked_at=case when p_status<>'pending' then now() end where paymentid=p_id;
+ update public.tbl_payment set paymentstatus=initcap(p_status),checked_at=now() where paymentid=p_id;
 end $$;
 
 create or replace function public.save_package_session(p_id int,p_day date,p_session jsonb)
@@ -186,7 +180,7 @@ revoke all on function public.submit_checkout(uuid,jsonb,text,text,text,numeric)
  public.save_package_session(int,date,jsonb),public.booking_slots(date) from public,anon;
 grant execute on function public.submit_checkout(uuid,jsonb,text,text,text,numeric),public.review_payment(int,text,text),
  public.save_package_session(int,date,jsonb),public.booking_slots(date) to authenticated;
--- Revenue is recognized when the owner verifies receipt. Undo/reject removes it.
+-- Revenue is recognized when the owner verifies receipt.
 create or replace function public.payment_report(p_months int default 1)
 returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare today date:=(now() at time zone 'Asia/Manila')::date;

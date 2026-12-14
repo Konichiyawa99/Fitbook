@@ -84,14 +84,12 @@
     row.appendChild(money);
 
     // actions
-    var act = el('div', 'owner-actions');
     if (p.status === 'pending') {
+      var act = el('div', 'owner-actions');
       act.appendChild(button('Verify', 'verified', p.id));
       act.appendChild(button('Reject', 'rejected', p.id, 'ghost'));
-    } else {
-      act.appendChild(button('Undo', 'pending', p.id, 'undo'));
+      row.appendChild(act);
     }
-    row.appendChild(act);
     return row;
   }
 
@@ -124,10 +122,11 @@
     if (!b) return;
     var id = b.getAttribute('data-id');
     var current = P.get(id);
-    if (!current) return;
+    var decision = b.getAttribute('data-act');
+    if (!current || current.status !== 'pending' || (decision !== 'verified' && decision !== 'rejected')) return;
     b.disabled = true;
     try {
-      await P.rpc('review_payment',{p_id:Number(id),p_expected:current.status,p_status:b.getAttribute('data-act')});
+      await P.rpc('review_payment',{p_id:Number(id),p_expected:current.status,p_status:decision});
       await reload();
     } catch (err) { window.alert(err.message || 'Payment status could not be updated.'); }
     finally { b.disabled = false; }
