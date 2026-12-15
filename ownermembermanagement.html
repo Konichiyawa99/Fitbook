@@ -92,7 +92,6 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
             <input type="search" id="mm-search" class="mm-search" placeholder="Search classes" autocomplete="off" />
           </div>
-          <button type="button" class="mm-addbtn" id="add-class-btn" hidden style="display:none" aria-hidden="true" tabindex="-1"></button>
           <button type="button" class="mm-addbtn" id="add-member-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M19 8v6"></path><path d="M22 11h-6"></path></svg>
             <span>Add Member</span>
@@ -109,7 +108,7 @@
 
 </div>
 
-<!-- Add class modal -->
+<!-- Add class modal (kept so adminmembermanagement.js can still find its elements; the button that opened it was removed) -->
 <dialog class="mm-modal" id="class-modal" aria-labelledby="class-modal-title">
   <form class="mm-form" id="class-form" novalidate>
 
@@ -166,7 +165,7 @@
 <script src="supabase-client.js"></script>
 <script src="class-catalog.js?v=1"></script>
 <script src="memberdata.js?v=1"></script>
-<script src="adminmembermanagement.js?v=6"></script>
+<script src="adminmembermanagement.js?v=7"></script>
 <script src="accounts.js"></script>
 <script src="addmember.js"></script>
 <script src="auth.js"></script>

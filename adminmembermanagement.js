@@ -127,7 +127,7 @@
     emptyEl.hidden = shown.length > 0;
     if (state === 'loading') emptyEl.textContent = 'Loading classes\u2026';
     else if (state === 'error') emptyEl.textContent = 'Classes could not be loaded right now. Please try again later.';
-    else emptyEl.textContent = classes.length ? 'No class matches \u201C' + searchEl.value.trim() + '\u201D.' : 'No classes yet. Use Add Class to create one.';
+    else emptyEl.textContent = classes.length ? 'No class matches \u201C' + searchEl.value.trim() + '\u201D.' : 'No classes yet.';
   }
   searchEl.addEventListener('input', render);
 
@@ -154,7 +154,9 @@
   }
   function closeModal() { if (modal.open) modal.close(); }
 
-  $('add-class-btn').addEventListener('click', openModal);
+  // The Add Class button was removed from the page, so only wire it up if it still exists
+  var addClassBtn = $('add-class-btn');
+  if (addClassBtn) addClassBtn.addEventListener('click', openModal);
   $('close-class-modal').addEventListener('click', closeModal);
   $('cancel-class').addEventListener('click', closeModal);
   modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
