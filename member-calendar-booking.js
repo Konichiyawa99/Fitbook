@@ -4,7 +4,18 @@
   const panel = document.querySelector('.schedule-card__body');
   const month = document.getElementById('month-select');
   const year = document.getElementById('calendar-year');
+
+  const MULTI_PAY_READY = true;
+
+  const picked = new Map();          // scheduleId -> chosen class
+  let trayMsg = '';
   let request = 0;
+
+  // the "Selected classes" panel lives under the day's cards and survives date changes
+  const tray = document.createElement('section');
+  tray.className = 'sel-tray';
+  panel.after(tray);
+
   function dateOf(cell) {
     return [year.textContent, String(+month.value + 1).padStart(2,'0'), cell.textContent.padStart(2,'0')].join('-');
   }
@@ -19,8 +30,100 @@
   function markDays() {
     const dates = new Set(P.list().filter(p => p.status !== 'rejected').flatMap(p =>
       p.enrollment ? Object.keys(p.enrollment.booked) : [p.day]));
-    document.querySelectorAll('button.big-calendar__cell').forEach(cell => cell.classList.toggle('has-booking',dates.has(dateOf(cell))));
+    const pickedDays = new Set([...picked.values()].map(i => i.day));
+    document.querySelectorAll('button.big-calendar__cell').forEach(cell => {
+      const d = dateOf(cell);
+      cell.classList.toggle('has-booking', dates.has(d));
+      cell.classList.toggle('has-pick', pickedDays.has(d));
+    });
   }
+
+  /* ---------- selecting classes ---------- */
+  function toggle(item) {
+    trayMsg = '';
+    if (picked.has(item.scheduleId)) {
+      picked.delete(item.scheduleId);
+    } else {
+      const clash = [...picked.values()].find(p => p.day === item.day && p.starts === item.starts);
+      if (clash) {
+        trayMsg = 'You already picked ' + clash.className + ' at ' + clash.time + ' on that day.';
+        drawTray();
+        return false;
+      }
+      picked.set(item.scheduleId, item);
+    }
+    drawTray();
+    return picked.has(item.scheduleId);
+  }
+
+  // Edit: jump the calendar to that item's date so the member can change the pick
+  function goTo(day) {
+    const parts = day.split('-').map(Number);
+    if (+month.value !== parts[1] - 1) {
+      month.value = String(parts[1] - 1);
+      month.dispatchEvent(new Event('change'));
+    }
+    const cell = [...document.querySelectorAll('button.big-calendar__cell')].find(c => +c.textContent === parts[2]);
+    if (cell) cell.click();
+  }
+
+  function drawTray() {
+    markDays();
+    tray.replaceChildren();
+    if (!picked.size) return;
+    const items = [...picked.values()].sort((a, b) => (a.day + a.starts).localeCompare(b.day + b.starts));
+    const total = items.reduce((sum, i) => sum + i.price, 0);
+
+    tray.append(node('h3', 'sel-tray__title', 'Selected classes (' + items.length + ')'));
+    const list = node('ul', 'sel-tray__list', '');
+    items.forEach(i => {
+      const li = node('li', 'sel-tray__item', '');
+      li.append(node('span', 'sel-tray__what', i.className + ' \u00B7 ' + i.day + ' \u00B7 ' + i.time),
+        node('strong', 'sel-tray__price', GTGCheckout.peso(i.price)));
+      const edit = node('button', 'sel-tray__link', 'Edit');
+      edit.type = 'button';
+      edit.onclick = () => goTo(i.day);
+      const del = node('button', 'sel-tray__link sel-tray__link--del', 'Remove');
+      del.type = 'button';
+      del.onclick = () => { picked.delete(i.scheduleId); trayMsg = ''; drawTray(); render(); };
+      li.append(edit, del);
+      list.append(li);
+    });
+    tray.append(list, node('p', 'sel-tray__total', 'Total: ' + GTGCheckout.peso(total)));
+    if (trayMsg) tray.append(node('p', 'sel-tray__msg', trayMsg));
+
+    const actions = node('div', 'sel-tray__actions', '');
+    const cancel = node('button', 'sel-tray__cancel', 'Cancel');
+    cancel.type = 'button';
+    cancel.onclick = () => { picked.clear(); trayMsg = ''; drawTray(); render(); };
+    const pay = node('button', 'btn btn-navy', 'Pay');
+    pay.type = 'button';
+    pay.onclick = proceed;
+    actions.append(cancel, pay);
+    tray.append(actions);
+  }
+
+  function proceed() {
+    const items = [...picked.values()];
+    if (!items.length) return;
+    if (items.length > 1 && !MULTI_PAY_READY) {
+      trayMsg = 'Paying for several classes at once is not switched on yet. Remove down to one class to pay now.';
+      drawTray();
+      return;
+    }
+    const one = items.length === 1;
+    const slotOf = i => ({ classId: i.classId, scheduleId: i.scheduleId, day: i.day, starts: i.starts });
+    GTGCheckout.open({
+      purchase: one ? Object.assign({ kind: 'calendar' }, slotOf(items[0]))
+                    : { kind: 'calendar_multi', items: items.map(slotOf) },
+      total: items.reduce((sum, i) => sum + i.price, 0),
+      what: one ? items[0].className + ' on ' + items[0].day + ' at ' + items[0].time : items.length + ' classes',
+      lines: items.map(i => ({ label: i.className + ' \u00B7 ' + i.day + ' \u00B7 ' + i.time, amount: i.price })),
+      onConfirm: () => { picked.clear(); trayMsg = ''; drawTray(); refresh().catch(showError); }
+    });
+  }
+
+  /* ---------- the day's class cards ---------- */
   async function render() {
     const version = ++request;
     markDays();
@@ -54,15 +157,21 @@
           const today = manilaToday();
           const past = day < today, sameDay = day === today;
           const full = slot.filled >= slot.capacity;
-          const button = node('button','cls-card__book',past ? 'Class ended' : sameDay ? 'Same-day booking closed' : full ? 'Full' : 'Book Class');
+          const isPicked = picked.has(slot.schedule_id);
+          const button = node('button','cls-card__book' + (isPicked ? ' is-picked' : ''),
+            past ? 'Class ended' : sameDay ? 'Same-day booking closed' : full ? 'Full' : isPicked ? 'Selected \u2713' : 'Select');
+          button.type = 'button';
           button.disabled = past || sameDay || full;
+          button.setAttribute('aria-pressed', String(isPicked));
           if (sameDay) button.title = 'Classes can be booked starting the next day.';
-          button.onclick = () => GTGCheckout.open({
-            purchase: {kind:'calendar',classId:slot.class_id,scheduleId:slot.schedule_id,day:day,starts:slot.starts},
-            total:Number(slot.price), what:slot.class_name + ' on ' + day + ' at ' + time,
-            lines:[{label:slot.class_name + ' · ' + day + ' · ' + time, amount:slot.price}],
-            onConfirm: () => refresh().catch(showError)
-          });
+          const item = { scheduleId: slot.schedule_id, classId: slot.class_id, className: slot.class_name,
+            day: day, starts: slot.starts, time: time, price: Number(slot.price) };
+          button.onclick = () => {
+            const on = toggle(item);
+            button.textContent = on ? 'Selected \u2713' : 'Select';
+            button.classList.toggle('is-picked', on);
+            button.setAttribute('aria-pressed', String(on));
+          };
           card.append(button);
         }
         cards.append(card);

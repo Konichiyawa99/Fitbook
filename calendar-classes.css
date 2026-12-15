@@ -84,6 +84,21 @@
 .event-card button { border: 0; background: none; color: #163554; padding: 0; font: 600 0.82rem var(--font-body, Inter, sans-serif); cursor: pointer; }
 .event-card button:hover { text-decoration: underline; }
 
+.big-calendar__cell.has-pick { box-shadow: inset 0 0 0 2px var(--navy-deep, #17324c); }
+.cls-card__book.is-picked { background: var(--navy-deep, #17324c); color: #fff; }
+
+.sel-tray { margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 12px; background: #eef2fc; }
+.sel-tray__title { margin: 0 0 0.6rem; font-size: 1rem; }
+.sel-tray__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.sel-tray__item { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.6rem; font-size: 0.88rem; }
+.sel-tray__link { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 700; font-size: 0.8rem;
+  color: var(--navy-deep, #17324c); cursor: pointer; text-decoration: underline; justify-self: start; }
+.sel-tray__link--del { color: #b3261e; justify-self: end; }
+.sel-tray__total { margin: 0.7rem 0 0; font-weight: 700; }
+.sel-tray__msg { margin: 0.5rem 0 0; color: #b3261e; font-weight: 700; font-size: 0.85rem; }
+.sel-tray__actions { display: flex; gap: 0.6rem; margin-top: 0.8rem; }
+.sel-tray__cancel { border: 0; border-radius: 999px; padding: 0.5rem 1rem; background: transparent; cursor: pointer;
+  font-weight: 700; box-shadow: inset 0 0 0 1.5px #a8a8a4; }
 
 /* ==========================================================================
    Member calendar page (calendar.html) - "Available Classes!" design
