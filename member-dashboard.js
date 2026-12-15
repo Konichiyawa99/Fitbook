@@ -274,12 +274,13 @@
     $('dash-month-select').addEventListener('change', markDays);
     markDays();
   }
-
-  async function loadOngoingClasses(client) {
+  
+    async function loadOngoingClasses(client) {
     var today = localDate(new Date());
     var result = await client.from('tbl_schedule')
       .select('scheduleid,classesid,time,duration_minutes')
-      .eq('scheduledate', today);
+      .eq('scheduledate', today)
+      .order('time', { ascending: true });
     if (result.error) throw result.error;
     var schedules = result.data || [];
     var classIds = unique(schedules.map(function (schedule) { return schedule.classesid; }));
@@ -305,6 +306,52 @@
     classes.forEach(function (item) {
       nameById[item.classesid] = item.classesname || categoryById[item.classcategoryid] || '';
     });
+
+    function timeLabel(minutes) {
+      minutes = minutes % 1440;
+      var hour = Math.floor(minutes / 60);
+      var minute = minutes % 60;
+      return (hour % 12 || 12) + ':' + String(minute).padStart(2, '0') + ' ' + (hour < 12 ? 'AM' : 'PM');
+    }
+
+    // Today's Classes list (every class on today's schedule, in time order)
+        // Today's Classes list (uses the markup styled in schedule.css)
+    function renderToday(nowMinutes) {
+      var list = document.querySelector('[data-today-classes]');
+      if (!list) return;
+      list.textContent = '';
+
+      var rows = schedules.map(function (schedule) {
+        var parts = String(schedule.time || '').split(':');
+        return {
+          name: nameById[schedule.classesid],
+          start: Number(parts[0]) * 60 + Number(parts[1]),
+          duration: Number(schedule.duration_minutes) || 0
+        };
+      }).filter(function (row) { return row.name && !isNaN(row.start); });
+
+      if (!rows.length) {
+        list.appendChild(el('li', 'sched-today__empty', 'No classes scheduled today.'));
+        return;
+      }
+
+      rows.forEach(function (row) {
+        var end = row.start + row.duration;
+        var isNow = nowMinutes >= row.start && nowMinutes < end;
+        var isDone = nowMinutes >= end;
+
+        var item = el('li', 'sched-today__item' + (isNow ? ' is-now' : '') + (isDone ? ' is-done' : ''));
+        item.appendChild(el('span', 'sched-today__time', timeLabel(row.start)));
+
+        var main = el('div', 'sched-today__main');
+        main.appendChild(el('strong', '', row.name));
+        main.appendChild(el('span', 'sched-today__meta', timeLabel(row.start) + ' \u2013 ' + timeLabel(end)));
+        item.appendChild(main);
+
+        item.appendChild(el('span', 'sched-today__status', isNow ? 'Now' : (isDone ? 'Done' : 'Upcoming')));
+        list.appendChild(item);
+      });
+    }
 
     function render() {
       var now = new Date();
@@ -336,13 +383,8 @@
         slot.appendChild(el('p', 'ongoing__empty', 'No class right now'));
         if (next) slot.appendChild(el('p', 'ongoing__note', 'Next: ' + next.name + ' at ' + timeLabel(next.start)));
       }
-    }
 
-    function timeLabel(minutes) {
-      minutes = minutes % 1440;
-      var hour = Math.floor(minutes / 60);
-      var minute = minutes % 60;
-      return (hour % 12 || 12) + ':' + String(minute).padStart(2, '0') + ' ' + (hour < 12 ? 'AM' : 'PM');
+      renderToday(nowMinutes);
     }
 
     render();
