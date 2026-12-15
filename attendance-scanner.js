@@ -1,8 +1,9 @@
 /* GTG Fitness - "Scan attendance" button (admin + owner attendance pages).
  *
- * Adds a "Scan attendance" button to the right of "+ Log visitor". Tapping it opens the device
- * camera, reads the member's Attendance QR and records it in the shared attendance log
- * (GTG_ATTENDANCE_CHANNEL). Scanning someone who is already in the gym checks them OUT;
+ * Adds a "Scan attendance" button. By default it sits to the right of "+ Log visitor"; on pages whose
+ * attendance block has data-scanner-side it sits inside the QR Scanner card beside the log instead.
+ * Tapping it opens the device camera, reads the member's Attendance QR and records it in the shared
+ * attendance log (GTG_ATTENDANCE_CHANNEL). Scanning someone who is already in the gym checks them OUT;
  * scanning someone who is not checks them IN.
  *
  * Add to the page AFTER attendance-channel.js (no other changes needed, it injects its own styles):
@@ -40,7 +41,7 @@
 
   /* ---------- styles ---------- */
   var css =
-    '.ac-scan-btn{display:inline-flex;align-items:center;gap:.45rem}' +
+    '.ac-scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}' +
     '.ac-scan-btn svg{width:18px;height:18px}' +
     '.ac-scan{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 1.5rem));box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit;overflow:hidden}' +
     '.ac-scan::backdrop{background:rgba(10,20,32,.6)}' +
@@ -312,7 +313,7 @@
     start();
   }
 
-  /* ---------- button (right of "+ Log visitor") ---------- */
+  /* ---------- button ---------- */
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
     '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path>' +
     '<path d="M4 12h16"></path></svg>';
@@ -320,16 +321,18 @@
   function addButton() {
     var host = document.querySelector('[data-attendance-channel]');
     if (!host || STAFF_ACTORS.indexOf(host.getAttribute('data-actor')) === -1) return true;   // not an admin/owner page: nothing to do
-    var actions = host.querySelector('.ac-bar__actions');
-    if (!actions) return false;                                                               // page not built yet
-    if (actions.querySelector('[data-scan-btn]')) return true;
+    // Side layout: the button lives in the QR Scanner card. Otherwise it sits next to "+ Log visitor".
+    var slot = host.querySelector('[data-scan-slot]');
+    var target = slot || host.querySelector('.ac-bar__actions');
+    if (!target) return false;                                                                // page not built yet
+    if (host.querySelector('[data-scan-btn]')) return true;
     var b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn btn-navy ac-scan-btn';
+    b.className = (slot ? 'btn btn-navy qr-card__btn ' : 'btn btn-navy ') + 'ac-scan-btn';
     b.setAttribute('data-scan-btn', '');
     b.innerHTML = ICON + '<span>Scan attendance</span>';
     b.addEventListener('click', open);
-    actions.appendChild(b);                                                                   // after "+ Log visitor"
+    target.appendChild(b);
     return true;
   }
 

@@ -212,6 +212,26 @@
     return sec;
   }
 
+  // Staff pages with data-scanner-side: a card beside the log that holds the "Scan attendance" button
+  // (the button itself is added by attendance-scanner.js into the element marked data-scan-slot).
+  function scannerCard() {
+    var sec = el('section', 'card qr-card');
+    sec.setAttribute('aria-labelledby', 'scan-heading');
+    sec.setAttribute('data-scan-slot', '');
+    sec.innerHTML =
+      '<h2 id="scan-heading" class="card-heading">QR Scanner</h2>' +
+      '<p class="qr-card__hint">Scan a member\u2019s Attendance QR to check them in or out.</p>' +
+      '<div class="qr-box">' +
+        '<div class="qr-box__placeholder">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+            '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path>' +
+            '<path d="M4 12h16"></path>' +
+          '</svg><span>Ready to scan</span>' +
+        '</div>' +
+      '</div>';
+    return sec;
+  }
+
   function mount(host) {
     if (host.__acMounted) return;
     host.__acMounted = true;
@@ -276,6 +296,12 @@
       layout.appendChild(card);
       layout.appendChild(qrCard());
       host.appendChild(layout);
+    } else if (isStaff && host.hasAttribute('data-scanner-side')) {
+      // Admin / owner with data-scanner-side: the log with the QR Scanner card on its right
+      var staffLayout = el('div', 'ac-layout');
+      staffLayout.appendChild(card);
+      staffLayout.appendChild(scannerCard());
+      host.appendChild(staffLayout);
     } else {
       host.appendChild(card);
     }
