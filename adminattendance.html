@@ -75,12 +75,16 @@
   <main class="app-main">
     <h1 class="page-title ac-page-title">Attendance</h1>
     <div data-attendance-channel data-actor="admin"></div>
+
+    <!-- The admin's own attendance: same log + Attendance QR card as the member side -->
+    <h2 class="page-title ac-page-title" style="margin-top:40px;">My Attendance</h2>
+    <div data-attendance-channel data-actor="member" data-label="Admin"></div>
   </main>
 
 </div>
 
 <script src="supabase-client.js"></script>
-<script src="attendance-channel.js?v=4"></script>
+<script src="attendance-channel.js?v=5"></script>
 <script src="ownerattendance.js?v=3"></script>
 <script src="attendance-qr.js?v=4"></script>
 <script src="attendance-scanner.js?v=5"></script>

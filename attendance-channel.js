@@ -20,6 +20,8 @@
  * Add to a page (styles live in attendance-channel.css):
  *   <section data-attendance-channel data-full data-actor="admin"></section>
  *   <script src="attendance-channel.js?v=3"></script>
+ * Optional: data-label="Admin" changes the role badge shown next to the name (useful when an admin
+ * page also shows a member-style block for the admin's own attendance).
  * The person's name is read from the settings menu (.settings-panel__profile-name).
  *
  * Public API (for the QR scanner / backend later):
@@ -37,6 +39,7 @@
   var ROLES = ['member', 'nonmember', 'trainer', 'admin', 'owner'];            // who can appear in the log
   var LABEL = { member: 'Member', nonmember: 'NonMember', trainer: 'Trainer', admin: 'Admin', owner: 'Owner' };
   var MAX_ROWS = 500;
+  var mountCount = 0;                                                          // gives each block on a page its own ids
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -212,11 +215,14 @@
   function mount(host) {
     if (host.__acMounted) return;
     host.__acMounted = true;
+    var n = ++mountCount;                                          // 1 for the first block, 2 for the next, ...
+    var suffix = n > 1 ? '-' + n : '';
 
     var me = identity({ actor: host.getAttribute('data-actor') });
     var seesOthers = me.actor !== 'member';
     var only = host.getAttribute('data-roles');                    // management pages: show one role only
     var isStaff = seesOthers && me.actor !== 'trainer';
+    var roleLabel = host.getAttribute('data-label') || LABEL[me.actor];   // optional badge text, e.g. data-label="Admin"
 
     host.classList.add('ac-page');
     var heading = host.getAttribute('data-heading') || 'Attendance';
@@ -225,7 +231,7 @@
     var bar = el('div', 'ac-bar');
     var barL = el('div', 'ac-bar__who');
     barL.appendChild(el('span', 'ac-bar__name', me.name));
-    barL.appendChild(el('span', 'ac-role ac-role--' + me.actor, LABEL[me.actor]));
+    barL.appendChild(el('span', 'ac-role ac-role--' + me.actor, roleLabel));
     var live = el('span', 'ac-live', '0 in the gym now');
     barL.appendChild(live);
     var barR = el('div', 'ac-bar__actions');
@@ -235,10 +241,11 @@
 
     /* --- log card --- */
     var card = el('section', 'card ac-card');
-    card.setAttribute('aria-labelledby', 'ac-title');
+    var titleId = 'ac-title' + suffix;
+    card.setAttribute('aria-labelledby', titleId);
     var head = el('div', 'ac-head');
     var title = el('h2', 'ac-title', "Today's Check in and out Log");
-    title.id = 'ac-title';
+    title.id = titleId;
     var filters = el('div', 'ac-filters');
     var rangeSel = el('select', 'select-native'); rangeSel.setAttribute('aria-label', 'Date');
     option(rangeSel, 'Today', 'today'); option(rangeSel, 'This week', 'week'); option(rangeSel, 'All time', 'all');
@@ -277,9 +284,10 @@
     var dlg = null, dFirst, dLast, dType, dCls, dErr;
     if (isStaff) {
       dlg = el('dialog', 'ac-modal');
-      dlg.setAttribute('aria-labelledby', 'ac-modal-title');
+      var modalTitleId = 'ac-modal-title' + suffix;
+      dlg.setAttribute('aria-labelledby', modalTitleId);
       var form = el('form', 'ac-form'); form.noValidate = true;
-      var h = el('h3', 'ac-form__title', 'Log a visitor'); h.id = 'ac-modal-title';
+      var h = el('h3', 'ac-form__title', 'Log a visitor'); h.id = modalTitleId;
       function field(label, node) {
         var l = el('label', 'ac-field'); l.appendChild(el('span', null, label)); l.appendChild(node); return l;
       }
@@ -380,7 +388,7 @@
     host.dispatchEvent(new CustomEvent('gtg-attendance-ready', { bubbles: true }));
   }
 
-    function init() {
+  function init() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-attendance-channel]'), mount);
   }
   function start() {
