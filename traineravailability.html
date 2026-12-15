@@ -259,6 +259,15 @@
                '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM', '8:00 PM'];
   var now = new Date();
 
+  var LEAVE_LIMIT = 5;   // leave days allowed per calendar year
+  function leaveUsed(year) {
+    var seen = {};
+    rows.forEach(function (a) {
+      if (!a.repeat && a.date.slice(0, 4) === String(year)) seen[a.date] = true;
+    });
+    return Object.keys(seen).length;
+  }
+
   function $(id) { return document.getElementById(id); }
   function esc(t) { var e = document.createElement('span'); e.textContent = t; return e.innerHTML; }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -325,12 +334,21 @@
 
     var existing = absencesOn(date);
     if (loadError) { body.innerHTML = '<p class="schedule-empty">' + esc(loadError) + '</p>'; return; }
-    var html = '<h3 class="absence-sub">Already requested</h3>' +
+
+    var used = leaveUsed(y);
+    var counted = existing.some(function (a) { return !a.repeat; });   // this date is already one of the leave days
+    var limitReached = used >= LEAVE_LIMIT && !counted;
+
+    var html = '<p class="absence-hint">Leave used in ' + y + ': <strong>' + used + ' of ' + LEAVE_LIMIT + '</strong></p>' +
+      '<h3 class="absence-sub">Already requested</h3>' +
       (existing.length ? '<ul class="absence-list">' + existing.map(item).join('') + '</ul>'
                        : '<p class="schedule-empty">Nothing yet. You are available all day.</p>');
 
     if (past) {
-      html += '<p class="absence-note">This date has already passed, so a new absence can\'t be requested.</p>';
+      html += '<p class="absence-note">This date has already passed, so a new leave can\'t be requested.</p>';
+    } else if (limitReached) {
+      html += '<p class="absence-note">You have used all ' + LEAVE_LIMIT + ' leave days for ' + y +
+        '. No more leave can be requested this year.</p>';
     } else {
       html += '<form class="absence-form" id="abs-form" novalidate>' +
         '<h3 class="absence-sub">New request</h3>' +
@@ -408,6 +426,11 @@
     var reason = $('abs-reason').value.trim();
     if (!allDay && mins(from) >= mins(to)) return showError('"Until" must be later than "Not available from".');
     if (reason.length < 3) return showError('Please tell us the reason.');
+    var dateKey = iso(picked.y, picked.m, picked.d);
+    var alreadyCounted = rows.some(function (a) { return !a.repeat && a.date === dateKey; });
+    if (!$('abs-default').checked && !alreadyCounted && leaveUsed(picked.y) >= LEAVE_LIMIT) {
+      return showError('You have used all ' + LEAVE_LIMIT + ' leave days for ' + picked.y + '.');
+    }
     var submit = e.target.querySelector('[type="submit"]');
     submit.disabled = true;
     db.from('trainer_absence').insert({
@@ -420,10 +443,12 @@
         toast('Absence request saved. Members won\'t be able to book those times.');
         refresh();
       });
-    }).catch(function (err) {
+      }).catch(function (err) {
       console.error(err);
       submit.disabled = false;
-      showError('Your request could not be saved. Please try again.');
+      showError(String(err && err.message).indexOf('LEAVE_LIMIT') !== -1
+        ? 'You have used all ' + LEAVE_LIMIT + ' leave days for ' + picked.y + '.'
+        : 'Your request could not be saved. Please try again.');
     });
   });
 
